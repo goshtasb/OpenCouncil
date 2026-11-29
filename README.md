@@ -50,6 +50,21 @@ npx open-council-cli polish --file idea.md --rebuttal
 
 That is 4 calls, or 7 with `--rebuttal`. There are no debate rounds, tie-breaks or sign-offs, because repeated rounds pull models toward agreeing with each other rather than toward better answers. The write-up lands in `~/.council/polish/<id>/polish.md` and reveals which AI was which letter. `--critics` and `--merger` take `provider[=model]`, for example `--critics claude-code,grok-cli=grok-4.6`.
 
+### Let an agent ask the council
+
+`council mcp` serves the same polish run as an MCP server, so a remote agent such as Grok Bot can ask the council when it wants a critique. It is a separate command and changes nothing in `council polish`.
+
+```bash
+brew install cloudflared   # once, for the public URL; no Cloudflare account needed
+council mcp --tunnel --merger antigravity
+```
+
+It prints a public `https://….trycloudflare.com/mcp` URL, a secret key, and the line to give the agent (on a Mac it is copied to the clipboard). Two tools: `ask_council` starts a run and returns a job id at once, and `get_council_result` returns the polished write-up when it is done, because a run takes longer than an agent waits on one tool call.
+
+- **Key:** every request needs `Authorization: Bearer <key>` (or `X-API-Key`). The key is made once in `~/.council/mcp/key`, owner-only.
+- **Cap:** 3 runs a day by default (`--runs-per-day`), kept across restarts, one run at a time. Each run is 7 calls on your own CLIs' plans, or 4 when the agent sends `rebuttal: false`.
+- **Uptime:** the server listens on 127.0.0.1 only. The quick tunnel works only while the command runs and the machine is awake, and its URL changes each time it starts, so the agent needs the new URL after a restart. Without `--tunnel` it serves locally only.
+
 ## 🔎 Have it tear into your change
 
 The fastest way to see what Open Council does is to let it review something you were about to ship. No config, no `.council/` folder, nothing written to your repository and nothing executed.
