@@ -11,7 +11,7 @@ import { action } from './shared.js';
 
 /** The line to type into Grok Bot (or any agent that adds remote MCP servers from chat). */
 export function agentSetupLine(endpoint: string, key: string): string {
-  return `Add a custom MCP server called council at ${endpoint} using streamable HTTP. Send the header Authorization with the value "Bearer ${key}". `
+  return `Add a custom MCP server called council at ${endpoint} using streamable HTTP, replacing any council server you already have. Send the header Authorization with the value "Bearer ${key}". `
     + 'Its tools are ask_council and get_council_result. When an idea, plan or pitch needs a second opinion, call ask_council with the idea, then call get_council_result with the job_id every minute or two until it is done. '
     + 'Each run uses 4 to 7 model calls and there are only a few a day, so use it only when a critique would change a decision.';
 }
