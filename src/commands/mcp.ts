@@ -1,11 +1,11 @@
 import { Command } from 'commander';
 import { execFileSync } from 'child_process';
 import chalk from 'chalk';
-import { getAdapter } from '../adapters/registry.js';
 import { logger } from '../utils/logger.js';
-import { DEFAULT_POLISH_CRITICS, DEFAULT_POLISH_MERGER, PolishSeat, seatName } from '../polish/polish.js';
+import { DEFAULT_POLISH_CRITICS, DEFAULT_POLISH_MERGER, seatName } from '../polish/polish.js';
 import { CouncilMcp, MCP_DEFAULT_PORT, MCP_DEFAULT_RUNS_PER_DAY, loadOrCreateKey, startMcpServer } from '../mcp/server.js';
 import { startQuickTunnel } from '../mcp/tunnel.js';
+import { checkSeats, formatSeatChecks, runSeats } from '../mcp/seat-check.js';
 import { parseSeat, parseSeats } from './polish.js';
 import { action } from './shared.js';
 
@@ -29,22 +29,27 @@ export function registerMcpCommands(program: Command): void {
     .option('--runs-per-day <n>', `Most council runs a day, kept across restarts (default ${MCP_DEFAULT_RUNS_PER_DAY})`)
     .option('--critics <list>', `Comma-separated critics, each provider[=model] (default ${DEFAULT_POLISH_CRITICS.map(s => s.provider).join(',')})`)
     .option('--merger <seat>', `Who merges, provider[=model] (default ${DEFAULT_POLISH_MERGER.provider})`)
+    .option('--check', 'Only run the seat check (one tiny call per seat) and exit: 0 when every seat passes, 1 otherwise')
+    .option('--skip-check', 'Start without the seat check; only for a start right after a passing --check')
     .option('--tunnel', 'Also open a Cloudflare quick tunnel (needs cloudflared, no account) and print the public URL and the Grok Bot setup line')
-    .action(action(async (options: { port?: string; runsPerDay?: string; critics?: string; merger?: string; tunnel?: boolean }) => {
+    .action(action(async (options: { port?: string; runsPerDay?: string; critics?: string; merger?: string; tunnel?: boolean; check?: boolean; skipCheck?: boolean }) => {
       const port = options.port ? Number(options.port) : MCP_DEFAULT_PORT;
       const runsPerDay = options.runsPerDay ? Number(options.runsPerDay) : MCP_DEFAULT_RUNS_PER_DAY;
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`--port must be a port number, not "${options.port}".`);
       if (!Number.isInteger(runsPerDay) || runsPerDay < 0) throw new Error(`--runs-per-day must be a whole number, not "${options.runsPerDay}".`);
-      const wanted = options.critics ? parseSeats(options.critics) : DEFAULT_POLISH_CRITICS;
+      const critics = options.critics ? parseSeats(options.critics) : DEFAULT_POLISH_CRITICS;
       const merger = options.merger ? parseSeat(options.merger) : DEFAULT_POLISH_MERGER;
-      // A version check only, no model call, as `council polish` does.
-      const critics: PolishSeat[] = [];
-      for (const seat of wanted) {
-        if (await getAdapter(seat.provider).isAvailable()) critics.push(seat);
-        else logger.warn(`${seatName(seat)} is not installed, so it sits out.`);
+      // Every seat must answer before anything is served: no run goes ahead with a seat missing.
+      if (!options.skipCheck || options.check) {
+        const seats = runSeats(critics, merger);
+        logger.info(`Seat check: one tiny call to each of ${seats.map(seatName).join(', ')} (${seats.length} calls, not counted in the daily cap).`);
+        const checks = await checkSeats(seats);
+        formatSeatChecks(checks).forEach(l => console.log(l));
+        const failed = checks.filter(c => !c.ok);
+        if (failed.length) throw new Error(`${failed.map(c => c.name).join(', ')} failed the seat check, so the council server did not start and nothing else ran. Fix ${failed.length === 1 ? 'it' : 'them'} as above and run this again.`);
+        logger.info('Every seat passed.');
+        if (options.check) return;
       }
-      if (!critics.length) throw new Error('None of the critics\' CLIs is installed. `council doctor` says how to install and sign in to each.');
-      if (!(await getAdapter(merger.provider).isAvailable())) throw new Error(`${seatName(merger)} merges the critiques, and its CLI is not installed.`);
 
       const key = loadOrCreateKey();
       const mcp = new CouncilMcp({ key, critics, merger, runsPerDay, onLog: line => logger.info(line) });

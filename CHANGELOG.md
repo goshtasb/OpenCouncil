@@ -8,6 +8,11 @@ versions follow [SemVer](https://semver.org/). Get notified of new versions with
 ### Added
 - `council polish` polishes an idea instead of a change: Claude, Gemini and Grok each critique it blind and in parallel, then Claude merges the anonymous critiques into one version and lists where they disagree. `--rebuttal` adds one reply per critic to the merged version. 4 calls, or 7 with `--rebuttal`; no debate rounds, tie-break or sign-off. No repository needed, and every seat runs with no tools in an empty folder.
 - `council mcp` serves `council polish` as an MCP server (streamable HTTP, plain JSON) so a remote agent such as Grok Bot can ask the council: `ask_council` starts a run and `get_council_result` reads it. Every request needs a secret key, runs are capped per day (default 3) and run one at a time, and `--tunnel` opens a Cloudflare quick tunnel and prints the agent setup line. `council polish` itself is unchanged.
+- `council mcp` checks every seat first (one tiny call each, on the run's own model and flags) and does not start unless all of them answer; `--check` runs only the check.
+
+### Fixed
+- A seat's error now keeps what its CLI printed. `council polish` kept only the first line of execa's message, which is the command line, so the reason (in stderr) was lost.
+- The Claude seat retries once, only after a failure: on a Claude Code too old for `--tools ''` it denies every built-in tool with `--disallowedTools` instead; on one without `--strict-mcp-config` it leaves that out; and when the account refuses the requested model it runs on the account's default model. A call that works is unchanged.
 
 ## [0.4.0] — 2026-11-10
 

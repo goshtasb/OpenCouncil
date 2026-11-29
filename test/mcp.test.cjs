@@ -237,3 +237,97 @@ test('council mcp --help is registered, and council polish is unchanged', () => 
   const p = spawnSync(process.execPath, [bin, 'polish', '--help'], { encoding: 'utf8', env: { ...process.env, COUNCIL_HOME: home } });
   assert.match(p.stdout, /critique it blind/);
 });
+
+// ---- Seat fixes: the Claude seat's fallbacks, full error text, and the seat check that gates `council mcp`. ----
+
+function fakeBin(name, body) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `fake-${name}-`));
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, `#!/bin/sh\ncase "$1" in --version) ;; *) cat >/dev/null;; esac\n${body}\n`, { mode: 0o755 });
+  return dir;
+}
+async function withPath(dir, fn) {
+  const old = process.env.PATH;
+  process.env.PATH = `${dir}:${old}`;
+  try { return await fn(); } finally { process.env.PATH = old; }
+}
+const claude = () => lib.getAdapter('claude-code');
+const cwd = () => fs.mkdtempSync(path.join(os.tmpdir(), 'seat-cwd-'));
+
+test('an older Claude Code without --tools: the call is retried with every built-in tool denied', async () => {
+  const log = path.join(os.tmpdir(), `claude-args-${Date.now()}`);
+  const dir = fakeBin('claude', `echo "$@" >> ${log}\ncase " $* " in *" --tools "*) echo "error: unknown option '--tools'" >&2; exit 1;; esac\necho READY`);
+  const reply = await withPath(dir, () => claude().runPrompt('hi', { cwd: cwd(), model: 'opus' }));
+  assert.equal(reply.trim(), 'READY');
+  const calls = fs.readFileSync(log, 'utf8').trim().split('\n');
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /--disallowedTools Bash,BashOutput,Edit/);
+  assert.match(calls[1], /--permission-mode plan/);
+  assert.match(calls[1], /--model opus/);
+});
+
+test('a model the account cannot use: retried once on the default model; a working CLI is called once', async () => {
+  const log = path.join(os.tmpdir(), `claude-args-m-${Date.now()}`);
+  const dir = fakeBin('claude', `echo "$@" >> ${log}\ncase " $* " in *" --model opus "*) echo "There's an issue with the selected model (opus). It may not exist or you may not have access to it."; exit 1;; esac\necho READY`);
+  assert.equal((await withPath(dir, () => claude().runPrompt('hi', { cwd: cwd(), model: 'opus' }))).trim(), 'READY');
+  const calls = fs.readFileSync(log, 'utf8').trim().split('\n');
+  assert.equal(calls.length, 2);
+  assert.doesNotMatch(calls[1], /--model/);
+  const ok = path.join(os.tmpdir(), `claude-args-ok-${Date.now()}`);
+  const dir2 = fakeBin('claude', `echo "$@" >> ${ok}\necho READY`);
+  await withPath(dir2, () => claude().runPrompt('hi', { cwd: cwd(), model: 'opus' }));
+  assert.equal(fs.readFileSync(ok, 'utf8').trim().split('\n').length, 1, 'no extra call when the first one works');
+  assert.equal(lib.fallbackArgs(['-p', '--model', 'opus'], { stderr: 'OAuth token has been revoked', exitCode: 1 }), null, 'a login failure is not retried');
+});
+
+test('a seat error keeps what the CLI printed, not just the command line', async () => {
+  const dir = fakeBin('claude', 'echo "API Error: 401 OAuth token has been revoked" >&2\nexit 1');
+  const err = await withPath(dir, () => claude().runPrompt('hi', { cwd: cwd(), model: 'opus', systemPrompt: 'a very long persona '.repeat(50) })).catch(e => e);
+  const t = lib.errorText(err);
+  assert.match(t, /^claude exited with code 1: API Error: 401 OAuth token has been revoked$/);
+  assert.equal(lib.errorText(new Error('agy: not signed in')), 'agy: not signed in');
+});
+
+test('the seat check: one call per distinct seat, the full error on a failure, and an API key fails the seat', async () => {
+  const s = seats(2);
+  s.list[0].responses.push('READY');
+  s.list[1].responses.push(() => { const e = new Error('Command failed with exit code 1: x'); e.exitCode = 1; e.command = 'agy -p'; e.stderr = 'Error: Not signed in. Run agy to sign in.'; throw e; });
+  const seatsToCheck = lib.runSeats(s.critics, s.critics[0]);
+  assert.equal(seatsToCheck.length, 2, 'a merger that is also a critic is checked once');
+  assert.equal(lib.runSeats(s.critics, s.mergerSeat).length, 3);
+  const checks = await lib.checkSeats(seatsToCheck, { env: {} });
+  assert.deepEqual(checks.map(c => c.ok), [true, false]);
+  assert.match(checks[1].detail, /agy exited with code 1: Error: Not signed in\. Run agy to sign in\./);
+  assert.equal(s.list[0].calls[0].prompt, lib.SEAT_CHECK_PROMPT);
+  assert.equal(s.list[0].calls[0].options.model, 'm', 'the check asks the model the run uses');
+  assert.equal(s.list[0].calls[0].options.permissionMode, undefined, 'with no tools, as the run does');
+  const lines = lib.formatSeatChecks(checks).join('\n');
+  assert.match(lines, /PASS/);
+  assert.match(lines, /FAIL/);
+  const keyed = await lib.checkSeats([{ provider: 'claude-code', model: 'opus' }], { env: { ANTHROPIC_API_KEY: 'sk-x' } });
+  assert.equal(keyed[0].ok, false);
+  assert.match(keyed[0].detail, /would bill API key from ANTHROPIC_API_KEY/);
+});
+
+function councilMcp(args, dir) {
+  return spawnSync(process.execPath, [bin, 'mcp', ...args], { encoding: 'utf8', timeout: 30000, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, COUNCIL_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-home-')), ANTHROPIC_API_KEY: '' } });
+}
+
+test('council mcp refuses to start when a seat fails, prints the real error, and starts nothing', () => {
+  const dir = fakeBin('claude', 'case "$1" in --version) echo 2.1.0; exit 0;; esac\necho "OAuth token has been revoked" >&2\nexit 1');
+  const r = councilMcp(['--critics', 'claude-code', '--merger', 'claude-code', '--tunnel', '--port', '8811'], dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /FAIL  Claude \(opus\): claude exited with code 1: OAuth token has been revoked/);
+  assert.match(r.stdout, /claude setup-token/);
+  assert.match(r.stderr, /failed the seat check, so the council server did not start/);
+  assert.doesNotMatch(r.stdout + r.stderr, /Council MCP server on|trycloudflare/);
+});
+
+test('council mcp --check passes when every seat answers, then exits without serving', () => {
+  const dir = fakeBin('claude', 'case "$1" in --version) echo 2.1.0; exit 0;; esac\necho READY');
+  const r = councilMcp(['--check', '--critics', 'claude-code', '--merger', 'claude-code'], dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /PASS  Claude \(opus\): answered in/);
+  assert.match(r.stdout + r.stderr, /Every seat passed/);
+  assert.doesNotMatch(r.stdout + r.stderr, /Council MCP server on/);
+});

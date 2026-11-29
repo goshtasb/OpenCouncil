@@ -63,6 +63,7 @@ It prints a public `https://….trycloudflare.com/mcp` URL, a secret key, and th
 
 - **Key:** every request needs `Authorization: Bearer <key>` (or `X-API-Key`). The key is made once in `~/.council/mcp/key`, owner-only.
 - **Cap:** 3 runs a day by default (`--runs-per-day`), kept across restarts, one run at a time. Each run is 7 calls on your own CLIs' plans, or 4 when the agent sends `rebuttal: false`.
+- **Seat check:** before it serves anything, `council mcp` sends one tiny prompt to every seat a run uses (3 calls for Claude, Gemini and Grok), on the same model and no-tools flags, and refuses to start unless every seat answers. Each failure prints the CLI's own error and the likely fix. `council mcp --check` runs only the check. A key such as `ANTHROPIC_API_KEY` in the environment fails the seat, because it would bill API credits instead of the plan.
 - **Uptime:** the server listens on 127.0.0.1 only. The quick tunnel works only while the command runs and the machine is awake, and its URL changes each time it starts, so the agent needs the new URL after a restart. Without `--tunnel` it serves locally only.
 
 ## 🔎 Have it tear into your change

@@ -35,3 +35,5 @@ export * from './polish/prompts.js';
 export * from './polish/polish.js';
 export * from './mcp/server.js';
 export * from './mcp/tunnel.js';
+export * from './mcp/seat-check.js';
+export { fallbackArgs } from './adapters/claude-code.js';

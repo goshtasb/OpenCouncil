@@ -82,9 +82,21 @@ export interface PolishOptions {
   onProgress?: (line: string) => void;
 }
 
-function errorText(err: any): string {
+/**
+ * A seat's error on one line, with what the CLI actually printed. execa's message starts with the whole command
+ * line, persona included, and the reason is in stderr, which a first-line cut lost.
+ */
+export function errorText(err: any): string {
+  const printed = [err?.stderr, err?.stdout].filter((x: unknown) => typeof x === 'string' && x.trim()).join('\n')
+    .split('\n').map(l => l.trim()).filter(Boolean).slice(-20).join(' / ');
+  if (err?.exitCode !== undefined || err?.timedOut || printed) {
+    const cli = typeof err?.command === 'string' ? err.command.split(' ')[0] : 'the CLI';
+    const head = err?.timedOut ? `${cli} timed out` : `${cli} exited with code ${err?.exitCode ?? 'unknown'}`;
+    const line = printed ? `${head}: ${printed}` : `${head} and printed nothing`;
+    return line.length > 2000 ? `${line.slice(0, 2000)}…` : line;
+  }
   const first = String(err?.shortMessage || err?.message || err).split('\n')[0];
-  return first.length > 200 ? `${first.slice(0, 200)}…` : first;
+  return first.length > 300 ? `${first.slice(0, 300)}…` : first;
 }
 
 function slug(text: string): string {
