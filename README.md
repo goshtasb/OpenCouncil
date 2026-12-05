@@ -2,20 +2,130 @@
 
 # 🏛️ Open Council
 
-### Three AIs argue over your spec until they agree. Then one ships it: tested, gated, as a pull request. It never says done when it isn't.
+### Claude, Gemini and Grok tear into your idea separately. You get back its strongest version, its weakest points, and where they disagree.
 
 [![CI](https://github.com/goshtasb/OpenCouncil/actions/workflows/ci.yml/badge.svg)](https://github.com/goshtasb/OpenCouncil/actions)
 [![npm](https://img.shields.io/npm/v/open-council-cli.svg)](https://www.npmjs.com/package/open-council-cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Node Version](https://img.shields.io/badge/node-%3E%3D18.0.0-blue.svg)](https://nodejs.org/)
 
-**Point it at your own code first.** In any git repo with Claude Code installed:
+**Run an idea past three skeptics before you build it.** After [setting it up](#set-it-up):
 
 ```bash
-npx open-council-cli review
+council polish --file idea.md --rebuttal
 ```
 
-**[See what it found in its own code →](docs/replays/council-review-reviews-itself.md)**
+[Polish an idea](#-polish-an-idea) •
+[Why ideas, not code](#-why-ideas-not-code) •
+[Does it work?](#-does-polish-work) •
+[Limits](#-limits-of-polish) •
+[The code council](#-the-code-council) •
+[Roadmap](ROADMAP.md) •
+[Contributing](CONTRIBUTING.md)
+
+</div>
+
+Open Council started as a code council: three AIs from three companies argued over a spec until they agreed, then one of them shipped it as a pull request. Measured against one Claude agent working alone, it [lost](#-why-ideas-not-code): it found fewer real bugs and passed fewer hidden tests, and it was slower and cost more. Where it does earn its keep is earlier, on the idea itself, where one model tends to agree with you and three independent ones don't. That is what `council polish` is for.
+
+## ✨ Polish an idea
+
+`council polish` runs a raw idea (a pitch, a plan, a product spec, a paragraph from a chat) past Claude, Gemini and Grok and hands back one polished version. It needs no repository and sends nothing but the idea.
+
+1. **Blind pass:** each AI critiques and extends the idea on its own, without seeing the others: the strongest version of it, its weakest points, what to add, and the questions to answer before building. They have no tools and no web, only your text, and they mark facts about the world `[unverified]` (one call each).
+2. **One merge:** one model merges the critiques, which it sees only as Critic A, B and C in shuffled order. It keeps a strong point even if only one critic made it, and where the critics disagree it keeps both sides visible instead of voting them away (one call).
+3. **Optional rebuttal:** with `--rebuttal`, each critic gets one reply to the merged version, shown as written (one more call each).
+
+That is 4 calls, or 7 with `--rebuttal`, on your own CLI subscriptions. There are no debate rounds, tie-breaks or sign-offs, because repeated rounds pull models toward agreeing with each other rather than toward better answers. The write-up lands in `~/.council/polish/<id>/polish.md` with four sections: **Polished idea**, **What changed**, **Disagreements** and **Open questions for you**, then the rebuttals, which AI was which letter, and each critique as written.
+
+### Set it up
+
+`council polish` is on `main` but not yet in a release on npm (`open-council-cli` 0.4.0 doesn't have it), so install it from source. You need Node 18 or newer, macOS, Linux or WSL, and the CLIs you want as critics, each signed in on your own plan:
+
+- **Claude:** [Claude Code](https://claude.com/claude-code), then run `claude` once to sign in.
+- **Gemini:** Antigravity's `agy`: `curl -fsSL https://antigravity.google/cli/install.sh | bash`, then `agy` to sign in.
+- **Grok:** the Grok CLI: `curl -fsSL https://x.ai/cli/install.sh | bash`, then `grok login`.
+
+```bash
+git clone https://github.com/goshtasb/OpenCouncil
+cd OpenCouncil && npm ci && npm run build
+npm install -g .      # optional: puts `council` on your PATH, pointing at this clone
+```
+
+A critic whose CLI is missing sits out and the run goes on with the rest; the merger's CLI has to be installed. `council doctor --no-live` shows which of the three are installed, with the install command for each one that isn't, without calling any model.
+
+### Run it
+
+```bash
+council polish "A subscription that ships houseplant cuttings instead of potted plants"
+council polish --file idea.md --rebuttal
+council polish --file idea.md --rebuttal --merger antigravity   # Gemini merges instead of Claude
+cat idea.md | council polish
+```
+
+Without `npm install -g .`, use `node bin/council.js polish …` from the clone.
+
+| Option | What it does |
+| :--- | :--- |
+| `"<idea>"` | The idea as words after `polish` |
+| `-f, --file <path>` | Read the idea from a file (or pipe it on stdin). Up to 20,000 characters |
+| `--rebuttal` | Give each critic one reply to the merged version (one more call per critic) |
+| `--critics <list>` | Who critiques, each `provider[=model]`. Default `claude-code,antigravity,grok-cli`, for example `--critics claude-code,grok-cli=grok-4.6` |
+| `--merger <seat>` | Who merges, `provider[=model]`. Default Claude (`claude-code=opus`) |
+| `-o, --out <dir>` | Write `polish.md` and `polish.json` here instead of `~/.council/polish/<id>/` |
+
+## 📉 Why ideas, not code
+
+The code council was tested head to head against one Claude agent working alone, in two benchmarks whose question, tasks and scoring were [pre-registered](benchmarks/) in this repository before any run counted. Both ran in November 2026 on `open-council-cli` 0.3.2 and 0.4.0, with Gemini as Lead PM, Claude as Chief Engineer and Grok as Chief Architect.
+
+**Code review:** 10 real pull requests from Martian's open code-review benchmark, each with known issues ([pre-registration](benchmarks/mixed-council-2026-11/README.md)).
+
+| | Council | One Claude agent |
+| :--- | :--- | :--- |
+| Core known issues found | 14/24 (58%) | 22/30 (73%) |
+| Median time per review | 17.0 min | 1.3 min |
+| Claude cost per run (API price) | $1.32 | $0.52 |
+
+The council's reviews were about nine times longer (median 48,618 vs 5,287 characters) and raised more problems, but a smaller share of them were real: 13% vs 21%. There was no known issue the council found more often than the single agent. The sample is small (18 judged runs, sign test p = 0.125), so the size of the gap is not settled; the direction is.
+
+**Full loop:** 5 small repositories with hidden tests, each with a trap that needed reading files the task didn't mention. Plan it, build it, pass the hidden tests ([pre-registration](benchmarks/full-loop-2026-11/README.md)).
+
+| | Council | One Claude agent |
+| :--- | :--- | :--- |
+| Passed every hidden test | 6/11 | 16/20 |
+| Median time | 67.8 min | 1.1 min |
+| Claude cost per run (API price) | $6.44 | $0.34 |
+
+The council's code failed 7 hidden tests, and its own final plan had described all 7 of those problems. It named the risk, then deferred it, ruled it out of scope or got it wrong. Getting to agreement cost it what it had already spotted.
+
+Costs are what Claude Code reports at API prices; on a subscription nothing is billed per call, but the calls still use your quota. In both benchmarks the pre-registered Gemini model ran out of quota partway and a smaller Gemini model took the Lead PM seat; the results list that as a deviation.
+
+Code has a ground truth: a bug is there or it isn't, and a test passes or fails. One strong agent that reads every file gets most of the way, and the extra seats mostly added text, rounds and cost. An idea has no test suite. There one model fails differently: it fills the gaps with confident, agreeable prose and skips the objection a skeptic would raise. A second and third independent opinion is what you want, and disagreement is the useful output, not a problem to settle. So `polish` keeps the three seats and drops the debate.
+
+## 🧪 Does polish work?
+
+There is no benchmark for it, and an idea critique can't be scored like a hidden test. What there is, is use.
+
+One startup idea, a two-sided marketplace in a regulated industry, went through eight rounds over four days, revised between rounds. The last round asked the blunt question: should this company exist at all? Both rebuttals raised the same hole the pitch had missed: the first paying customer the plan depended on would have every reason to contractually block the product's later phase. You can be that customer's vendor or the end user's shopper, not both. That changed the premise of the plan, not a feature list.
+
+It also handed back a bad idea. The merged version added a feature that doesn't work given how that industry verifies documents, and it was thrown out. The merge is a draft, not a verdict.
+
+## 🚧 Limits of polish
+
+- **It doesn't vote.** You get the strongest version, the weak points and the disagreements. The go or no-go is yours.
+- **Every critic gets the same prompt.** You can't assign roles such as one for, one against and one judge. A debate written into the idea gets flattened by the fixed sections and the merge.
+- **The merger rewrites the pitch.** Good for polish, not for a ruling on specific questions.
+- **Claude critiques and merges by default**, so it may favor its own points even blind. `--merger` picks another model.
+- **Seats fail.** An expired login or an exhausted quota drops a critic, and the run goes on with the rest. The write-up lists who actually ran under **Gaps**. If the merge itself fails, the critiques are still saved.
+- **Facts are unverified.** Market sizes and legal claims from the critics are guesses until you check them.
+- **It runs on your quota.** 4 to 7 calls per run on your own plans; nothing is billed to anyone else.
+
+## 🧰 The code council
+
+Everything below is the original code council. It still works and is still on npm (`open-council-cli` 0.4.0), but read [Why ideas, not code](#-why-ideas-not-code) first: on the measurements so far, one Claude agent working alone found more and shipped better code, faster and for less.
+
+![The pixel office during a council: the Lead PM drafts, the Chief Engineer reviews, the Chief Architect rules, the seats take turns until sign-off, the human approves, the Chief Engineer implements](docs/office.gif)
+
+<sub>`council office`, replaying the seat states of the session that built <a href="https://github.com/goshtasb/OpenCouncil/pull/1">PR #1</a>. The seats take turns; the human only approves.</sub>
 
 [Review your change](#-have-it-tear-into-your-change) •
 [Install](#-install-in-one-line) •
@@ -25,30 +135,7 @@ npx open-council-cli review
 [How it is different](#-how-is-this-different-from-an-llm-council) •
 [Showcases](#-showcases) •
 [Honest limits](#-honest-limits) •
-[How it works](#-how-it-works) •
-[Roadmap](ROADMAP.md) •
-[Contributing](CONTRIBUTING.md)
-
-![The pixel office during a council: the Lead PM drafts, the Chief Engineer reviews, the Chief Architect rules, the seats take turns until sign-off, the human approves, the Chief Engineer implements](docs/office.gif)
-
-<sub>`council office`, replaying the seat states of the session that built <a href="https://github.com/goshtasb/OpenCouncil/pull/1">PR #1</a>. The seats take turns; the human only approves.</sub>
-
-</div>
-
-## ✨ Polish an idea
-
-`council polish` runs a raw idea past Claude, Gemini and Grok and hands back one polished version. It needs no repository and sends nothing but the idea.
-
-```bash
-npx open-council-cli polish "Borrowers' AI agents shop for loans; lenders publish pricing through one protocol"
-npx open-council-cli polish --file idea.md --rebuttal
-```
-
-1. **Blind pass:** each AI critiques and extends the idea on its own, without seeing the others (one call each).
-2. **One merge:** Claude merges the critiques, which it sees only as Critic A, B and C, into one polished version. Where the critics disagree, it keeps both sides visible instead of forcing a consensus (one call).
-3. **Optional rebuttal:** with `--rebuttal`, each critic gets one reply to the merged version, shown as written (one more call each).
-
-That is 4 calls, or 7 with `--rebuttal`. There are no debate rounds, tie-breaks or sign-offs, because repeated rounds pull models toward agreeing with each other rather than toward better answers. The write-up lands in `~/.council/polish/<id>/polish.md` and reveals which AI was which letter. `--critics` and `--merger` take `provider[=model]`, for example `--critics claude-code,grok-cli=grok-4.6`.
+[How it works](#-how-it-works)
 
 ## 🔎 Have it tear into your change
 
@@ -300,7 +387,7 @@ After approval Claude implemented it in an isolated clone, the harness ran the p
 
 Then CI failed the PR. The branch compiled, `main` compiled, the merge did not. The harness had verified the branch in isolation while GitHub verifies the merge. So it now merges your base branch *before* running its gates, and the feature the council wrote (`council gates`) shipped in [v0.1.0](https://github.com/goshtasb/OpenCouncil/releases/tag/v0.1.0) alongside the fix.
 
-That is the whole idea: **the disagreement is the product.** A single agent that agrees with you produces plausible code. Three agents with different jobs, one of which cannot write code at all, produce a specification someone can actually approve.
+That was the original bet: **the disagreement is the product.** A single agent that agrees with you produces plausible code; three agents with different jobs, one of which cannot write code at all, should produce a specification someone can actually approve. The [benchmarks](#-why-ideas-not-code) say it didn't pay off for code. It holds up better for ideas, which is why `council polish` exists.
 
 ![A real Open Council session: Gemini drafts a PRD, Claude objects four times, Grok rules and signs off, the operator approves, the gates pass, a pull request opens](docs/demo.svg)
 
@@ -340,6 +427,7 @@ Open Council runs on your machine. The Claude Code plugin adds one skill, `/open
 - Your task and the code the seats read go to the AI CLIs you assigned to the seats: Claude Code, plus any other provider CLI from [Providers](#-providers) you set up. Each CLI sends it to its own provider under your own account. In solo mode only Claude Code is used. An Ollama seat talks to your local Ollama.
 - `council review` writes nothing to your repository and runs nothing in it. The seats see the diff (minus untracked files that look like secrets) and read the project from a temporary checkout that is removed afterwards. Its files go to `~/.council`.
 - In the full council, nothing is written to your repository before you approve the PRD. After that it commits in an isolated clone, pushes a branch and opens a pull request on your repository's remote with `gh`.
+- `council polish` sends only the idea, to the critics' and the merger's CLIs. They run with no tools in an empty temporary folder, so they read nothing else. Its write-up goes to `~/.council/polish/`.
 - Session records stay on your machine under `~/.council`. The CLI has no telemetry and calls no server of its own. `council office` serves its dashboard on 127.0.0.1 only.
 
 ## 💡 How it works
@@ -428,6 +516,8 @@ npm install -g open-council-cli                # global install from npm; the co
 npm install -g https://github.com/goshtasb/OpenCouncil/releases/download/v0.4.0/open-council-cli-0.4.0.tgz   # release tarball, no registry
 git clone https://github.com/goshtasb/OpenCouncil && cd OpenCouncil && npm ci && npm run build   # from source; see CONTRIBUTING.md
 ```
+
+The npm package and the release tarball are 0.4.0, which has the code council but not `council polish`. For `polish`, install from source as in [Set it up](#set-it-up).
 
 ## 🏛️ Architecture
 
