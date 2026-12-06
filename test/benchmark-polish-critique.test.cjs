@@ -11,7 +11,8 @@ const BENCH = path.join(__dirname, '..', 'benchmarks', 'polish-critique-2026-12'
 const { wilson, bootstrapTaskGap, signTestTwoSided, cohensKappa } = require(path.join(BENCH, 'lib', 'stats.cjs'));
 const { councilBlind } = require(path.join(BENCH, 'lib', 'blind.cjs'));
 const { scoreJudge } = require(path.join(BENCH, 'lib', 'judge.cjs'));
-const { summarize } = require(path.join(BENCH, 'lib', 'summarize.cjs'));
+const { summarize, summaryReady } = require(path.join(BENCH, 'lib', 'summarize.cjs'));
+const { limitMessage } = require(path.join(BENCH, 'lib', 'limit-message.cjs'));
 
 test('Wilson intervals match the closed form', () => {
   const twoOfThree = wilson(2, 3);
@@ -157,15 +158,53 @@ test('the summary grades only scored runs and prints intervals', () => {
   assert.match(text, /false positives 1 \(N1\)/);
 });
 
-test('run.sh defaults the single arm to Opus 5.5 and runs both arms unless ARMS is set', () => {
+test('a Fable usage limit becomes one sentence, and a bad model id is not a limit', () => {
+  const json = JSON.stringify({
+    type: 'result',
+    is_error: true,
+    result: "You've hit your Fable limit. Resets at 10 AM PT."
+  });
+  assert.equal(limitMessage(json), 'limit hit, resets 10 AM PT');
+  assert.equal(limitMessage('You\'ve hit your Fable limit until 10 AM PT tomorrow'), 'limit hit, resets 10 AM PT tomorrow');
+  assert.equal(limitMessage('pick a different model'), '');
+  assert.equal(limitMessage('{"result":"ok"}'), '');
+});
+
+test('summary.md waits until both arms are complete', () => {
+  const res = fs.mkdtempSync(path.join(os.tmpdir(), 'polish-gate-'));
+  const plan = { tasks: ['alpha'], council: 1, single: 1 };
+  const write = (arm, score) => {
+    const dir = path.join(res, 'alpha', arm);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'score.json'), JSON.stringify(score));
+  };
+  write('council-1', { status: 'OK' });
+  const partial = summaryReady(res, plan);
+  assert.equal(partial.ready, false);
+  assert.match(partial.message, /Not writing summary\.md until both arms are complete/);
+  assert.ok(partial.missing.includes('alpha single-1'));
+  fs.writeFileSync(path.join(res, 'plan.json'), JSON.stringify(plan));
+  const summary = path.join(res, 'summary.md');
+  assert.throws(() => execFileSync('node', [path.join(BENCH, 'lib', 'summarize.cjs'), res, summary], { stdio: 'pipe' }));
+  assert.equal(fs.existsSync(summary), false);
+  write('single-1', { status: 'OK' });
+  assert.equal(summaryReady(res, plan).ready, true);
+});
+
+test('run.sh keeps Fable, splits the arms, and does not fall back', () => {
   execFileSync('bash', ['-n', path.join(BENCH, 'run.sh')], { stdio: 'pipe' });
   const source = fs.readFileSync(path.join(BENCH, 'run.sh'), 'utf8');
-  assert.match(source, /SINGLE_CANDIDATES=\$\{SINGLE_CANDIDATES:-"claude-opus-5-5 opus"\}/);
+  assert.match(source, /SINGLE_CANDIDATES=\$\{SINGLE_CANDIDATES:-"claude-fable-5-2 fable"\}/);
   assert.match(source, /ARMS=\$\{ARMS:-"council single"\}/);
-  assert.match(source, /council Claude seat/);
-  assert.match(source, /gemini-4-neon/);
-  assert.doesNotMatch(source, /claude-fable-5-2/);
+  assert.match(source, /will not substitute a weaker model/);
+  assert.match(source, /limit-message\.cjs/);
+  assert.doesNotMatch(source, /claude-opus-5-5/);
+  assert.match(source, /claude-fable-5-2-xhigh is not a candidate/);
+  const defaults = source.match(/SINGLE_CANDIDATES=\$\{SINGLE_CANDIDATES:-[^}]+\}/)[0];
+  assert.doesNotMatch(defaults, /xhigh|opus/);
   const readme = fs.readFileSync(path.join(BENCH, 'README.md'), 'utf8');
-  assert.match(readme, /2026-12-06, before any counted run\. Owner-approved/);
-  assert.match(readme, /Fable 5\.2 was outside the plan's usage/);
+  assert.match(readme, /arms may run at different times/i);
+  assert.match(readme, /only when every planned council run and every planned single run has status OK/);
+  assert.match(readme, /Superseded later the same day/);
+  assert.match(readme, /claude-fable-5-2-xhigh/);
 });

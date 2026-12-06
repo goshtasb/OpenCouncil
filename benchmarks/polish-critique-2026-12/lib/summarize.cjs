@@ -179,17 +179,57 @@ function summarize(resDir) {
   return L.join('\n');
 }
 
+/**
+ * Both arms are complete when every planned run has a score.json with status OK.
+ * `plan` is { tasks: string[], council: number, single: number }.
+ */
+function summaryReady(resDir, plan) {
+  if (!plan || !Array.isArray(plan.tasks)) {
+    return { ready: false, missing: [], message: 'Not writing summary.md: the run plan is missing.' };
+  }
+  const runs = loadRuns(resDir);
+  const missing = [];
+  for (const task of plan.tasks) {
+    for (const arm of ['council', 'single']) {
+      const need = Number(plan[arm] || 0);
+      for (let n = 1; n <= need; n++) {
+        const hit = runs.find(r => r.task === task && r.arm === arm && r.n === n && r.score.status === 'OK');
+        if (!hit) missing.push(`${task} ${arm}-${n}`);
+      }
+    }
+  }
+  if (!missing.length) return { ready: true, missing, message: '' };
+  const shown = missing.slice(0, 6).join(', ');
+  const more = missing.length > 6 ? `, and ${missing.length - 6} more` : '';
+  return {
+    ready: false,
+    missing,
+    message: `Not writing summary.md until both arms are complete. Still needed: ${shown}${more}.`
+  };
+}
+
+function readPlan(resDir) {
+  return readJson(path.join(resDir, 'plan.json'));
+}
+
 function main() {
   const [resDir, outFile] = process.argv.slice(2);
   if (!resDir) {
     console.error('Usage: node summarize.cjs <results dir> [summary.md]');
     process.exit(1);
   }
-  const text = summarize(resDir);
-  if (outFile) fs.writeFileSync(outFile, text, 'utf8');
-  else process.stdout.write(text);
+  if (outFile) {
+    const gate = summaryReady(resDir, readPlan(resDir));
+    if (!gate.ready) {
+      console.error(gate.message);
+      process.exit(2);
+    }
+    fs.writeFileSync(outFile, summarize(resDir), 'utf8');
+    return;
+  }
+  process.stdout.write(summarize(resDir));
 }
 
-module.exports = { summarize };
+module.exports = { summarize, summaryReady };
 
 if (require.main === module) main();

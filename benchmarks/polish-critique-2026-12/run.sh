@@ -1,16 +1,19 @@
 #!/bin/bash
-# council polish (the product, default seats, no rebuttal) vs one Claude Opus 5.5 agent,
+# council polish (the product, default seats, no rebuttal) vs one Claude Fable 5.2 agent,
 # on five specs with seeded flaws. Pre-registered in README.md. Re-running resumes.
 #
-#   bash run.sh                     both arms, then the summary
-#   PREFLIGHT_ONLY=1 bash run.sh    check the CLIs and stop
-#   ARMS="council"                  one arm only (the other is left for a later run)
-#   ARMS="single"
+#   bash run.sh                     both arms. summary.md only when both have finished
+#   ARMS=council                    the three council seats only
+#   ARMS=single                     the Fable arm only, after its plan limit resets
+#   PREFLIGHT_ONLY=1 bash run.sh    check the CLIs this arm needs, then stop
 #   RUNS_COUNCIL=3 RUNS_SINGLE=5    runs per task (these are the defaults)
 #   PARALLEL=2                      runs at once
 #   CROSSCHECK=0                    skip the Grok second judge
-#   SINGLE_CANDIDATES="claude-opus-5-5 opus"
+#   SINGLE_CANDIDATES="claude-fable-5-2 fable"
 #   JUDGE_CANDIDATES="gemini-4-neon gemini-4-neon-high gemini-4-neon-xhigh"
+#
+# claude-fable-5-2-xhigh is not a candidate: Claude says to pick a different model.
+# A Fable usage limit does not switch the single arm to a weaker model.
 #
 # Nothing is pushed. Results stay in $BENCH_ROOT (default ~/oc-polish-critique).
 # A run that errors, times out or hits a usage limit is not scored and is not a miss.
@@ -28,7 +31,7 @@ COUNCIL_TIMEOUT=${COUNCIL_TIMEOUT:-1200}
 SINGLE_TIMEOUT=${SINGLE_TIMEOUT:-600}
 JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-360}
 ARMS=${ARMS:-"council single"}
-SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-opus-5-5 opus"}
+SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-fable-5-2 fable"}
 JUDGE_CANDIDATES=${JUDGE_CANDIDATES:-"gemini-4-neon gemini-4-neon-high gemini-4-neon-xhigh"}
 TASKS="realtime-collab-editor drone-delivery-service decentralized-identity ai-hiring-platform carbon-offset-marketplace"
 mkdir -p "$RES"
@@ -49,7 +52,7 @@ say() { printf '%s\n' "$*" | tee -a "$RES/preflight.txt"; }
 die() { say "STOP: $*"; exit 1; }
 with_timeout() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$s" "$@"; }
 
-LIMIT_RE='usage limit|limit reached|hit your (usage |weekly |session |daily )?limit|weekly limit|rate.?limit|quota|resource.?exhausted|too many requests|credit balance|out of credits|exceeded your|try again (later|in)'
+LIMIT_RE='usage limit|limit reached|hit your [[:alnum:] ._-]{0,40}limit|weekly limit|rate.?limit|quota|resource.?exhausted|too many requests|credit balance|out of credits|exceeded your|out of (extra )?usage|try again (later|in)'
 SIGNIN_RE='accounts\.google\.com|paste (this|the) code|authorization code|to complete authentication|(sign|log) ?in (again|required|to continue)|not (signed|logged) in|re-?authenticat'
 
 for v in ANTHROPIC_API_KEY XAI_API_KEY GROK_API_KEY GEMINI_API_KEY GOOGLE_API_KEY GOOGLE_GENAI_USE_VERTEXAI; do
@@ -62,30 +65,44 @@ rm -f "$RES/STOP"
 command -v node >/dev/null || die "Node.js is not installed."
 command -v perl >/dev/null || die "perl is not installed (used only for the timeout)."
 [ -f "$REPO/dist/polish/prompts.js" ] || die "This checkout is not built. Run: cd $REPO && npm ci && npm run build"
-command -v claude >/dev/null || die "Claude Code is not installed. The single arm and the council's Claude critic need it."
-command -v agy >/dev/null || die "The Antigravity CLI (agy) is not installed. The judge and the council's Gemini critic need it."
-command -v grok >/dev/null || die "The Grok CLI is not installed. The council's Grok critic needs it."
+# Each arm is checked for the CLIs it actually calls. A Fable limit must not block the council.
+NEED_CLAUDE=0; NEED_AGY=0; NEED_GROK=0
+[[ " $ARMS " == *" council "* || " $ARMS " == *" single "* ]] && NEED_CLAUDE=1
+[[ " $ARMS " == *" council "* || " $ARMS " == *" single "* ]] && NEED_AGY=1
+[[ " $ARMS " == *" council "* ]] && NEED_GROK=1
+[[ " $ARMS " == *" single "* && "$CROSSCHECK" = 1 ]] && NEED_GROK=1
+[ "$NEED_CLAUDE" = 1 ] && { command -v claude >/dev/null || die "Claude Code is not installed. This arm needs it."; }
+[ "$NEED_AGY" = 1 ] && { command -v agy >/dev/null || die "The Antigravity CLI (agy) is not installed. This arm needs it."; }
+[ "$NEED_GROK" = 1 ] && { command -v grok >/dev/null || die "The Grok CLI is not installed. This arm needs it."; }
 
-# One-word ping. Prints "ok" or a short failure. Status 2 means a sign-in prompt.
+# One-word ping. Prints "ok", or a short failure. Status 2 is a sign-in prompt.
+# Status 3 is a usage limit; the printed line is "limit hit, resets <when>".
+limit_line() {
+  printf '%s' "$1" | node "$BENCH/lib/limit-message.cjs" 2>/dev/null
+}
 ping_claude() {
-  local out
-  out=$(cd /tmp && with_timeout 180 claude -p --model "$1" --permission-mode plan --tools '' --strict-mcp-config --output-format json "Reply with the single word ok." 2>&1) || { printf '%s' "$out" | tail -c 200; return 1; }
-  printf '%s' "$out" | grep -qiE "$LIMIT_RE" && { printf '%s' "$out" | tail -c 200; return 1; }
-  printf ok
+  local out code=0 msg
+  out=$(cd /tmp && with_timeout 180 claude -p --model "$1" --permission-mode plan --tools '' --strict-mcp-config --output-format json "Reply with the single word ok." 2>&1) || code=$?
+  msg=$(limit_line "$out") && { printf '%s' "$msg"; return 3; }
+  [ "$code" = 0 ] && { printf ok; return 0; }
+  printf '%s' "$out" | tr '\n' ' ' | tail -c 200
+  return 1
 }
 ping_agy() {
-  local out code
+  local out code=0 msg
   out=$(cd /tmp && with_timeout 180 agy -p "Reply with the single word ok." --output-format text --print-timeout 150s --disable-slash-commands --mode plan --dangerously-skip-permissions --model "$1" < /dev/null 2>&1) || code=$?
-  code=${code:-0}
+  msg=$(limit_line "$out") && { printf '%s' "$msg"; return 3; }
   if printf '%s' "$out" | grep -qiE "$SIGNIN_RE"; then echo signin; return 2; fi
-  if [ "$code" = 0 ] && printf '%s' "$out" | grep -qiE '(^|[^[:alnum:]])ok([^[:alnum:]]|$)' && ! printf '%s' "$out" | grep -qiE "$LIMIT_RE"; then echo ok; return 0; fi
-  printf '%s' "$out" | tail -c 200; return 1
+  if [ "$code" = 0 ] && printf '%s' "$out" | grep -qiE '(^|[^[:alnum:]])ok([^[:alnum:]]|$)'; then echo ok; return 0; fi
+  printf '%s' "$out" | tr '\n' ' ' | tail -c 200; return 1
 }
 ping_grok() {
-  local out
-  out=$(cd /tmp && with_timeout 180 grok -p "Reply with the single word ok." --tools none --deny '*' --max-turns 4 2>&1) || { printf '%s' "$out" | tail -c 200; return 1; }
-  printf '%s' "$out" | grep -qiE "$LIMIT_RE" && { printf '%s' "$out" | tail -c 200; return 1; }
-  printf ok
+  local out code=0 msg
+  out=$(cd /tmp && with_timeout 180 grok -p "Reply with the single word ok." --tools none --deny '*' --max-turns 4 2>&1) || code=$?
+  msg=$(limit_line "$out") && { printf '%s' "$msg"; return 3; }
+  [ "$code" = 0 ] && { printf ok; return 0; }
+  printf '%s' "$out" | tr '\n' ' ' | tail -c 200
+  return 1
 }
 
 say "== Preflight $(date '+%Y-%m-%d %H:%M %Z')"
@@ -99,44 +116,78 @@ esac
 
 SINGLE_MODEL=""
 COUNCIL_CLAUDE=""
-if [[ " $ARMS " == *" single "* ]]; then
-  for c in $SINGLE_CANDIDATES; do
-    out=$(ping_claude "$c") && { SINGLE_MODEL=$c; break; }
-    say "   single candidate $c -> no answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180)"
-  done
-  [ -n "$SINGLE_MODEL" ] || die "No Claude Opus 5.5 id answered ($SINGLE_CANDIDATES). The single arm is that model. Set SINGLE_CANDIDATES to an Opus 5.5 id \`claude\` accepts (claude-opus-5-5, or the alias opus)."
-  say "   single arm -> $SINGLE_MODEL"
-fi
-
-# The council's Claude critic and merger use the product default, not the single-arm id.
+# Council first. Its Claude seat is the product default (opus), which is on this plan.
+# The Fable single arm is a different call and must not block these three seats.
 if [[ " $ARMS " == *" council "* ]]; then
   COUNCIL_CLAUDE=$(node -e 'const {DEFAULT_MODELS}=require(process.argv[1]); process.stdout.write(DEFAULT_MODELS["claude-code"])' "$REPO/dist/setup.js") || die "Could not read the council's Claude model from this build."
-  if [ -n "$SINGLE_MODEL" ] && [ "$COUNCIL_CLAUDE" = "$SINGLE_MODEL" ]; then
-    say "   council Claude seat -> $COUNCIL_CLAUDE (same id the single arm answered)"
-  elif out=$(ping_claude "$COUNCIL_CLAUDE"); then
+  out=$(ping_claude "$COUNCIL_CLAUDE"); rc=$?
+  if [ "$rc" = 0 ]; then
     say "   council Claude seat -> $COUNCIL_CLAUDE (the product default; it answered)"
+  elif [ "$rc" = 3 ]; then
+    die "$out. The council's Claude seat is \"$COUNCIL_CLAUDE\". That run is not scored."
   else
-    die "The council's Claude seat is \"$COUNCIL_CLAUDE\" and it did not answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180). That seat has to work on this plan. The single arm answering a different Opus id is not enough."
+    die "The council's Claude seat is \"$COUNCIL_CLAUDE\" and it did not answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180)"
   fi
 fi
 
-JUDGE_MODEL=""
-for c in $JUDGE_CANDIDATES; do
-  out=$(ping_agy "$c"); rc=$?
-  [ "$rc" = 0 ] && { JUDGE_MODEL=$c; break; }
-  [ "$rc" = 2 ] && die "Antigravity wants a sign-in. Run \`agy\` in a terminal, sign in, then rerun."
-  say "   judge candidate $c -> no answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180)"
-done
-[ -n "$JUDGE_MODEL" ] || die "No Gemini 4 Neon id answered ($JUDGE_CANDIDATES). The primary judge is that model. Set JUDGE_CANDIDATES to the id \`agy models\` lists. This script will not fall back to a weaker Gemini."
-say "   primary judge -> $JUDGE_MODEL"
-
-if ! out=$(ping_grok); then
-  die "Grok did not answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180). The council arm needs it."
+if [[ " $ARMS " == *" single "* ]]; then
+  last_limit=""
+  for c in $SINGLE_CANDIDATES; do
+    out=$(ping_claude "$c"); rc=$?
+    if [ "$rc" = 0 ]; then SINGLE_MODEL=$c; break; fi
+    if [ "$rc" = 3 ]; then last_limit=$out; say "   single candidate $c -> $out"; continue; fi
+    say "   single candidate $c -> no answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180)"
+  done
+  if [ -z "$SINGLE_MODEL" ]; then
+    if [ -n "$last_limit" ]; then
+      die "$last_limit. The single arm stays on Fable 5.2 and will not switch to a weaker model. Run ARMS=council to grade the council now, and ARMS=single after the reset."
+    fi
+    die "No Claude Fable 5.2 id answered ($SINGLE_CANDIDATES). claude-fable-5-2-xhigh is not a candidate. This script will not substitute a weaker model."
+  fi
+  say "   single arm -> $SINGLE_MODEL"
 fi
-say "   grok -> ok"
+
+JUDGE_MODEL=""
+if [ "$NEED_AGY" = 1 ]; then
+  for c in $JUDGE_CANDIDATES; do
+    out=$(ping_agy "$c"); rc=$?
+    [ "$rc" = 0 ] && { JUDGE_MODEL=$c; break; }
+    [ "$rc" = 2 ] && die "Antigravity wants a sign-in. Run \`agy\` in a terminal, sign in, then rerun."
+    [ "$rc" = 3 ] && die "$out. The judge will not switch to a weaker Gemini."
+    say "   judge candidate $c -> no answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180)"
+  done
+  [ -n "$JUDGE_MODEL" ] || die "No Gemini 4 Neon id answered ($JUDGE_CANDIDATES). The primary judge is that model. This script will not fall back to a weaker Gemini."
+  say "   primary judge -> $JUDGE_MODEL"
+fi
+
+if [ "$NEED_GROK" = 1 ]; then
+  out=$(ping_grok); rc=$?
+  if [ "$rc" = 3 ]; then die "$out. Grok will not be replaced with a weaker model."; fi
+  [ "$rc" = 0 ] || die "Grok did not answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180). This arm needs it."
+  say "   grok -> ok"
+fi
 printf 'single=%s\ncouncil_claude=%s\narms=%s\njudge=%s\ncrosscheck=%s\n' "$SINGLE_MODEL" "$COUNCIL_CLAUDE" "$ARMS" "$JUDGE_MODEL" "$CROSSCHECK" > "$RES/meta.txt"
 
 if [ "${PREFLIGHT_ONLY:-}" = 1 ]; then say "Preflight only. No spec was graded."; exit 0; fi
+
+if [ -f "$RES/plan.json" ]; then
+  node -e '
+    const fs = require("fs");
+    const plan = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+    const tasks = process.argv[2].split(/\s+/);
+    const same = plan.council === Number(process.argv[3]) && plan.single === Number(process.argv[4]) && plan.tasks.join(" ") === tasks.join(" ");
+    if (!same) {
+      console.error("This results folder was started with a different run plan. Keep RUNS_COUNCIL, RUNS_SINGLE, and the task list the same for both arms.");
+      process.exit(1);
+    }
+  ' "$RES/plan.json" "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" || die "Run plan mismatch."
+else
+  node -e '
+    const fs = require("fs");
+    const tasks = process.argv[1].split(/\s+/);
+    fs.writeFileSync(process.argv[4], JSON.stringify({ tasks, council: Number(process.argv[2]), single: Number(process.argv[3]) }, null, 2) + "\n");
+  ' "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" "$RES/plan.json"
+fi
 
 mark() { # file status detail
   node -e 'const fs=require("fs"); fs.writeFileSync(process.argv[1], JSON.stringify({status:process.argv[2], error:process.argv[3]||""}, null, 2)+"\n")' "$1" "$2" "${3:-}"
@@ -155,7 +206,13 @@ run_one() { # task arm n
   if [ "$arm" = council ]; then
     say "council $task $n"
     if ! with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" polish --file "$spec" -o "$out" > "$out/cli.log" 2>&1; then
-      if limited "$out/cli.log"; then echo "limit council $task $n" > "$RES/STOP"; mark "$out/score.json" LIMIT "usage limit"; say "Usage limit on the council arm ($task run $n). That run is not scored. The same command resumes after the limit clears."; return 0; fi
+      if limited "$out/cli.log"; then
+        local hit; hit=$(limit_line "$(cat "$out/cli.log")"); hit=${hit:-"limit hit, reset time not in the reply"}
+        echo "limit council $task $n" > "$RES/STOP"
+        mark "$out/score.json" LIMIT "$hit"
+        say "$hit. Council arm, $task run $n, is not scored. The same command resumes after the reset. This script will not switch to a weaker model."
+        return 0
+      fi
       mark "$out/score.json" ERROR "council polish exited nonzero"
       return 0
     fi
@@ -167,7 +224,13 @@ run_one() { # task arm n
     say "single $task $n ($SINGLE_MODEL)"
     # Same prompt, system note and no-tool adapter as one council critic. Only the model changes.
     if ! with_timeout "$SINGLE_TIMEOUT" env SINGLE_TIMEOUT="$SINGLE_TIMEOUT" node "$BENCH/lib/run-single.cjs" "$spec" "$SINGLE_MODEL" "$out/answer.md" > "$out/cli.log" 2>&1; then
-      if limited "$out/cli.log"; then echo "limit single $task $n" > "$RES/STOP"; mark "$out/score.json" LIMIT "usage limit"; say "Usage limit on the single arm ($task run $n). That run is not scored. The same command resumes after the limit clears."; return 0; fi
+      if limited "$out/cli.log"; then
+        local hit; hit=$(limit_line "$(cat "$out/cli.log")"); hit=${hit:-"limit hit, reset time not in the reply"}
+        echo "limit single $task $n" > "$RES/STOP"
+        mark "$out/score.json" LIMIT "$hit"
+        say "$hit. Single arm, $task run $n, is not scored. The same ARMS=single command resumes after the reset. This script will not switch to a weaker model."
+        return 0
+      fi
       mark "$out/score.json" ERROR "single arm exited nonzero"
       return 0
     fi
@@ -189,7 +252,19 @@ run_one() { # task arm n
   say "judge $task $arm $n ($JUDGE_MODEL)"
   if ! with_timeout "$JUDGE_TIMEOUT" agy -p "$(cat "$out/judge.md")" --output-format text --print-timeout "${JUDGE_TIMEOUT}s" \
       --disable-slash-commands --mode plan --dangerously-skip-permissions --model "$JUDGE_MODEL" < /dev/null > "$out/judge.txt" 2>"$out/judge.err"; then
-    if limited "$out/judge.err" || grep -qiE "$SIGNIN_RE" "$out/judge.err"; then echo "limit judge $arm $task $n" > "$RES/STOP"; mark "$out/score.json" LIMIT "judge stopped"; say "The judge hit a usage limit or a sign-in ($arm $task run $n). That run is not scored. The same command resumes after it clears."; return 0; fi
+    if limited "$out/judge.err"; then
+      local hit; hit=$(limit_line "$(cat "$out/judge.err")"); hit=${hit:-"limit hit, reset time not in the reply"}
+      echo "limit judge $arm $task $n" > "$RES/STOP"
+      mark "$out/score.json" LIMIT "$hit"
+      say "$hit. Judge for $arm $task run $n. That run is not scored. The same command resumes after the reset."
+      return 0
+    fi
+    if grep -qiE "$SIGNIN_RE" "$out/judge.err"; then
+      echo "signin judge $arm $task $n" > "$RES/STOP"
+      mark "$out/score.json" ERROR "judge asked for a sign-in"
+      say "Antigravity wants a sign-in ($arm $task run $n). That run is not scored. Run \`agy\` in a terminal, sign in, then rerun."
+      return 0
+    fi
     mark "$out/score.json" ERROR "primary judge failed"
     return 0
   fi
@@ -228,8 +303,11 @@ while read -r task arm n; do
 done < "$RES/schedule.txt"
 wait
 
-node "$BENCH/lib/summarize.cjs" "$RES" "$ROOT/summary.md"
 echo
-if [ -f "$RES/STOP" ]; then echo "Stopped early (a usage limit or a sign-in). The same command resumes after it clears."; fi
-echo "Summary: $ROOT/summary.md"
-echo "No numbers in that file were written by hand. If a run did not finish, it is listed as not scored."
+if node "$BENCH/lib/summarize.cjs" "$RES" "$ROOT/summary.md"; then
+  echo "Summary: $ROOT/summary.md"
+  echo "No numbers in that file were written by hand."
+else
+  echo "summary.md was not written. Both arms have to finish first. Completed runs are kept; the same command resumes."
+fi
+if [ -f "$RES/STOP" ]; then echo "Stopped early on a usage limit. The same command resumes after the reset."; fi
