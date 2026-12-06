@@ -1,19 +1,18 @@
 #!/bin/bash
-# council polish (the product, default seats, no rebuttal) vs one Claude Fable 5.2 agent,
+# council polish (the product, default seats, no rebuttal) vs one Claude Opus 5.5 agent,
 # on five specs with seeded flaws. Pre-registered in README.md. Re-running resumes.
 #
 #   bash run.sh                     both arms. summary.md only when both have finished
 #   ARMS=council                    the three council seats only
-#   ARMS=single                     the Fable arm only, after its plan limit resets
+#   ARMS=single                     the Opus 5.5 arm only
 #   PREFLIGHT_ONLY=1 bash run.sh    check the CLIs this arm needs, then stop
 #   RUNS_COUNCIL=3 RUNS_SINGLE=5    runs per task (these are the defaults)
 #   PARALLEL=2                      runs at once
 #   CROSSCHECK=0                    skip the Grok second judge
-#   SINGLE_CANDIDATES="claude-fable-5-2 fable"
+#   SINGLE_CANDIDATES="claude-opus-5-5 opus"
 #   JUDGE_CANDIDATES="gemini-4-neon gemini-4-neon-high gemini-4-neon-xhigh"
 #
-# claude-fable-5-2-xhigh is not a candidate: Claude says to pick a different model.
-# A Fable usage limit does not switch the single arm to a weaker model.
+# A usage limit does not switch the single arm to a weaker model.
 #
 # Nothing is pushed. Results stay in $BENCH_ROOT (default ~/oc-polish-critique).
 # A run that errors, times out or hits a usage limit is not scored and is not a miss.
@@ -31,7 +30,7 @@ COUNCIL_TIMEOUT=${COUNCIL_TIMEOUT:-1200}
 SINGLE_TIMEOUT=${SINGLE_TIMEOUT:-600}
 JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-360}
 ARMS=${ARMS:-"council single"}
-SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-fable-5-2 fable"}
+SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-opus-5-5 opus"}
 JUDGE_CANDIDATES=${JUDGE_CANDIDATES:-"gemini-4-neon gemini-4-neon-high gemini-4-neon-xhigh"}
 TASKS="realtime-collab-editor drone-delivery-service decentralized-identity ai-hiring-platform carbon-offset-marketplace"
 mkdir -p "$RES"
@@ -65,7 +64,7 @@ rm -f "$RES/STOP"
 command -v node >/dev/null || die "Node.js is not installed."
 command -v perl >/dev/null || die "perl is not installed (used only for the timeout)."
 [ -f "$REPO/dist/polish/prompts.js" ] || die "This checkout is not built. Run: cd $REPO && npm ci && npm run build"
-# Each arm is checked for the CLIs it actually calls. A Fable limit must not block the council.
+# Each arm is checked for the CLIs it actually calls. A single-arm limit must not block the council.
 NEED_CLAUDE=0; NEED_AGY=0; NEED_GROK=0
 [[ " $ARMS " == *" council "* || " $ARMS " == *" single "* ]] && NEED_CLAUDE=1
 [[ " $ARMS " == *" council "* || " $ARMS " == *" single "* ]] && NEED_AGY=1
@@ -117,7 +116,7 @@ esac
 SINGLE_MODEL=""
 COUNCIL_CLAUDE=""
 # Council first. Its Claude seat is the product default (opus), which is on this plan.
-# The Fable single arm is a different call and must not block these three seats.
+# The single arm is Opus 5.5 and is a separate call. It must not block these three seats.
 if [[ " $ARMS " == *" council "* ]]; then
   COUNCIL_CLAUDE=$(node -e 'const {DEFAULT_MODELS}=require(process.argv[1]); process.stdout.write(DEFAULT_MODELS["claude-code"])' "$REPO/dist/setup.js") || die "Could not read the council's Claude model from this build."
   out=$(ping_claude "$COUNCIL_CLAUDE"); rc=$?
@@ -140,9 +139,9 @@ if [[ " $ARMS " == *" single "* ]]; then
   done
   if [ -z "$SINGLE_MODEL" ]; then
     if [ -n "$last_limit" ]; then
-      die "$last_limit. The single arm stays on Fable 5.2 and will not switch to a weaker model. Run ARMS=council to grade the council now, and ARMS=single after the reset."
+      die "$last_limit. The single arm stays on Opus 5.5 and will not switch to a weaker model. Run ARMS=council to grade the council now, and ARMS=single after the reset."
     fi
-    die "No Claude Fable 5.2 id answered ($SINGLE_CANDIDATES). claude-fable-5-2-xhigh is not a candidate. This script will not substitute a weaker model."
+    die "No Claude Opus 5.5 id answered ($SINGLE_CANDIDATES). Set SINGLE_CANDIDATES to an Opus 5.5 id \`claude\` accepts (claude-opus-5-5, or the alias opus). This script will not substitute a weaker model."
   fi
   say "   single arm -> $SINGLE_MODEL"
 fi

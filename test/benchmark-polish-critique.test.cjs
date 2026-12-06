@@ -191,20 +191,16 @@ test('summary.md waits until both arms are complete', () => {
   assert.equal(summaryReady(res, plan).ready, true);
 });
 
-test('run.sh keeps Fable, splits the arms, and does not fall back', () => {
+test('run.sh defaults the single arm to Opus 5.5, splits the arms, and does not fall back', () => {
   execFileSync('bash', ['-n', path.join(BENCH, 'run.sh')], { stdio: 'pipe' });
   const source = fs.readFileSync(path.join(BENCH, 'run.sh'), 'utf8');
-  assert.match(source, /SINGLE_CANDIDATES=\$\{SINGLE_CANDIDATES:-"claude-fable-5-2 fable"\}/);
+  assert.match(source, /SINGLE_CANDIDATES=\$\{SINGLE_CANDIDATES:-"claude-opus-5-5 opus"\}/);
   assert.match(source, /ARMS=\$\{ARMS:-"council single"\}/);
-  assert.match(source, /will not substitute a weaker model/);
+  assert.match(source, /stays on Opus 5\.5 and will not switch to a weaker model/);
   assert.match(source, /limit-message\.cjs/);
-  assert.doesNotMatch(source, /claude-opus-5-5/);
-  assert.match(source, /claude-fable-5-2-xhigh is not a candidate/);
-  const defaults = source.match(/SINGLE_CANDIDATES=\$\{SINGLE_CANDIDATES:-[^}]+\}/)[0];
-  assert.doesNotMatch(defaults, /xhigh|opus/);
+  assert.doesNotMatch(source, /claude-fable-5-2/);
   const readme = fs.readFileSync(path.join(BENCH, 'README.md'), 'utf8');
   assert.match(readme, /arms may run at different times/i);
   assert.match(readme, /only when every planned council run and every planned single run has status OK/);
-  assert.match(readme, /Superseded later the same day/);
-  assert.match(readme, /claude-fable-5-2-xhigh/);
+  assert.match(readme, /The single arm is Claude Opus 5\.5 \(`claude-opus-5-5`, then the alias `opus`\), not Claude Fable 5\.2/);
 });

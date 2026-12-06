@@ -37,11 +37,13 @@ Each task is `spec.md` plus `flaws.json` (seeded flaws, and seeded non-issues). 
 | **council** | `council polish --file spec.md` from this checkout. Default critics and the default merger. No `--rebuttal` (that is 7 calls; the product's default is 4). | 3 |
 | **single** | One call through the same Claude adapter, the same system note and the same `critiquePrompt` a council critic gets. The only change is the model. | 5 |
 
-The single model is **Claude Fable 5.2**, the leader on the boards checked on 6 Dec 2026 ([BenchLM](https://benchlm.ai/monthly-rankings/2026-12), [BenchLeader](https://www.benchleader.com/best/llm)). `run.sh` pings `claude-fable-5-2`, then `fable`, and uses the first that answers. `claude-fable-5-2-xhigh` is not a candidate: Claude answers "pick a different model". If neither id answers, the script stops. It does not substitute Opus, Sonnet, Haiku, or any other model. Set `SINGLE_CANDIDATES` only to other Fable 5.2 ids, and add a line under "Changes after pre-registration" before any scored run.
+The single model was first registered as Claude Fable 5.2, the leader on the boards checked on 6 Dec 2026 ([BenchLM](https://benchlm.ai/monthly-rankings/2026-12), [BenchLeader](https://www.benchleader.com/best/llm)). Before any counted run the owner changed it to **Claude Opus 5.5**, because Fable 5.2 was outside this plan's usage. The deviation is recorded at the bottom of this file.
 
-The council arm is the product's default seats (Claude, Gemini through Antigravity, Grok). Its Claude critic and its merger use the model this build passes for Claude Code, `opus` in `src/setup.ts`. Preflight pings that id only when the council arm is selected, and stops if it does not answer. A Fable reply is not treated as proof that the council seat works, and the other way around.
+`run.sh` pings `claude-opus-5-5`, then `opus`, and uses the first that answers. If neither answers, the script stops. It does not substitute Sonnet, Haiku, or any weaker model. Set `SINGLE_CANDIDATES` only to other Opus 5.5 ids, and add a line under "Changes after pre-registration" before any scored run.
 
-The two arms may run at different times. On this plan Fable 5.2 is out of usage until 10 AM PT on 2026-12-07, so the council can be graded first with `ARMS=council` and the single arm later with `ARMS=single`. `summary.md` is written only after both arms have their scored runs.
+The council arm is the product's default seats (Claude, Gemini through Antigravity, Grok). Its Claude critic and its merger use the model this build passes for Claude Code, `opus` in `src/setup.ts`. On this plan that alias is Claude Opus 5.5. Preflight pings that id only when the council arm is selected, and stops if it does not answer. A different single-arm id answering is not treated as proof that the council seat works.
+
+The two arms may run at different times (`ARMS=council`, then `ARMS=single`, or the other way around). `summary.md` is written only after both arms have their scored runs.
 
 Both arms have no tools and see only the spec. `run.sh` unsets API keys for the run, so the CLIs use their plan sign-ins. Nothing is pushed.
 
@@ -91,7 +93,7 @@ Requirements: macOS or Linux, Node 20 or newer (the repo supports 18; this runne
 bash benchmarks/polish-critique-2026-12/run.sh
 ```
 
-That default runs both arms. The arms may run at different times. `ARMS=council` grades only the three council seats. `ARMS=single` grades only the Fable arm. A later run of either command skips a run whose `score.json` already says `"status": "OK"`.
+That default runs both arms. The arms may run at different times. `ARMS=council` grades only the three council seats. `ARMS=single` grades only the Opus 5.5 arm. A later run of either command skips a run whose `score.json` already says `"status": "OK"`.
 
 - `PREFLIGHT_ONLY=1` checks only the CLIs the selected arm calls, then stops. `ARMS=council` checks Claude, Antigravity and Grok. `ARMS=single` checks Claude and Antigravity, and Grok only when the second judge is on.
 - A usage-limit reply is printed as `limit hit, resets <when>`. The run is not scored, and the script does not switch to a weaker model.
@@ -114,5 +116,5 @@ Re-running resumes. One copy at a time.
 
 ## Changes after pre-registration
 
-- **2026-12-06, before any counted run. Owner-approved. Superseded later the same day.** The single arm was moved to Claude Opus 5.5 (`claude-opus-5-5`, then `opus`) because Fable 5.2 looked outside the plan. No run was scored under that choice.
-- **2026-12-06, before any counted run. Owner-approved.** The single arm stays Claude Fable 5.2 (`claude-fable-5-2`, then `fable`). `claude-fable-5-2-xhigh` is dropped: Claude says to pick a different model. The Fable plan limit resets at 10 AM PT on 2026-12-07. The runner does not substitute Opus or any weaker model. The arms may run at different times, and `summary.md` waits until both are complete. The council's Claude seat stays the product default (`opus`). No run has been scored.
+- **2026-12-06, before any counted run. Owner-approved.** The single arm is Claude Opus 5.5 (`claude-opus-5-5`, then the alias `opus`), not Claude Fable 5.2. Fable 5.2 was outside the plan's usage, so a run against it could not be completed on this account. Opus 5.5 is the newest Opus `claude` accepts on the plan. The council's Claude seat stays the product default (`opus`). No run has been scored.
+- **2026-12-06, before any counted run. Withdrawn the same day.** A commit put the single-arm default back on Fable 5.2. The owner reversed it. The single arm is Opus 5.5, as in the note above. The arms may still run at different times, and `summary.md` still waits until both are complete. No run has been scored.
