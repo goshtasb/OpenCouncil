@@ -1,17 +1,20 @@
 #!/bin/bash
-# council polish (the product, default seats, no rebuttal) vs one Claude Fable 5.2 agent,
+# council polish (the product, default seats, no rebuttal) vs one Claude Opus 5.5 agent,
 # on five specs with seeded flaws. Pre-registered in README.md. Re-running resumes.
 #
-#   bash run.sh                     preflight, then every task x arm, then the summary
+#   bash run.sh                     both arms, then the summary
 #   PREFLIGHT_ONLY=1 bash run.sh    check the CLIs and stop
+#   ARMS="council"                  one arm only (the other is left for a later run)
+#   ARMS="single"
 #   RUNS_COUNCIL=3 RUNS_SINGLE=5    runs per task (these are the defaults)
 #   PARALLEL=2                      runs at once
 #   CROSSCHECK=0                    skip the Grok second judge
-#   SINGLE_CANDIDATES="claude-fable-5-2 claude-fable-5-2-xhigh fable"
+#   SINGLE_CANDIDATES="claude-opus-5-5 opus"
 #   JUDGE_CANDIDATES="gemini-4-neon gemini-4-neon-high gemini-4-neon-xhigh"
 #
 # Nothing is pushed. Results stay in $BENCH_ROOT (default ~/oc-polish-critique).
 # A run that errors, times out or hits a usage limit is not scored and is not a miss.
+# With no ARMS set, one command runs the council and the single arm.
 set -u
 BENCH=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$BENCH/../.." && pwd)
@@ -24,7 +27,8 @@ CROSSCHECK=${CROSSCHECK:-1}
 COUNCIL_TIMEOUT=${COUNCIL_TIMEOUT:-1200}
 SINGLE_TIMEOUT=${SINGLE_TIMEOUT:-600}
 JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-360}
-SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-fable-5-2 claude-fable-5-2-xhigh fable"}
+ARMS=${ARMS:-"council single"}
+SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-opus-5-5 opus"}
 JUDGE_CANDIDATES=${JUDGE_CANDIDATES:-"gemini-4-neon gemini-4-neon-high gemini-4-neon-xhigh"}
 TASKS="realtime-collab-editor drone-delivery-service decentralized-identity ai-hiring-platform carbon-offset-marketplace"
 mkdir -p "$RES"
@@ -88,13 +92,33 @@ say "== Preflight $(date '+%Y-%m-%d %H:%M %Z')"
 say "node $(node -v), $(uname -sm)"
 say "open-council $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown) ($(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown))"
 
+case " $ARMS " in
+  *" council "*|*" single "*) ;;
+  *) die "ARMS must be \"council\", \"single\", or \"council single\" (the default, which runs both).";;
+esac
+
 SINGLE_MODEL=""
-for c in $SINGLE_CANDIDATES; do
-  out=$(ping_claude "$c") && { SINGLE_MODEL=$c; break; }
-  say "   single candidate $c -> no answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180)"
-done
-[ -n "$SINGLE_MODEL" ] || die "No Claude Fable 5.2 id answered ($SINGLE_CANDIDATES). The single arm is that model, not a weaker Claude. Set SINGLE_CANDIDATES to the id \`claude\` accepts for Fable 5.2. This script will not fall back to opus."
-say "   single arm -> $SINGLE_MODEL"
+COUNCIL_CLAUDE=""
+if [[ " $ARMS " == *" single "* ]]; then
+  for c in $SINGLE_CANDIDATES; do
+    out=$(ping_claude "$c") && { SINGLE_MODEL=$c; break; }
+    say "   single candidate $c -> no answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180)"
+  done
+  [ -n "$SINGLE_MODEL" ] || die "No Claude Opus 5.5 id answered ($SINGLE_CANDIDATES). The single arm is that model. Set SINGLE_CANDIDATES to an Opus 5.5 id \`claude\` accepts (claude-opus-5-5, or the alias opus)."
+  say "   single arm -> $SINGLE_MODEL"
+fi
+
+# The council's Claude critic and merger use the product default, not the single-arm id.
+if [[ " $ARMS " == *" council "* ]]; then
+  COUNCIL_CLAUDE=$(node -e 'const {DEFAULT_MODELS}=require(process.argv[1]); process.stdout.write(DEFAULT_MODELS["claude-code"])' "$REPO/dist/setup.js") || die "Could not read the council's Claude model from this build."
+  if [ -n "$SINGLE_MODEL" ] && [ "$COUNCIL_CLAUDE" = "$SINGLE_MODEL" ]; then
+    say "   council Claude seat -> $COUNCIL_CLAUDE (same id the single arm answered)"
+  elif out=$(ping_claude "$COUNCIL_CLAUDE"); then
+    say "   council Claude seat -> $COUNCIL_CLAUDE (the product default; it answered)"
+  else
+    die "The council's Claude seat is \"$COUNCIL_CLAUDE\" and it did not answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180). That seat has to work on this plan. The single arm answering a different Opus id is not enough."
+  fi
+fi
 
 JUDGE_MODEL=""
 for c in $JUDGE_CANDIDATES; do
@@ -110,7 +134,7 @@ if ! out=$(ping_grok); then
   die "Grok did not answer: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-180). The council arm needs it."
 fi
 say "   grok -> ok"
-printf 'single=%s\njudge=%s\ncrosscheck=%s\n' "$SINGLE_MODEL" "$JUDGE_MODEL" "$CROSSCHECK" > "$RES/meta.txt"
+printf 'single=%s\ncouncil_claude=%s\narms=%s\njudge=%s\ncrosscheck=%s\n' "$SINGLE_MODEL" "$COUNCIL_CLAUDE" "$ARMS" "$JUDGE_MODEL" "$CROSSCHECK" > "$RES/meta.txt"
 
 if [ "${PREFLIGHT_ONLY:-}" = 1 ]; then say "Preflight only. No spec was graded."; exit 0; fi
 
@@ -131,7 +155,7 @@ run_one() { # task arm n
   if [ "$arm" = council ]; then
     say "council $task $n"
     if ! with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" polish --file "$spec" -o "$out" > "$out/cli.log" 2>&1; then
-      if limited "$out/cli.log"; then echo limit > "$RES/STOP"; mark "$out/score.json" LIMIT "usage limit"; return 0; fi
+      if limited "$out/cli.log"; then echo "limit council $task $n" > "$RES/STOP"; mark "$out/score.json" LIMIT "usage limit"; say "Usage limit on the council arm ($task run $n). That run is not scored. The same command resumes after the limit clears."; return 0; fi
       mark "$out/score.json" ERROR "council polish exited nonzero"
       return 0
     fi
@@ -143,7 +167,7 @@ run_one() { # task arm n
     say "single $task $n ($SINGLE_MODEL)"
     # Same prompt, system note and no-tool adapter as one council critic. Only the model changes.
     if ! with_timeout "$SINGLE_TIMEOUT" env SINGLE_TIMEOUT="$SINGLE_TIMEOUT" node "$BENCH/lib/run-single.cjs" "$spec" "$SINGLE_MODEL" "$out/answer.md" > "$out/cli.log" 2>&1; then
-      if limited "$out/cli.log"; then echo limit > "$RES/STOP"; mark "$out/score.json" LIMIT "usage limit"; return 0; fi
+      if limited "$out/cli.log"; then echo "limit single $task $n" > "$RES/STOP"; mark "$out/score.json" LIMIT "usage limit"; say "Usage limit on the single arm ($task run $n). That run is not scored. The same command resumes after the limit clears."; return 0; fi
       mark "$out/score.json" ERROR "single arm exited nonzero"
       return 0
     fi
@@ -165,7 +189,7 @@ run_one() { # task arm n
   say "judge $task $arm $n ($JUDGE_MODEL)"
   if ! with_timeout "$JUDGE_TIMEOUT" agy -p "$(cat "$out/judge.md")" --output-format text --print-timeout "${JUDGE_TIMEOUT}s" \
       --disable-slash-commands --mode plan --dangerously-skip-permissions --model "$JUDGE_MODEL" < /dev/null > "$out/judge.txt" 2>"$out/judge.err"; then
-    if limited "$out/judge.err" || grep -qiE "$SIGNIN_RE" "$out/judge.err"; then echo limit > "$RES/STOP"; mark "$out/score.json" LIMIT "judge stopped"; return 0; fi
+    if limited "$out/judge.err" || grep -qiE "$SIGNIN_RE" "$out/judge.err"; then echo "limit judge $arm $task $n" > "$RES/STOP"; mark "$out/score.json" LIMIT "judge stopped"; say "The judge hit a usage limit or a sign-in ($arm $task run $n). That run is not scored. The same command resumes after it clears."; return 0; fi
     mark "$out/score.json" ERROR "primary judge failed"
     return 0
   fi
@@ -185,12 +209,14 @@ node -e '
   const tasks = process.argv[1].split(/\s+/);
   const council = Number(process.argv[2]);
   const single = Number(process.argv[3]);
-  const max = Math.max(council, single);
+  const arms = new Set(process.argv[4].split(/\s+/));
+  const max = Math.max(arms.has("council") ? council : 0, arms.has("single") ? single : 0);
   for (let n = 1; n <= max; n++) for (const t of tasks) {
-    if (n <= council) console.log(t + " council " + n);
-    if (n <= single) console.log(t + " single " + n);
+    if (arms.has("council") && n <= council) console.log(t + " council " + n);
+    if (arms.has("single") && n <= single) console.log(t + " single " + n);
   }
-' "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" > "$RES/schedule.txt"
+' "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" "$ARMS" > "$RES/schedule.txt"
+say "Schedule: $ARMS ($(wc -l < "$RES/schedule.txt" | tr -d " ") runs). One command runs every arm listed."
 
 trap 'echo; echo "Stopped. The same command resumes."; kill $(jobs -p) 2>/dev/null; rm -rf "$LOCK"; exit 130' INT TERM
 

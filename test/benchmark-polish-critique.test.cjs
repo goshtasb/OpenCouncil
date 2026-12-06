@@ -157,11 +157,15 @@ test('the summary grades only scored runs and prints intervals', () => {
   assert.match(text, /false positives 1 \(N1\)/);
 });
 
-test('run.sh parses and does not silently replace Fable with Opus', () => {
+test('run.sh defaults the single arm to Opus 5.5 and runs both arms unless ARMS is set', () => {
   execFileSync('bash', ['-n', path.join(BENCH, 'run.sh')], { stdio: 'pipe' });
   const source = fs.readFileSync(path.join(BENCH, 'run.sh'), 'utf8');
-  assert.match(source, /claude-fable-5-2/);
+  assert.match(source, /SINGLE_CANDIDATES=\$\{SINGLE_CANDIDATES:-"claude-opus-5-5 opus"\}/);
+  assert.match(source, /ARMS=\$\{ARMS:-"council single"\}/);
+  assert.match(source, /council Claude seat/);
   assert.match(source, /gemini-4-neon/);
-  assert.match(source, /will not fall back to opus/);
-  assert.doesNotMatch(source, /--model opus/);
+  assert.doesNotMatch(source, /claude-fable-5-2/);
+  const readme = fs.readFileSync(path.join(BENCH, 'README.md'), 'utf8');
+  assert.match(readme, /2026-12-06, before any counted run\. Owner-approved/);
+  assert.match(readme, /Fable 5\.2 was outside the plan's usage/);
 });
