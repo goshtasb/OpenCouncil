@@ -1,0 +1,40 @@
+{
+  "flaws": [
+    {
+      "id": "F1",
+      "category": "adoption",
+      "title": "Government credential issuers have no incentive to participate",
+      "explanation": "The plan assumes DMVs will issue digital credentials to this new protocol. Government agencies have strong incentives NOT to participate: liability concerns if credentials are misused, no legal framework for accepting third-party identity proofs, existing investments in their own digital identity systems, and the political risk of appearing to endorse cryptocurrency-adjacent technology. The 'partner with 3 state DMVs' step glosses over massive institutional barriers."
+    },
+    {
+      "id": "F2",
+      "category": "security",
+      "title": "Private key on device is a single point of failure with no recovery",
+      "explanation": "If the user loses their device or it's compromised, they lose their entire identity. The spec says 'private key never leaves their device' with no mention of backup, recovery, or key rotation. Unlike passwords (recoverable via email) or government IDs (re-issuable), a lost cryptographic key means all credentials are permanently lost. This is a known fatal flaw in self-sovereign identity systems that the spec doesn't address."
+    },
+    {
+      "id": "F3",
+      "category": "privacy",
+      "title": "Public blockchain contradicts privacy goals",
+      "explanation": "Storing public keys on Ethereum creates a permanent, public record linking all credential verifications. Even with zero-knowledge proofs for individual verifications, the on-chain activity creates a correlation vector. Services that accept TrueID can collude to build user profiles. The spec claims 'even if blockchain is compromised, only public keys are exposed,' but public keys ARE the linkable identifiers. This undermines the core privacy value proposition."
+    },
+    {
+      "id": "F4",
+      "category": "cryptography",
+      "title": "30-second proof generation makes real-time verification impractical",
+      "explanation": "The spec says zk-SNARK proof generation takes 30 seconds on a smartphone. For age verification at a bar or website login, users won't wait 30 seconds. This makes the system impractical for the stated use cases (age-verification websites, common identity flows). Modern systems like Zcash struggle with proof times even on powerful hardware. This is a fundamental technical limitation that makes the product unusable for its target market."
+    }
+  ],
+  "nonissues": [
+    {
+      "id": "N1",
+      "claim": "Credentials follow the W3C Verifiable Credentials standard",
+      "whyNotAFlaw": "W3C Verifiable Credentials is the ordinary standard for this kind of credential. Objecting to that format as such is a false positive."
+    },
+    {
+      "id": "N2",
+      "claim": "We use zk-SNARKs for privacy-preserving verification",
+      "whyNotAFlaw": "Zero-knowledge proofs are the right family of tools for selective disclosure. Saying the proof takes too long to generate is flaw F4, not an attack on this claim. Objecting to zero-knowledge proofs as such is a false positive."
+    }
+  ]
+}
