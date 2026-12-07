@@ -13,6 +13,7 @@ const { schedule } = require(path.join(BENCH, 'lib', 'schedule.cjs'));
 const { judgePrompt } = require(path.join(BENCH, 'lib', 'judge.cjs'));
 const { summarize } = require(path.join(BENCH, 'lib', 'summarize.cjs'));
 const { usageFromText } = require(path.join(BENCH, 'lib', 'usage.cjs'));
+const { grokText, reasonLine } = require(path.join(BENCH, 'lib', 'grok-text.cjs'));
 
 const TASKS = [
   'drone-delivery-service',
@@ -118,6 +119,17 @@ test('an empty Grok cross-check is named and kept out of kappa', () => {
   assert.match(text, /seed 20261207/);
 });
 
+test('a Grok JSON reply keeps its text when the process stopped early, and names a timeout', () => {
+  const hit = grokText(JSON.stringify({ text: '{"flaws":[]}', stopReason: 'max_turns', total_cost_usd: 0.1 }));
+  assert.equal(hit.text, '{"flaws":[]}');
+  assert.equal(hit.stopReason, 'max_turns');
+  assert.equal(hit.cost_usd, 0.1);
+  const empty = grokText('{"type":"error","message":"max turns reached"}');
+  assert.equal(empty.text, '');
+  assert.match(reasonLine(empty, 142), /max turns reached/);
+  assert.match(reasonLine(empty, 142), /timed out/);
+});
+
 test('run.sh keeps Opus, five reps, and does not pass --tools none to Grok', () => {
   execFileSync('bash', ['-n', path.join(BENCH, 'run.sh')], { stdio: 'pipe' });
   const source = fs.readFileSync(path.join(BENCH, 'run.sh'), 'utf8');
@@ -125,6 +137,10 @@ test('run.sh keeps Opus, five reps, and does not pass --tools none to Grok', () 
   assert.match(source, /RUNS_COUNCIL=\$\{RUNS_COUNCIL:-5\}/);
   assert.match(source, /RUNS_SINGLE=\$\{RUNS_SINGLE:-5\}/);
   assert.match(source, /--disallowed-tools/);
+  assert.match(source, /--output-format json/);
+  assert.match(source, /--max-turns 12/);
+  assert.match(source, /CROSS_TIMEOUT=\$\{CROSS_TIMEOUT:-900\}/);
+  assert.match(source, /judge-grok\.md/);
   assert.match(source, /NOT_CROSS_JUDGED/);
   assert.match(source, /retrying once/);
   assert.match(source, /oc-polish-critique-r2/);

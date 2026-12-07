@@ -32,6 +32,11 @@ CROSSCHECK=${CROSSCHECK:-1}
 COUNCIL_TIMEOUT=${COUNCIL_TIMEOUT:-1200}
 SINGLE_TIMEOUT=${SINGLE_TIMEOUT:-600}
 JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-360}
+# Council critiques are several times longer than a single-arm critique. Plain Grok
+# output stays empty until the final message, so a short turn cap or this judge
+# timeout used to kill those runs before any text was flushed. The cross-check
+# below uses JSON output and its own, longer timeout.
+CROSS_TIMEOUT=${CROSS_TIMEOUT:-900}
 ARMS=${ARMS:-"council single"}
 SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-opus-5-5 opus"}
 JUDGE_CANDIDATES=${JUDGE_CANDIDATES:-"gemini-4-neon gemini-4-neon-high gemini-4-neon-xhigh"}
@@ -103,14 +108,17 @@ ping_agy() {
 # --tools none is an unknown allow-list name. Grok keeps the full toolset and warns
 # "names no tool, so other tools stay available". Remove tools by id instead.
 # with_timeout execs a binary, so these are arguments, not a shell function.
+# json, not plain: a max-turn stop still carries `text` and `stopReason`.
+# 12 turns leaves room for one denied tool attempt and then the grade.
+# 4 turns ended the long council prompts before that grade existed.
 GROK_QUIET=(
-  --output-format plain
+  --output-format json
   --disable-web-search
   --no-subagents
   --no-memory
   --disallowed-tools "$GROK_DISALLOW"
   --deny "Bash,Edit,Write,Read,Grep,WebFetch,MCPTool"
-  --max-turns 4
+  --max-turns 12
   --no-wait-for-background
 )
 ping_grok() {
@@ -303,16 +311,26 @@ run_one() { # task arm n
 
   if [ "$CROSSCHECK" = 1 ]; then
     say "second judge $task $arm $n"
-    : > "$out/cross.txt"; : > "$out/cross.err"
-    with_timeout "$JUDGE_TIMEOUT" grok --prompt-file "$out/judge.md" "${GROK_QUIET[@]}" > "$out/cross.txt" 2>"$out/cross.err" || true
+    # The prefix does not change the rubric. It stops a long critique from being spent on a tool loop.
+    { printf '%s\n\n' 'You have no tools. Do not browse, and do not ask a question. Grade only the text below and reply with the JSON object the prompt asks for.'; cat "$out/judge.md"; } > "$out/judge-grok.md"
+    : > "$out/cross.err"
+    grok_cross() {
+      local code=0
+      with_timeout "$CROSS_TIMEOUT" grok --prompt-file "$out/judge-grok.md" "${GROK_QUIET[@]}" > "$out/cross.raw" 2>>"$out/cross.err" || code=$?
+      node "$BENCH/lib/grok-text.cjs" "$out/cross.raw" "$code" > "$out/cross.meta"
+      node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); fs.writeFileSync(process.argv[2], m.text ? m.text + "\n" : "");' "$out/cross.meta" "$out/cross.txt"
+    }
+    grok_cross
     if [ ! -s "$out/cross.txt" ]; then
       say "second judge returned nothing, retrying once ($task $arm $n)"
-      : > "$out/cross.txt"; : > "$out/cross.err"
-      with_timeout "$JUDGE_TIMEOUT" grok --prompt-file "$out/judge.md" "${GROK_QUIET[@]}" > "$out/cross.txt" 2>"$out/cross.err" || true
+      printf '\n--- retry ---\n' >> "$out/cross.err"
+      grok_cross
     fi
     if [ ! -s "$out/cross.txt" ]; then
-      mark "$out/cross.json" NOT_CROSS_JUDGED "empty output after one retry"
-      say "second judge still empty ($task $arm $n). Recorded as not cross-judged. It is not in kappa."
+      local why
+      why=$(node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const n=fs.statSync(process.argv[2]).size; process.stdout.write(m.reason + "; prompt " + n + " bytes");' "$out/cross.meta" "$out/judge-grok.md")
+      mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}"
+      say "second judge still empty ($task $arm $n): $why. Recorded as not cross-judged. It is not in kappa."
     else
       node "$BENCH/lib/judge.cjs" "$BENCH/tasks/$task/flaws.json" "$out/blind.md" "$out/cross.txt" "$out/cross.json"
     fi

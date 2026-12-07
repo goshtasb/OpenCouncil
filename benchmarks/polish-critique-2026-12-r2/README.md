@@ -69,7 +69,9 @@ The primary judge is **Gemini 4 Neon** (Antigravity), not Claude. `run.sh` pings
 
 A second judge, Grok, grades the same blind text. Its scores do not replace the primary judge. Cohen's kappa is not a human ceiling ([Lee, Huang and Wang](https://proceedings.mlr.press/v306/lee26bl.html)).
 
-Round 1's Grok cross-check wrote an empty `cross.txt` on some runs. The stderr line was `warning: --tools "none" names no tool, so other tools stay available`. In current Grok, `--tools` is an allow-list. An unknown name keeps the full toolset rather than removing tools (`tool_list.rs` in [grok-build](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-agent/src/tool_list.rs)). The flag that removes tools is `--disallowed-tools`, by tool id ([headless mode](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/14-headless-mode.md)). This runner passes that denylist, plus `--deny` for Bash, Edit, Write, Read, Grep, WebFetch and MCPTool, and does not pass `--tools none`. An empty reply is retried once. If it is still empty, `cross.json` is `NOT_CROSS_JUDGED` and the summary names that run. It is not in kappa, and it is not dropped quietly.
+Round 1's Grok cross-check wrote an empty `cross.txt` on some runs. The stderr line was `warning: --tools "none" names no tool, so other tools stay available`. In current Grok, `--tools` is an allow-list. An unknown name keeps the full toolset rather than removing tools (`tool_list.rs` in [grok-build](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-agent/src/tool_list.rs)). The flag that removes tools is `--disallowed-tools`, by tool id ([headless mode](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/14-headless-mode.md)). This runner passes that denylist, plus `--deny` for Bash, Edit, Write, Read, Grep, WebFetch and MCPTool, and does not pass `--tools none`.
+
+The owner's round 2 still had an empty `cross.txt` on 11 runs, and every one of those was a council run. Council blind text is several critiques long. Grok's plain format prints nothing until the final message, `--max-turns 4` stops the process while that message does not yet exist, and a 360 second alarm kills the process before a long prompt is flushed. Any of those leaves an empty file. The cross-check now asks for `--output-format json` (the `text` field is kept even when Grok exits non-zero), allows 12 turns, and waits `CROSS_TIMEOUT` seconds (default 900). A one-line prefix tells Grok it has no tools. An empty reply is retried once. If it is still empty, `cross.json` is `NOT_CROSS_JUDGED` and the error names the stop reason, the exit code, and the prompt size. The summary names that run. It is not in kappa, and it is not dropped quietly.
 
 A verdict counts only when its quote is in the critique, at least 20 characters. The judge prompt is filled by splitting on the placeholders, so a `$` in a claim is not eaten by `String.replace`.
 
@@ -126,8 +128,12 @@ Re-running resumes. One copy at a time.
 - `run.sh`
 - `lib/schedule.cjs` — alternating arms
 - `lib/blind.cjs`, `lib/judge-prompt.md`, `lib/judge.cjs`
-- `lib/run-single.cjs`, `lib/stats.cjs`, `lib/summarize.cjs`, `lib/usage.cjs`, `lib/limit-message.cjs`
+- `lib/run-single.cjs`, `lib/stats.cjs`, `lib/summarize.cjs`, `lib/usage.cjs`, `lib/limit-message.cjs`, `lib/grok-text.cjs`
 
 ## Changes after pre-registration
 
-None yet. This file is the pre-registration. Round 2 has not been run.
+The hypothesis, the metric, the specs, the sample size and the analysis plan above are unchanged.
+
+The owner ran round 2 on his Mac. The figures he reported are copied, and not recomputed, in `OWNER-RESULTS.md`.
+
+After that run, the Grok cross-check was changed as described in the Judges section. The change is in the runner only. It does not rescore round 2.
