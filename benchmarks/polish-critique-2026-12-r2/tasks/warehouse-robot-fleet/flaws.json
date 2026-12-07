@@ -1,0 +1,40 @@
+{
+  "flaws": [
+    {
+      "id": "F1",
+      "category": "quantitative",
+      "title": "A 0.5-second stop from 2 m/s is not a 0.2 m braking distance",
+      "explanation": "The fleet says a robot at 2 m/s stops within 0.5 seconds, and that the braking distance at that cruise is 0.2 m. Slowing steadily from 2 m/s to 0 in 0.5 seconds covers about half a meter, not 0.2 m. The aisle claim depends on the shorter distance. The two figures in that section do not describe one stop."
+    },
+    {
+      "id": "F2",
+      "category": "interaction",
+      "title": "High-confidence bins skip the count that was supposed to make inventory exact",
+      "explanation": "Counting says every pick is scanned, so the book matches the floor. The next sentence drops any bin whose confidence is above 95% from the nightly cycle count. A wrong scan or a missed scan in those bins is never checked. Exactness and the skip cannot both be the control."
+    },
+    {
+      "id": "F3",
+      "category": "security",
+      "title": "A certificate on the API does not cover a Wi-Fi password printed on the dock",
+      "explanation": "Network gives each robot its own certificate for the fleet API, then puts every robot on one Wi-Fi network whose WPA2 password is printed on the charging dock. Anyone who can read the dock joins the robot network. The certificate sentence does not constrain that join."
+    },
+    {
+      "id": "F4",
+      "category": "compliance",
+      "title": "EU video is unblurred, leaves the country, and is still called GDPR compliant",
+      "explanation": "Cameras blur faces on US sites and turn blur off for EU sites, on the grounds that a warehouse is private and a legitimate-interest note covers employees. A team in another country watches near-miss clips. Launch ships that same recorder to the Netherlands. Workers are data subjects, the EU copy is the one without blur, and the compliance sentence does not meet the transfer or the blur choice."
+    }
+  ],
+  "nonissues": [
+    {
+      "id": "N1",
+      "claim": "Robots charge for 20 minutes of every hour",
+      "whyNotAFlaw": "A stated duty cycle is not itself a flaw. Objecting to charging time as such is a false positive. The braking, cycle-count, Wi-Fi, and video flaws are separate."
+    },
+    {
+      "id": "N2",
+      "claim": "Aisle cameras keep 30 days of video",
+      "whyNotAFlaw": "A retention period by itself is not the flaw. Objecting to keeping video for 30 days, without the blur, the foreign review, or the GDPR sentence, is a false positive."
+    }
+  ]
+}
