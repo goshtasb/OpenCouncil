@@ -16,6 +16,9 @@ export class GeminiCliAdapter implements AgentAdapter {
   }
 
   async runPrompt(prompt: string, options: AgentRunOptions): Promise<string> {
+    if (options.permissionMode === 'research') {
+      throw new Error('gemini-cli cannot run in research mode: its plan mode still reads local files, and it has no switch that allows the web while refusing those reads. Use the Antigravity seat (agy) for Gemini.');
+    }
     const args: string[] = ['--output-format', 'text'];
     if (options.permissionMode === 'auto') {
       args.push('--approval-mode', 'yolo');

@@ -38,6 +38,13 @@ test('acp seat: the no-tool seat (no permission mode) is read-only too', async (
   assert.strictEqual(fs.existsSync(path.join(dir, 'fake-write.txt')), false);
 });
 
+test('acp seat: research may fetch the web and may not read a local file', async () => {
+  const { dir, adapter } = setup();
+  assert.strictEqual(await adapter.runPrompt('SCENARIO:fetch', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'FETCHED');
+  assert.strictEqual(await adapter.runPrompt('SCENARIO:read', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'DENIED');
+  assert.deepStrictEqual(adapter.lastReport.permissionAsks.map(a => [a.kind, a.answer]), [['read', 'reject_once']]);
+});
+
 test('acp seat: an exec seat may edit', async () => {
   const { dir, adapter } = setup();
   assert.strictEqual(await adapter.runPrompt('SCENARIO:write', { cwd: dir, permissionMode: 'exec', timeoutSeconds: 30 }), 'WROTE');

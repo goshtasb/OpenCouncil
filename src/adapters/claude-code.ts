@@ -5,11 +5,14 @@ import { AgentAdapter, AgentRunOptions, requireOutput } from './base.js';
 // answer "I'll read the file now" and stop. Telling it up front that it has no tools removes that failure.
 const NO_TOOLS_NOTE = 'You have no tools in this session: no file access, no shell, no web. Judge only the text in the prompt and answer in full; never say you will look something up.';
 
-const PERMISSION_MODES: Record<NonNullable<AgentRunOptions['permissionMode']>, string> = {
+const PERMISSION_MODES: Record<'plan' | 'exec' | 'auto', string> = {
   plan: 'plan',
   exec: 'acceptEdits',
   auto: 'bypassPermissions'
 };
+
+/** Web search and web fetch only. Writes and shell are not in the allow-list. */
+export const CLAUDE_RESEARCH_ARGS = ['--permission-mode', 'bypassPermissions', '--tools', 'WebSearch,WebFetch', '--strict-mcp-config'];
 
 export class ClaudeCodeAdapter implements AgentAdapter {
   readonly name = 'claude-code';
@@ -27,14 +30,14 @@ export class ClaudeCodeAdapter implements AgentAdapter {
 
   async runPrompt(prompt: string, options: AgentRunOptions): Promise<string> {
     const args: string[] = ['-p'];
-    if (options.permissionMode) {
+    if (options.permissionMode === 'research') {
+      args.push(...CLAUDE_RESEARCH_ARGS);
+    } else if (options.permissionMode) {
       args.push('--permission-mode', PERMISSION_MODES[options.permissionMode]);
+      if (options.permissionMode !== 'auto') args.push('--strict-mcp-config');
     } else {
       // No-tool seat (e.g. the Chief Architect judges only the text it is given).
-      args.push('--permission-mode', 'plan', '--tools', '');
-    }
-    if (options.permissionMode !== 'auto') {
-      args.push('--strict-mcp-config');
+      args.push('--permission-mode', 'plan', '--tools', '', '--strict-mcp-config');
     }
     if (options.model) {
       args.push('--model', options.model);

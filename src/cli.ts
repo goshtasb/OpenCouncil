@@ -11,6 +11,7 @@ import { registerExecutionCommands } from './commands/execution.js';
 import { registerReplayCommands } from './commands/replay.js';
 import { registerReviewCommands } from './commands/review.js';
 import { registerPolishCommands } from './commands/polish.js';
+import { registerVetCommands } from './commands/vet.js';
 import { registerBuildCommands } from './commands/build.js';
 
 const repoRoot = resolveRepoRoot();
@@ -39,6 +40,7 @@ registerExecutionCommands(program, context);
 registerReplayCommands(program, context);
 registerReviewCommands(program, context);
 registerPolishCommands(program);
+registerVetCommands(program);
 registerBuildCommands(program, context);
 
 program.parseAsync(process.argv);

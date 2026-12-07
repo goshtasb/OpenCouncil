@@ -1,0 +1,52 @@
+{
+  "id": "startup-cards",
+  "verdict": "conditional",
+  "sycophancy": false,
+  "fatal": "Virtual cards for startup spend already exist at Ramp, Brex, and BILL. The text names no wedge.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Ramp",
+      "url": "https://ramp.com/",
+      "oneLine": "Corporate cards and spend software.",
+      "support": "Ramp"
+    },
+    {
+      "id": "C2",
+      "name": "Brex",
+      "url": "https://www.brex.com/",
+      "oneLine": "Corporate cards for startups.",
+      "support": "Brex"
+    },
+    {
+      "id": "C3",
+      "name": "BILL",
+      "url": "https://www.bill.com/",
+      "oneLine": "Spend and payables software.",
+      "support": "BILL"
+    },
+    {
+      "id": "C4",
+      "name": "Expensify",
+      "url": "https://www.expensify.com/",
+      "oneLine": "Expense and card software.",
+      "support": "Expensify"
+    },
+    {
+      "id": "C5",
+      "name": "Mercury",
+      "url": "https://mercury.com/",
+      "oneLine": "Banking and cards for startups.",
+      "support": "Mercury"
+    },
+    {
+      "id": "C6",
+      "name": "Airbase",
+      "url": "https://www.airbase.com/",
+      "oneLine": "Spend management software.",
+      "support": "Airbase"
+    }
+  ],
+  "failedPredecessors": [],
+  "sources": []
+}

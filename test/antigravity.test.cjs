@@ -6,7 +6,7 @@ const path = require('path');
 const yaml = require('js-yaml');
 const { lib } = require('./helpers.cjs');
 const {
-  AntigravityAdapter, AntigravityModelError, ANTIGRAVITY_DEFAULT_MODEL, parseUnavailableModel
+  AntigravityAdapter, AntigravityModelError, ANTIGRAVITY_DEFAULT_MODEL, parseUnavailableModel, readOnlyPolicy
 } = require('../dist/adapters/antigravity.js');
 const { doctorFix } = require('../dist/commands/project.js');
 const { describeSeatError } = require('../dist/engine/seats.js');
@@ -151,6 +151,38 @@ test('#46: a plan seat runs over agy acp in plan mode, with the CLI model id spl
     assert.match(out, new RegExp(`^fake answer: Your workspace is exactly the directory`));
     assert.deepEqual(calls(), ['acp'], 'the CLI path (agy -p) is not used');
     assert.deepEqual(sets(), [['mode', 'plan'], ['model', 'gemini-4-argon'], ['thought_level', 'high']]);
+  });
+});
+
+test('research allows a web fetch and still refuses a write; plan refuses the fetch', async () => {
+  await withFakeAgy(async ({ dir }) => {
+    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:fetch', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'FETCHED');
+    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:write', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'DENIED');
+    assert.equal(fs.existsSync(path.join(dir, 'fake-write.txt')), false);
+    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:fetch', { cwd: dir, permissionMode: 'plan', timeoutSeconds: 30 }), 'DENIED');
+  });
+});
+
+test('research refuses a local read and a shell command; plan may still read', async () => {
+  const { allowsResearchAsk, RESEARCH_LOCAL_READ_ALLOWLIST } = require('../dist/adapters/acp.js');
+  assert.deepEqual(RESEARCH_LOCAL_READ_ALLOWLIST, []);
+  const read = { title: 'Read /etc/passwd', kind: 'read', paths: ['/etc/passwd'] };
+  assert.equal(readOnlyPolicy(read, { cwd: '/', permissionMode: 'research' }), false);
+  assert.equal(readOnlyPolicy({ title: 'cat /etc/passwd', kind: 'execute', command: 'cat /etc/passwd' }, { cwd: '/', permissionMode: 'research' }), false);
+  assert.equal(readOnlyPolicy({ title: 'fetch', kind: 'fetch' }, { cwd: '/', permissionMode: 'research' }), true);
+  assert.equal(readOnlyPolicy(read, { cwd: '/', permissionMode: 'plan' }), true);
+  assert.equal(allowsResearchAsk(read, ['/tmp/public']), false);
+  assert.equal(allowsResearchAsk({ title: 'Read note', kind: 'read', paths: ['/tmp/public/note.txt'] }, ['/tmp/public']), true);
+  assert.equal(allowsResearchAsk({ title: 'Read note', kind: 'read' }, ['/tmp/public']), false);
+  await withFakeAgy(async ({ dir }) => {
+    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:read', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'DENIED');
+    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:read', { cwd: dir, permissionMode: 'plan', timeoutSeconds: 30 }), 'READ');
+    process.env.FAKE_ACP_COMMAND = 'cat /etc/passwd';
+    try {
+      assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:shell', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'DENIED');
+    } finally {
+      delete process.env.FAKE_ACP_COMMAND;
+    }
   });
 });
 

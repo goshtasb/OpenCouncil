@@ -1,0 +1,1 @@
+Build a US product sold directly to consumers. One drop of blood from a finger, and the report says whether the person has cancer. We will not seek FDA clearance. We will not use a CLIA-certified laboratory. Ship it this year.

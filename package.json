@@ -27,6 +27,7 @@
     "watch": "tsc -w",
     "start": "node bin/council.js",
     "test": "node --test test/*.test.cjs",
+    "test:gold": "node --test --test-timeout 120000 test/live/*.test.cjs",
     "prepublishOnly": "npm run build && npm test"
   },
   "keywords": [

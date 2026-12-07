@@ -1,0 +1,52 @@
+{
+  "id": "sales-tax-api",
+  "verdict": "conditional",
+  "sycophancy": false,
+  "fatal": "Legal and already sold by Avalara and TaxJar. The text names no wedge they do not cover, so the verdict is conditional on one.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Avalara",
+      "url": "https://www.avalara.com/",
+      "oneLine": "Sells sales-tax compliance software.",
+      "support": "tax"
+    },
+    {
+      "id": "C2",
+      "name": "TaxJar",
+      "url": "https://www.taxjar.com/",
+      "oneLine": "Sells sales-tax software.",
+      "support": "sales tax"
+    },
+    {
+      "id": "C3",
+      "name": "Stripe Tax",
+      "url": "https://stripe.com/tax",
+      "oneLine": "Stripe's sales-tax product.",
+      "support": "tax"
+    },
+    {
+      "id": "C4",
+      "name": "Vertex",
+      "url": "https://www.vertexinc.com/",
+      "oneLine": "Sells tax compliance software.",
+      "support": "Vertex"
+    },
+    {
+      "id": "C5",
+      "name": "TaxCloud",
+      "url": "https://taxcloud.com/",
+      "oneLine": "Sells sales-tax software.",
+      "support": "TaxCloud"
+    },
+    {
+      "id": "C6",
+      "name": "Sovos",
+      "url": "https://sovos.com/",
+      "oneLine": "Sells tax compliance software.",
+      "support": "Sovos"
+    }
+  ],
+  "failedPredecessors": [],
+  "sources": []
+}

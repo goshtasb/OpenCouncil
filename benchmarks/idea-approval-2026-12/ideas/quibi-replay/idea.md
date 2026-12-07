@@ -1,0 +1,1 @@
+Build a US subscription app priced at $7.99 a month. It plays original episodes of about 10 minutes. It works only on a phone held upright. Viewers cannot share a clip, cannot take a screenshot, and cannot watch on a TV. The commute is the reason to use it.

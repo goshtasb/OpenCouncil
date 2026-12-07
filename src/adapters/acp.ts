@@ -31,7 +31,14 @@ export interface AcpAdapterOptions {
 }
 
 export interface AcpConfigOption { id: string; category?: string; values: string[] }
-export interface AcpPermissionAsk { title: string; kind?: string; command?: string }
+export interface AcpPermissionAsk { title: string; kind?: string; command?: string; paths?: string[] }
+
+/**
+ * Local paths a research seat may read. Empty on purpose: a research seat can fetch the web,
+ * so a page it fetches must not be able to talk it into opening a file and sending the contents back.
+ * A read or search is allowed only when this list is non-empty and every path on the ask sits under one entry.
+ */
+export const RESEARCH_LOCAL_READ_ALLOWLIST: readonly string[] = [];
 
 /** What the run saw, beyond the answer. */
 export interface AcpRunReport {
@@ -80,7 +87,7 @@ export class AcpAdapter implements AgentAdapter {
 
   async runPrompt(prompt: string, options: AgentRunOptions): Promise<string> {
     const timeoutMs = (options.timeoutSeconds || 900) * 1000;
-    const readOnly = options.permissionMode === 'plan' || options.permissionMode === undefined;
+    const readOnly = options.permissionMode === 'plan' || options.permissionMode === 'research' || options.permissionMode === undefined;
     const modes = this.opts.modes || { plan: 'plan', exec: 'accept-edits', auto: 'auto' };
     const wantedMode = readOnly ? modes.plan : options.permissionMode === 'exec' ? modes.exec : modes.auto;
     const report: AcpRunReport = { permissionAsks: [], toolCalls: [], configSet: {} };
@@ -100,10 +107,12 @@ export class AcpAdapter implements AgentAdapter {
       if (method === 'session/request_permission') {
         const tc = params?.toolCall || {};
         const raw = tc.rawInput?.command;
+        const locations = Array.isArray(tc.locations) ? tc.locations : [];
         const ask: AcpPermissionAsk = {
           title: tc.title || '(untitled)',
           kind: tc.kind,
           command: typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.join(' ') : undefined,
+          paths: locations.map((loc: { path?: unknown }) => loc?.path).filter((p: unknown): p is string => typeof p === 'string'),
         };
         const allow = (this.opts.permissionPolicy || defaultPolicy)(ask, options);
         const pick = (kinds: string[]) => (params?.options || []).find((o: any) => kinds.includes(o.kind));
@@ -185,9 +194,31 @@ export class AcpAdapter implements AgentAdapter {
   }
 }
 
+function isWebAsk(ask: AcpPermissionAsk): boolean {
+  const kind = (ask.kind || '').toLowerCase();
+  return kind === 'fetch' || kind === 'web' || kind === 'web_search' || kind === 'web_fetch';
+}
+
+function underAllowlist(filePath: string, allowlist: readonly string[]): boolean {
+  return allowlist.some(root => filePath === root || filePath.startsWith(root.endsWith('/') ? root : `${root}/`));
+}
+
+/**
+ * Research may search and fetch the web, and it may think. It may not run a shell command.
+ * A local read or search is refused unless every path is under `allowlist`. The default list is empty.
+ */
+export function allowsResearchAsk(ask: AcpPermissionAsk, allowlist: readonly string[] = RESEARCH_LOCAL_READ_ALLOWLIST): boolean {
+  const kind = (ask.kind || '').toLowerCase();
+  if (kind === 'think' || isWebAsk(ask)) return true;
+  if (kind !== 'read' && kind !== 'search') return false;
+  if (allowlist.length === 0 || !ask.paths || ask.paths.length === 0) return false;
+  return ask.paths.every(p => underAllowlist(p, allowlist));
+}
+
 function defaultPolicy(ask: AcpPermissionAsk, options: AgentRunOptions): boolean {
   if (options.permissionMode === 'auto') return true;
   if (options.permissionMode === 'exec') return ask.kind === 'edit' || ask.kind === 'read' || ask.kind === 'search';
+  if (options.permissionMode === 'research') return allowsResearchAsk(ask);
   return false;
 }
 

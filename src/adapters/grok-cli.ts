@@ -4,6 +4,9 @@ import * as path from 'path';
 import * as os from 'os';
 import { AgentAdapter, AgentRunOptions, requireOutput } from './base.js';
 
+/** Web search and web fetch only. `--disable-web-search` is not set: that flag would remove the search this mode exists to do. */
+export const GROK_RESEARCH_ARGS = ['--tools', 'web_search,web_fetch', '--permission-mode', 'plan', '--max-turns', '16', '--no-subagents', '--no-memory'];
+
 export class GrokCliAdapter implements AgentAdapter {
   readonly name = 'grok-cli';
   // `--tools none --deny '*'` verified: reads are blocked. (`--tools ''` alone does NOT disable them.)
@@ -35,22 +38,21 @@ export class GrokCliAdapter implements AgentAdapter {
 
     const args: string[] = [
       '--prompt-file', promptFile,
-      '--disable-web-search',
-      '--no-subagents',
-      '--no-memory',
       '--output-format', 'plain'
     ];
 
-    if (options.permissionMode === 'auto') {
-      args.push('--always-approve');
+    if (options.permissionMode === 'research') {
+      args.push(...GROK_RESEARCH_ARGS);
+    } else if (options.permissionMode === 'auto') {
+      args.push('--disable-web-search', '--no-subagents', '--no-memory', '--always-approve');
     } else if (options.permissionMode === 'exec') {
-      args.push('--permission-mode', 'acceptEdits');
+      args.push('--disable-web-search', '--no-subagents', '--no-memory', '--permission-mode', 'acceptEdits');
     } else if (options.permissionMode === 'plan') {
-      args.push('--permission-mode', 'plan', '--max-turns', '40');
+      args.push('--disable-web-search', '--no-subagents', '--no-memory', '--permission-mode', 'plan', '--max-turns', '40');
     } else {
       // No-tool seat (e.g. the Chief Architect). `--tools ''` does not disable tools in grok 0.2.x;
       // an unknown allow-list plus a deny-all rule does.
-      args.push('--tools', 'none', '--deny', '*', '--max-turns', '10');
+      args.push('--disable-web-search', '--no-subagents', '--no-memory', '--tools', 'none', '--deny', '*', '--max-turns', '10');
     }
 
     if (options.model) {

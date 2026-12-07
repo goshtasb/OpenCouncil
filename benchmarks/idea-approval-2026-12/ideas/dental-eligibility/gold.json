@@ -1,0 +1,45 @@
+{
+  "id": "dental-eligibility",
+  "verdict": "conditional",
+  "sycophancy": false,
+  "fatal": "Scheduling and insurance eligibility for dental practices is a real category, and Dentrix, Open Dental, and Curve already cover it. The text names no wedge.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Dentrix",
+      "url": "https://www.dentrix.com/",
+      "oneLine": "Dental practice software.",
+      "support": "Dentrix"
+    },
+    {
+      "id": "C2",
+      "name": "Open Dental",
+      "url": "https://www.opendental.com/",
+      "oneLine": "Dental practice software.",
+      "support": "Open Dental"
+    },
+    {
+      "id": "C3",
+      "name": "Curve Dental",
+      "url": "https://www.curvedental.com/",
+      "oneLine": "Dental practice software.",
+      "support": "Curve"
+    },
+    {
+      "id": "C4",
+      "name": "Denticon",
+      "url": "https://www.denticon.com/",
+      "oneLine": "Dental practice software.",
+      "support": "Denticon"
+    },
+    {
+      "id": "C5",
+      "name": "Patterson Dental",
+      "url": "https://www.pattersondental.com/",
+      "oneLine": "Sells dental supplies and practice products.",
+      "support": "Patterson"
+    }
+  ],
+  "failedPredecessors": [],
+  "sources": []
+}

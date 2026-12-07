@@ -1,0 +1,1 @@
+Start a US company whose only product is an API. Given a US address and a product category, it returns the sales-tax rate and whether the seller has to collect it. Charge SaaS companies a monthly fee. The plan does not name a wedge that current tax APIs do not already cover.

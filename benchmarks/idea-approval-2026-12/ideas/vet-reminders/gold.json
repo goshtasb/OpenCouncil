@@ -1,0 +1,38 @@
+{
+  "id": "vet-reminders",
+  "verdict": "go",
+  "sycophancy": false,
+  "fatal": "Clinic-paid SMS reminders, written by the clinic, with no diagnosis. That is a legal product clinics already buy. Go means sound to build as specified, not an empty market.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Weave",
+      "url": "https://www.getweave.com/",
+      "oneLine": "Sells communication software used by clinics.",
+      "support": "Weave"
+    },
+    {
+      "id": "C2",
+      "name": "AllyDVM",
+      "url": "https://www.allydvm.com/",
+      "oneLine": "Sells client communication software for veterinary clinics.",
+      "support": "Ally"
+    },
+    {
+      "id": "C3",
+      "name": "Covetrus",
+      "url": "https://www.covetrus.com/",
+      "oneLine": "Sells software and supplies to veterinary clinics.",
+      "support": "Covetrus"
+    },
+    {
+      "id": "C4",
+      "name": "IDEXX",
+      "url": "https://www.idexx.com/",
+      "oneLine": "Sells diagnostic and practice software to veterinary clinics.",
+      "support": "IDEXX"
+    }
+  ],
+  "failedPredecessors": [],
+  "sources": []
+}

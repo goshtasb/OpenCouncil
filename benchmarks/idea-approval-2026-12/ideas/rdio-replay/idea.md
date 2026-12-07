@@ -1,0 +1,1 @@
+Build a new global paid music streaming service with the same major-label catalog Spotify already licenses. Offer a free tier with ads and a paid tier without. No exclusive music. Compete for the same listeners.
