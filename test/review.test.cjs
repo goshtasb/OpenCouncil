@@ -142,11 +142,22 @@ test('runReview with a task reviews the plan; with nothing to review or a huge d
   const idea = path.join(fixtures, 'benchmarks', 'idea-approval-2026-12', 'ideas', 'sample');
   fs.mkdirSync(idea, { recursive: true });
   fs.writeFileSync(path.join(idea, 'gold.json'), 'y'.repeat(lib.MAX_REVIEW_DIFF_BYTES + 100));
+  fs.writeFileSync(path.join(fixtures, 'benchmarks', 'idea-approval-2026-12', 'README.md'), 'OMIT-NOTE\n');
+  fs.writeFileSync(path.join(fixtures, 'benchmarks', 'README.md'), 'KEEP-TOP-README\n');
+  fs.mkdirSync(path.join(fixtures, 'benchmarks', 'a', 'b', 'ideas'), { recursive: true });
+  fs.writeFileSync(path.join(fixtures, 'benchmarks', 'a', 'b', 'ideas', 'x.ts'), 'KEEP-NESTED\n');
   fs.writeFileSync(path.join(fixtures, 'note.txt'), 'a small code change\n');
   const uncommitted = lib.collectChange(fixtures);
   assert.ok(uncommitted.omitted.some(f => f.endsWith('gold.json')));
+  assert.ok(uncommitted.omitted.some(f => f.endsWith('idea-approval-2026-12/README.md')));
+  assert.equal(uncommitted.omitted.some(f => f === 'benchmarks/README.md'), false);
   assert.ok(uncommitted.files.includes('note.txt'));
+  assert.ok(uncommitted.files.includes('benchmarks/README.md'));
+  assert.ok(uncommitted.files.includes('benchmarks/a/b/ideas/x.ts'));
   assert.equal(uncommitted.diff.includes('yyyy'), false);
+  assert.equal(uncommitted.diff.includes('OMIT-NOTE'), false);
+  assert.ok(uncommitted.diff.includes('KEEP-TOP-README'));
+  assert.ok(uncommitted.diff.includes('KEEP-NESTED'));
   assert.ok(Buffer.byteLength(uncommitted.diff) < lib.MAX_REVIEW_DIFF_BYTES);
 
   git(fixtures, 'checkout', '-q', '-b', 'feature');
@@ -155,7 +166,11 @@ test('runReview with a task reviews the plan; with nothing to review or a huge d
   const branched = lib.collectChange(fixtures);
   assert.equal(branched.kind, 'branch');
   assert.ok(branched.omitted.some(f => f.endsWith('gold.json')));
+  assert.equal(branched.omitted.some(f => f === 'benchmarks/README.md'), false);
   assert.equal(branched.diff.includes('yyyy'), false);
+  assert.equal(branched.diff.includes('OMIT-NOTE'), false);
+  assert.ok(branched.diff.includes('KEEP-TOP-README'));
+  assert.ok(branched.diff.includes('KEEP-NESTED'));
   assert.ok(Buffer.byteLength(branched.diff) < lib.MAX_REVIEW_DIFF_BYTES);
 });
 

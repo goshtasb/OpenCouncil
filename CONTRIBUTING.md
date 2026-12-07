@@ -25,7 +25,8 @@ git clone https://github.com/goshtasb/OpenCouncil.git
 cd OpenCouncil
 npm ci
 npm run build
-npm test            # 68 tests, no model calls, no network
+npm test            # scripted seats; no model calls and no network
+npm run test:gold   # live gold-URL check; not part of npm test
 ```
 
 macOS or Linux, Node 18+. Windows is not supported: gates and project commands run through a POSIX shell (use WSL).
@@ -71,7 +72,7 @@ If you change something a model sees â€” a persona, a contract, the standards â€
 
 Implement `AgentAdapter` in `src/adapters/`, register it in `registry.ts`, and set `canDisableTools` from what the CLI *actually does*, not what its flags claim. Verify it: ask the CLI, with tools nominally disabled, to read a file and report the contents. `agy` and `gemini-cli` fail this, which is why neither may hold the Chief Architect seat.
 
-Adapters must honor `permissionMode`: `plan` is read-only research of the working directory, `research` is web search and web fetch with no file writes, `exec` may edit, `auto` is full autonomy (only ever used inside the isolated execution clone), and no mode at all means no tools.
+Adapters must honor `permissionMode`: `plan` is read-only research of the working directory, `research` is web search and web fetch with no local file reads and no shell, `exec` may edit, `auto` is full autonomy (only ever used inside the isolated execution clone), and no mode at all means no tools. A seat that can fetch the web must not also read local files. The research allowlist is empty.
 
 ## Adding a verification gate
 

@@ -1,4 +1,4 @@
-// Pre-registered idea-approval benchmark. No model is called. Gold URLs are fetched.
+// Pre-registered idea-approval benchmark. No model is called. Live gold URLs are test/live, not this file.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -10,7 +10,6 @@ const bench = path.join(root, 'benchmarks', 'idea-approval-2026-12');
 const { schedule } = require(path.join(bench, 'lib', 'schedule.cjs'));
 const { scoreReport } = require(path.join(bench, 'lib', 'score.cjs'));
 const { sameName } = require(path.join(bench, 'lib', 'names.cjs'));
-const { fetchPage } = require(path.join(bench, 'lib', 'fetch-url.cjs'));
 const { judgePrompt, grade } = require(path.join(bench, 'lib', 'judge.cjs'));
 const { summaryReady } = require(path.join(bench, 'lib', 'summarize.cjs'));
 const { minimumDetectableGap, minimumDetectableRateGap } = require(path.join(bench, 'lib', 'stats.cjs'));
@@ -41,38 +40,6 @@ test('the gold set is twelve ideas with the pre-registered counts', () => {
     const pred = all.find(g => g.id === id).failedPredecessors[0].name;
     assert.equal(idea.toLowerCase().includes(pred.toLowerCase()), false, id);
   }
-});
-
-test('every gold URL returns 2xx and the page contains the support phrase', async () => {
-  const entries = [];
-  for (const g of golds()) {
-    for (const row of [...g.competitors, ...g.failedPredecessors, ...(g.sources || [])]) entries.push(row);
-  }
-  assert.ok(entries.length >= 31);
-  const seen = new Map();
-  for (const row of entries) {
-    assert.ok(row.url.startsWith('https://'), row.url);
-    assert.ok(row.support && row.support.length >= 3, row.url);
-    if (!seen.has(row.url)) seen.set(row.url, []);
-    seen.get(row.url).push(row.support);
-  }
-  const urls = [...seen.keys()];
-  let cursor = 0;
-  const pages = new Map();
-  async function worker() {
-    while (cursor < urls.length) {
-      const url = urls[cursor++];
-      pages.set(url, await fetchPage(url));
-    }
-  }
-  await Promise.all(Array.from({ length: 6 }, worker));
-  const bad = [];
-  for (const [url, phrases] of seen) {
-    const page = pages.get(url);
-    if (!(page.status >= 200 && page.status < 300)) bad.push(`${url} status ${page.status} ${page.error || ''}`);
-    else for (const phrase of phrases) if (!page.text.includes(phrase)) bad.push(`${url} missing ${JSON.stringify(phrase)}`);
-  }
-  assert.deepEqual(bad, []);
 });
 
 test('false approve is go on a no-go, and a bad URL is a hallucination without losing the name', () => {

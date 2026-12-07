@@ -1,6 +1,6 @@
 import execa from 'execa';
 import { AgentAdapter, AgentRunOptions, requireOutput, withPreamble } from './base.js';
-import { AcpAdapter, AcpConfigOption, AcpPermissionAsk, AcpStartError } from './acp.js';
+import { AcpAdapter, AcpConfigOption, AcpPermissionAsk, AcpStartError, allowsResearchAsk } from './acp.js';
 import { isReadOnlyCommand } from './readonly-command.js';
 
 /** The model `council init` writes for an Antigravity seat. `agy models` lists what the installed CLI offers. */
@@ -72,19 +72,17 @@ export function acpModelConfig(requested: string | undefined, advertised: AcpCon
 }
 
 /**
- * What a read-only seat may say yes to when agy asks: reading and searching, and shell commands that
- * only read (see isReadOnlyCommand). Edits, deletes, moves and mode switches are refused.
- * `research` also allows a web search or web fetch ask. The no-tool seat is refused everything.
+ * What a read-only seat may say yes to when agy asks.
+ * `plan` may read and search the working tree, and may run a shell command that only reads
+ * (see isReadOnlyCommand). Edits, deletes, moves and mode switches are refused.
+ * `research` may search and fetch the web. It may not read local files or run a shell command:
+ * the same seat must not be able to open a file and send it to a page it just fetched.
+ * The no-tool seat is refused everything.
  */
-function isWebAsk(ask: AcpPermissionAsk): boolean {
-  const kind = (ask.kind || '').toLowerCase();
-  return kind === 'fetch' || kind === 'web' || kind === 'web_search' || kind === 'web_fetch';
-}
-
 export function readOnlyPolicy(ask: AcpPermissionAsk, options: AgentRunOptions): boolean {
-  if (options.permissionMode !== 'plan' && options.permissionMode !== 'research') return false;
+  if (options.permissionMode === 'research') return allowsResearchAsk(ask);
+  if (options.permissionMode !== 'plan') return false;
   if (ask.kind === 'read' || ask.kind === 'search' || ask.kind === 'think') return true;
-  if (options.permissionMode === 'research' && isWebAsk(ask)) return true;
   return ask.kind === 'execute' && isReadOnlyCommand(ask.command ?? ask.title);
 }
 

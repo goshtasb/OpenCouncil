@@ -70,9 +70,17 @@ test('council vet is registered and council approve is still the human release',
   const help = spawnSync(process.execPath, [bin, 'vet', '--help'], { encoding: 'utf8' });
   assert.equal(help.status, 0);
   assert.match(help.stdout, /go \/ no-go/);
-  assert.match(help.stdout, /not `council approve`/);
+  assert.match(help.stdout, /not `council\s+approve`/);
   const approve = spawnSync(process.execPath, [bin, 'approve', '--help'], { encoding: 'utf8' });
   assert.match(approve.stdout, /session/);
+});
+
+test('gemini-cli refuses research mode, because it cannot separate the web from local reads', async () => {
+  const { GeminiCliAdapter } = require(path.join(__dirname, '..', 'dist', 'adapters', 'gemini-cli.js'));
+  await assert.rejects(
+    () => new GeminiCliAdapter().runPrompt('look up competitors', { cwd: os.tmpdir(), permissionMode: 'research', timeoutSeconds: 5 }),
+    /cannot run in research mode/
+  );
 });
 
 test('Claude research args are web tools only, and Grok research does not disable web search', () => {

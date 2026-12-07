@@ -4,7 +4,7 @@
 // Not `council polish`. Polish has no tools and does not vote.
 //
 // Two steps:
-//   1. Every seat researches the idea on its own, with web search and web fetch, and no file writes.
+//   1. Every seat researches the idea on its own, with web search and web fetch, and no local file reads.
 //   2. One seat merges the reports, which it sees only as Researcher A/B/C, into one verdict.
 import * as fs from 'fs';
 import * as os from 'os';

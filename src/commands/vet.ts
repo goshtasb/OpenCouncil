@@ -17,7 +17,7 @@ function parseSeat(spec: string): VetSeat {
 export function registerVetCommands(program: Command): void {
   program
     .command('vet [idea...]')
-    .description('Research an idea and return one go / no-go / conditional verdict. Each seat may search the web and may not write files. This is not `council approve`, which releases a document a human already signed.')
+    .description('Research an idea and return one go / no-go / conditional verdict. Each seat may search the web and may not read local files or write. This is not `council approve`, which releases a document a human already signed.')
     .option('-f, --file <path>', 'Read the idea from this file (or pipe it on stdin)')
     .option('--researchers <list>', `Comma-separated seats, each provider[=model] (default ${DEFAULT_VET_RESEARCHERS.map(s => s.provider).join(',')})`)
     .option('--merger <seat>', `Who merges, provider[=model] (default ${DEFAULT_VET_MERGER.provider}=${DEFAULT_VET_MERGER.model})`)
@@ -35,7 +35,7 @@ export function registerVetCommands(program: Command): void {
       }
       if (!researchers.length) throw new Error('None of the researchers\' CLIs is installed. `council doctor` says how to install and sign in to each.');
       if (!(await getAdapter(merger.provider).isAvailable())) throw new Error(`${seatName(merger)} merges the reports, and its CLI is not installed.`);
-      logger.info(`Researchers: ${researchers.map(seatName).join(', ')}. Merger: ${seatName(merger)}. ${plannedCalls(researchers.length)} model calls, with web search and no file writes.`);
+      logger.info(`Researchers: ${researchers.map(seatName).join(', ')}. Merger: ${seatName(merger)}. ${plannedCalls(researchers.length)} model calls, with web search and no local file reads.`);
       const result = await runVet(idea, { researchers, merger, outDir: options.out, onProgress: line => logger.info(line) });
       console.log('');
       console.log(chalk.bold(`Done in ${result.seconds} s, ${result.calls} calls. Verdict: ${result.report.verdict.decision}.`));

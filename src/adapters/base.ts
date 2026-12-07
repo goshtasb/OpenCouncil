@@ -6,7 +6,7 @@ export interface AgentRunOptions {
   /**
    * undefined — no tools (pure reasoning, e.g. the Chief Architect)
    * 'plan'    — read-only research of the working directory
-   * 'research'— web search and web fetch only; no file writes and no shell writes
+   * 'research'— web search and web fetch only; no local file reads, no shell, no writes
    * 'exec'    — may edit files, other tools need approval
    * 'auto'    — fully autonomous (edits and shell commands); only used inside an isolated execution clone
    */

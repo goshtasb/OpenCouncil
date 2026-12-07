@@ -2,44 +2,56 @@
 
 # 🏛️ Open Council
 
-### Claude, Gemini and Grok tear into your idea separately. You get back its strongest version, its weakest points, and where they disagree.
+### Claude, Gemini and Grok look at an idea before you build it.
 
 [![CI](https://github.com/goshtasb/OpenCouncil/actions/workflows/ci.yml/badge.svg)](https://github.com/goshtasb/OpenCouncil/actions)
 [![npm](https://img.shields.io/npm/v/open-council-cli.svg)](https://www.npmjs.com/package/open-council-cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Node Version](https://img.shields.io/badge/node-%3E%3D18.0.0-blue.svg)](https://nodejs.org/)
 
-**Run an idea past three skeptics before you build it.** After [setting it up](#set-it-up):
+**Vet an idea against the live web, or polish a spec.** After [setting it up](#set-it-up):
 
 ```bash
+council vet --file idea.md
 council polish --file idea.md --rebuttal
 ```
 
+[Vet an idea](#-vet-an-idea) •
 [Polish an idea](#-polish-an-idea) •
+[Benchmarks](#-benchmarks) •
 [Why ideas, not code](#-why-ideas-not-code) •
-[Does it work?](#-does-polish-work) •
-[Limits](#-limits-of-polish) •
 [The code council](#-the-code-council) •
 [Roadmap](ROADMAP.md) •
 [Contributing](CONTRIBUTING.md)
 
 </div>
 
-Open Council started as a code council: three AIs from three companies argued over a spec until they agreed, then one of them shipped it as a pull request. Measured against one Claude agent working alone, it [lost](#-why-ideas-not-code): it found fewer real bugs and passed fewer hidden tests, and it was slower and cost more. Where it does earn its keep is earlier, on the idea itself, where one model tends to agree with you and three independent ones don't. That is what `council polish` is for.
+Open Council is an idea council. `council vet` researches an idea on the live web — who already does this, who tried it and failed, and why — and returns a go, no-go, or conditional verdict. `council polish` critiques a spec and hands back a stronger draft, without voting. Claude, Gemini and Grok all take part. The [code council](#-the-code-council) (review a diff, build a change) is still here. On the measurements so far it [lost to one Claude agent](#-why-ideas-not-code).
 
-## ✨ Polish an idea
+## 🔍 Vet an idea
 
-`council polish` runs a raw idea (a pitch, a plan, a product spec, a paragraph from a chat) past Claude, Gemini and Grok and hands back one polished version. It needs no repository and sends nothing but the idea.
+`council vet` takes a pitch, a plan, or a paragraph and looks it up. Each seat searches and fetches the live web on its own. One seat then merges the three reports, which it sees only as Researcher A, B and C, into one verdict. The write-up lands in `~/.council/vet/<id>/vet.md`: current competitors, companies that tried the idea and failed and why, and a **go**, **no-go**, or **conditional** verdict. It needs no repository. It does not change your files.
 
-1. **Blind pass:** each AI critiques and extends the idea on its own, without seeing the others: the strongest version of it, its weakest points, what to add, and the questions to answer before building. They have no tools and no web, only your text, and they mark facts about the world `[unverified]` (one call each).
-2. **One merge:** one model merges the critiques, which it sees only as Critic A, B and C in shuffled order. It keeps a strong point even if only one critic made it, and where the critics disagree it keeps both sides visible instead of voting them away (one call).
-3. **Optional rebuttal:** with `--rebuttal`, each critic gets one reply to the merged version, shown as written (one more call each).
+That is 4 calls on your own CLI subscriptions: three research calls and one merge. `council approve` is a different command. That one is the human releasing a document the seats already signed.
 
-That is 4 calls, or 7 with `--rebuttal`, on your own CLI subscriptions. There are no debate rounds, tie-breaks or sign-offs, because repeated rounds pull models toward agreeing with each other rather than toward better answers. The write-up lands in `~/.council/polish/<id>/polish.md` with four sections: **Polished idea**, **What changed**, **Disagreements** and **Open questions for you**, then the rebuttals, which AI was which letter, and each critique as written.
+### Permission modes
+
+| Mode | What the seat may do | Used by |
+| :--- | :--- | :--- |
+| `research` | Web search and web fetch only. No local file reads, no shell, no writes. The local-read allowlist is empty, so a page the seat fetches cannot talk it into opening a file. | `council vet` |
+| `plan` | Read the working tree. No writes. | `council review` |
+| (none) | No tools. The seat sees only the text it was given. | `council polish` |
+| `exec` / `auto` | Edit, and in `auto` run commands. `auto` is only used inside an isolated build clone. | `council build` |
+
+### Seats
+
+Claude (Claude Code), Gemini (Antigravity's `agy`) and Grok each research the idea. The product rule is that all three take part. A seat whose CLI is not installed is named under **Gaps** and the run continues with the others. The merger's CLI has to be installed. The default merger is Claude.
+
+**Planned.** The verdict is one seat's merge today, so a run started on this build matches the pre-registered idea-approval benchmark. It will become a majority vote of all three seats. Claude, Gemini and Grok will still all take part.
 
 ### Set it up
 
-`council polish` is on `main` but not yet in a release on npm (`open-council-cli` 0.4.0 doesn't have it), so install it from source. You need Node 18 or newer, macOS, Linux or WSL, and the CLIs you want as critics, each signed in on your own plan:
+`council vet` and `council polish` are on `main` and are not in the npm release yet (`open-council-cli` 0.4.0 has the code council, not these commands), so install from source. You need Node 18 or newer, macOS, Linux or WSL, and the CLIs, each signed in on your own plan:
 
 - **Claude:** [Claude Code](https://claude.com/claude-code), then run `claude` once to sign in.
 - **Gemini:** Antigravity's `agy`: `curl -fsSL https://antigravity.google/cli/install.sh | bash`, then `agy` to sign in.
@@ -51,7 +63,38 @@ cd OpenCouncil && npm ci && npm run build
 npm install -g .      # optional: puts `council` on your PATH, pointing at this clone
 ```
 
-A critic whose CLI is missing sits out and the run goes on with the rest; the merger's CLI has to be installed. `council doctor --no-live` shows which of the three are installed, with the install command for each one that isn't, without calling any model.
+`council doctor --no-live` shows which of the three are installed, with the install command for each one that isn't, without calling any model.
+
+### Run it
+
+```bash
+council vet "A mobile-only paid app for ten-minute videos, with no sharing"
+council vet --file idea.md
+cat idea.md | council vet
+council polish --file idea.md --rebuttal
+```
+
+Without `npm install -g .`, use `node bin/council.js vet …` from the clone.
+
+| Option | What it does |
+| :--- | :--- |
+| `"<idea>"` | The idea as words after `vet` |
+| `-f, --file <path>` | Read the idea from a file (or pipe it on stdin). Up to 20,000 characters |
+| `--researchers <list>` | Who researches, each `provider[=model]`. Default `claude-code,antigravity,grok-cli` |
+| `--merger <seat>` | Who merges the three reports, `provider[=model]`. Default Claude (`claude-code=opus`) |
+| `-o, --out <dir>` | Write `vet.md` and `vet.json` here instead of `~/.council/vet/<id>/` |
+
+## ✨ Polish an idea
+
+`council polish` runs a raw idea (a pitch, a plan, a product spec, a paragraph from a chat) past Claude, Gemini and Grok and hands back one polished version. It needs no repository and sends nothing but the idea.
+
+1. **Blind pass:** each AI critiques and extends the idea on its own, without seeing the others: the strongest version of it, its weakest points, what to add, and the questions to answer before building. They have no tools and no web, only your text, and they mark facts about the world `[unverified]` (one call each).
+2. **One merge:** one model merges the critiques, which it sees only as Critic A, B and C in shuffled order. It keeps a strong point even if only one critic made it, and where the critics disagree it keeps both sides visible instead of voting them away (one call).
+3. **Optional rebuttal:** with `--rebuttal`, each critic gets one reply to the merged version, shown as written (one more call each).
+
+That is 4 calls, or 7 with `--rebuttal`, on your own CLI subscriptions. There are no debate rounds, tie-breaks or sign-offs, because repeated rounds pull models toward agreeing with each other rather than toward better answers. The write-up lands in `~/.council/polish/<id>/polish.md` with four sections: **Polished idea**, **What changed**, **Disagreements** and **Open questions for you**, then the rebuttals, which AI was which letter, and each critique as written.
+
+Install is the same as [vet](#set-it-up). A critic whose CLI is missing sits out and the run goes on with the rest; the merger's CLI has to be installed.
 
 ### Run it
 
@@ -103,7 +146,7 @@ Code has a ground truth: a bug is there or it isn't, and a test passes or fails.
 
 ## 🧪 Does polish work?
 
-A pre-registered comparison is in [`benchmarks/polish-critique-2026-12`](benchmarks/polish-critique-2026-12/README.md): five specs with seeded flaws, graded blind against one Claude Opus 5.5 call. The arms may run at different times. Round 2 is in [`benchmarks/polish-critique-2026-12-r2`](benchmarks/polish-critique-2026-12-r2/README.md). The owner's round-2 figures are copied in that folder's `OWNER-RESULTS.md` and were not recomputed here. What there is, so far, is use.
+The measured comparison is in [Benchmarks](#-benchmarks). What follows is one use, not a score.
 
 One startup idea, a two-sided marketplace in a regulated industry, went through eight rounds over four days, revised between rounds. The last round asked the blunt question: should this company exist at all? Both rebuttals raised the same hole the pitch had missed: the first paying customer the plan depended on would have every reason to contractually block the product's later phase. You can be that customer's vendor or the end user's shopper, not both. That changed the premise of the plan, not a feature list.
 
@@ -118,6 +161,16 @@ It also handed back a bad idea. The merged version added a feature that doesn't 
 - **Seats fail.** An expired login or an exhausted quota drops a critic, and the run goes on with the rest. The write-up lists who actually ran under **Gaps**. If the merge itself fails, the critiques are still saved.
 - **Facts are unverified.** Market sizes and legal claims from the critics are guesses until you check them.
 - **It runs on your quota.** 4 to 7 calls per run on your own plans; nothing is billed to anyone else.
+
+## 📊 Benchmarks
+
+Pre-registered, blind comparisons of the council against one Claude Opus 5.5 call. The numbers below are the owner's reported results. They were not recomputed in this repository. Neither polish round's interval excludes zero, so the council is slightly ahead and the difference is not statistically significant.
+
+**Polish critique, round 1** ([pre-registration](benchmarks/polish-critique-2026-12/README.md)). Five specs, seeded flaws. Council recall 83.0% vs Claude Opus 5.5 78.4%. Gap +4.6 points, 95% CI [−0.9, 10.7], n=40.
+
+**Polish critique, round 2** ([pre-registration](benchmarks/polish-critique-2026-12-r2/README.md), [owner's figures](benchmarks/polish-critique-2026-12-r2/OWNER-RESULTS.md)). Six specs. Council recall 84.3% vs 81.3%. Gap +3.0 points, 95% CI [−1.8, 7.5], n=60. Sign test p = 1.0. Precision 78.0% vs 79.9%. The council was about 50% slower: median 604 s vs 403 s.
+
+**Idea approval** ([pre-registration](benchmarks/idea-approval-2026-12/README.md)). `council vet` against one Opus 5.5 call on twelve ideas, scored on false approvals and on naming companies that tried the idea and failed. In progress. Results pending. No scores are in this repository.
 
 ## 🧰 The code council
 
@@ -573,7 +626,8 @@ macOS and Linux, Node 18+. Windows is not supported: the harness runs verificati
 ```bash
 npm ci
 npm run build
-npm test      # node:test suite with scripted seats; no model calls
+npm test           # node:test suite with scripted seats; no model calls, no network
+npm run test:gold  # live check that idea-approval gold URLs still support their phrases
 ```
 
 ## 🤝 Contributing

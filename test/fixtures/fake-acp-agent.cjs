@@ -12,6 +12,7 @@
 //   SCENARIO:shell  asks permission (kind "execute") to run $FAKE_ACP_COMMAND, runs nothing, and
 //                   answers RAN or DENIED.
 //   SCENARIO:fetch  asks permission (kind "fetch") and answers FETCHED or DENIED. It fetches nothing.
+//   SCENARIO:read   asks permission (kind "read") for /etc/passwd and answers READ or DENIED. It reads nothing.
 //   FAKE_ACP_QUOTA=<model>  any prompt run on that model gets agy's quota notice instead.
 //   FAKE_ACP_MODELS=a,b     extra model values to advertise.
 //   anything else   answers "fake answer: <first 40 chars of the prompt>".
@@ -71,6 +72,23 @@ async function onPrompt(id, params) {
     const allowed = answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow';
     log({ shell: command, allowed });
     chunk(params.sessionId, allowed ? 'RAN' : 'DENIED');
+    send({ id, result: { stopReason: 'end_turn' } });
+    return;
+  }
+  if (scenario === 'SCENARIO:read') {
+    const toolCallId = `call-${nextId}`;
+    const target = '/etc/passwd';
+    update(params.sessionId, { sessionUpdate: 'tool_call', toolCallId, title: `Read ${target}`, kind: 'read', status: 'pending', locations: [{ path: target }] });
+    let answer;
+    try {
+      answer = await request('session/request_permission', {
+        sessionId: params.sessionId,
+        toolCall: { toolCallId, title: `Read ${target}`, kind: 'read', locations: [{ path: target }] },
+        options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'reject', name: 'Reject', kind: 'reject_once' }],
+      });
+    } catch { answer = { outcome: { outcome: 'cancelled' } }; }
+    const allowed = answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow';
+    chunk(params.sessionId, allowed ? 'READ' : 'DENIED');
     send({ id, result: { stopReason: 'end_turn' } });
     return;
   }

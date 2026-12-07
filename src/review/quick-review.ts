@@ -147,7 +147,9 @@ export interface ReviewChange { kind: 'uncommitted' | 'branch'; diff: string; ba
  * Benchmark gold and the pre-registration note are not code the seats can usefully argue line by line,
  * and they blow the size cap. They are named in the task and left out of the diff.
  */
-const DIFF_EXCLUDE = ['.', ':(glob,exclude)benchmarks/**/ideas/**', ':(glob,exclude)benchmarks/**/README.md'];
+// One directory under benchmarks, not zero and not several. `**` would also hide benchmarks/README.md
+// and a nested ideas/ path the task never names.
+const DIFF_EXCLUDE = ['.', ':(glob,exclude)benchmarks/*/ideas/**', ':(glob,exclude)benchmarks/*/README.md'];
 
 function isOmittedFixture(file: string): boolean {
   const f = file.replace(/\\/g, '/');
