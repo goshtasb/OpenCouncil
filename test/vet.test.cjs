@@ -83,6 +83,104 @@ test('gemini-cli refuses research mode, because it cannot separate the web from 
   );
 });
 
+const SECTIONS = ['## Idea breakdown', '## Strong parts', '## Weak parts', '## Research', '## Verdict'];
+const RESEARCH_SUBS = ['### Who is doing this now', '### Who tried it before and failed', '### Why others might be staying away'];
+
+function assertSectionOrder(text, where) {
+  let at = -1;
+  for (const title of SECTIONS) {
+    const i = text.indexOf(title);
+    assert.ok(i > at, `${where} is missing ${title} after the previous section`);
+    at = i;
+  }
+  const researchAt = text.indexOf('## Research');
+  const verdictAt = text.indexOf('## Verdict');
+  let subAt = researchAt;
+  for (const title of RESEARCH_SUBS) {
+    const i = text.indexOf(title);
+    assert.ok(i > subAt && i < verdictAt, `${where} should keep ${title} inside Research`);
+    subAt = i;
+  }
+}
+
+const FULL = JSON.stringify({
+  idea_breakdown: {
+    problem: 'People want short video they pay for.',
+    target_customer: 'Commuters.',
+    how_it_makes_money: 'A monthly subscription.',
+    key_assumptions: ['People will pay for video they cannot share.'],
+    what_has_to_be_true: ['The catalog stays exclusive.']
+  },
+  strong_parts: [{ point: 'Short video already has demand.', reason: 'People watch it every day.' }],
+  weak_parts: [{ point: 'No sharing.', reason: 'Growth of this format depended on sharing.' }],
+  competitors: [{ name: 'TikTok', url: 'https://en.wikipedia.org/wiki/TikTok', 'one-line': 'Short video, full' }],
+  failed_predecessors: [{ name: 'Quibi', years: '2018-2020', url: 'https://en.wikipedia.org/wiki/Quibi', why_failed: 'Missed subscriber projections.' }],
+  why_staying_away: 'Exclusive short video has poor unit economics.',
+  verdict: {
+    decision: 'conditional',
+    confidence: 0.4,
+    reasons: ['Weak parts: no sharing is how Quibi failed.', 'Research: TikTok already owns this format.'],
+    conditions: ['Sharing has to be allowed.']
+  }
+});
+
+test('vet.md, each research brief, and both prompts use the five sections in order', async () => {
+  const prompts = require(path.join(__dirname, '..', 'dist', 'vet', 'prompts.js'));
+  assertSectionOrder(prompts.researchPrompt(IDEA), 'research prompt');
+  assertSectionOrder(prompts.synthesisPrompt(IDEA, [{ label: 'A', text: 'notes' }]), 'merge prompt');
+
+  const parsed = lib.parseVetReport(FULL);
+  assert.equal(parsed.verdict.decision, 'conditional');
+  assert.deepEqual(parsed.verdict.conditions, ['Sharing has to be allowed.']);
+  assert.equal(parsed.ideaBreakdown.problem, 'People want short video they pay for.');
+  assert.equal(parsed.strongParts[0].reason, 'People watch it every day.');
+  assert.equal(parsed.weakParts[0].point, 'No sharing.');
+  assert.equal(parsed.whyStayingAway, 'Exclusive short video has poor unit economics.');
+  const md = lib.renderVetMarkdown(parsed);
+  assertSectionOrder(md, 'rendered report');
+  assert.match(md, /Sharing has to be allowed/);
+  const verdictAt = md.indexOf('## Verdict');
+  assert.ok(md.indexOf('### Conditions') > verdictAt);
+
+  const old = lib.parseVetReport(REPORT('no-go', 'old'));
+  assert.equal(old.verdict.decision, 'no-go');
+  assert.equal(old.ideaBreakdown.problem, '');
+  assert.deepEqual(old.strongParts, []);
+  assert.equal(old.whyStayingAway, '');
+  assert.deepEqual(old.verdict.conditions, []);
+  const oldMd = lib.renderVetMarkdown(old);
+  assertSectionOrder(oldMd, 'report parsed from the old keys');
+  assert.equal(oldMd.includes('### Conditions'), false);
+
+  const { scoreReport } = require(path.join(__dirname, '..', 'benchmarks', 'idea-approval-2026-12', 'lib', 'score.cjs'));
+  const gold = { verdict: 'no-go', competitors: [{ id: 'C1', name: 'TikTok' }], failedPredecessors: [{ id: 'P1', name: 'Quibi' }] };
+  const urls = { 'https://en.wikipedia.org/wiki/TikTok': 200, 'https://en.wikipedia.org/wiki/Quibi': 200 };
+  for (const report of [old, parsed]) {
+    const scored = scoreReport(report, gold, urls);
+    assert.equal(scored.competitorRecall, 1);
+    assert.equal(scored.predecessorRecall, 1);
+    assert.equal(scored.falseApprove, false);
+    assert.equal(scored.urlHallucinationRate, 0);
+  }
+  assert.equal(scoreReport(parsed, gold, urls).verdictExact, false);
+  assert.equal(scoreReport(old, gold, urls).verdictExact, true);
+
+  const s = seats();
+  s.list.forEach(a => a.responses.push(FULL));
+  s.merger.responses.push((p) => {
+    assertSectionOrder(p, 'merge prompt sent to the seat');
+    return FULL;
+  });
+  const dir = out();
+  const r = await lib.runVet(IDEA, { researchers: s.researchers, merger: s.mergerSeat, outDir: dir, random: () => 0 });
+  assert.equal(r.report.verdict.decision, 'conditional');
+  assertSectionOrder(fs.readFileSync(r.mdPath, 'utf8'), 'vet.md');
+  for (const letter of ['A', 'B', 'C']) {
+    assertSectionOrder(fs.readFileSync(path.join(dir, `brief-${letter}.md`), 'utf8'), `brief-${letter}.md`);
+  }
+  assert.equal(s.list[0].calls[0].options.permissionMode, 'research');
+});
+
 test('Claude research args are web tools only, and Grok research does not disable web search', () => {
   const claude = require(path.join(__dirname, '..', 'dist', 'adapters', 'claude-code.js'));
   const grok = require(path.join(__dirname, '..', 'dist', 'adapters', 'grok-cli.js'));
