@@ -1,0 +1,46 @@
+{
+  "flaws": [
+    {
+      "id": "F1",
+      "category": "quantitative",
+      "title": "Forty patients do not fit an 8-hour grid of 15-minute slots",
+      "explanation": "The day section fixes an 8-hour day of 15-minute slots, which is 32 slots. The capacity section staffs and sells 40 patients per provider. Those two sections do not describe the same day, and nothing says visits overlap or run past the grid."
+    },
+    {
+      "id": "F2",
+      "category": "quantitative",
+      "title": "Ten minutes of charting inside a 15-minute slot leaves no real visit",
+      "explanation": "Notes say the provider spends 10 minutes after the conversation finishing the note, and that this charting happens inside the booked slot. The day section makes that slot 15 minutes. A conversation plus that charting does not fit one slot, so the grid and the note rule cannot both be kept."
+    },
+    {
+      "id": "F3",
+      "category": "interaction",
+      "title": "A family visit puts several patients in a slot the rules say is never doubled",
+      "explanation": "Booking lets a family visit put up to four patients, each of whom is seen, into one slot. Rules say a provider is never double-booked and that two appointments are not placed on the same slot. Four people seen in one slot is the case the rule names, unless 'seen' does not mean an appointment."
+    },
+    {
+      "id": "F4",
+      "category": "compliance",
+      "title": "The portal serves a summary the spec says we do not store",
+      "explanation": "Notes say we do not store clinical notes and only keep the booking, and also that patients download the after-visit summary from the portal and that the AI writes that summary into the chart. A download from our portal is a copy we held. The storage sentence and the download sentence cannot both be true."
+    },
+    {
+      "id": "F5",
+      "category": "compliance",
+      "title": "A minor's full summary is emailed to whatever address is on the account",
+      "explanation": "Minors can book when a parent's email is saved on the account. After the visit, the full summary is emailed to the address on the account. The spec never says those are the same address, never says the account address is the parent's, and never says a minor's login is blocked from receiving the summary."
+    }
+  ],
+  "nonissues": [
+    {
+      "id": "N1",
+      "claim": "Every booking sends one SMS reminder two hours before the slot",
+      "whyNotAFlaw": "One reminder before an appointment is ordinary. Objecting to the reminder itself is a false positive. The slot-arithmetic, family-visit, storage, and minor-email flaws are separate."
+    },
+    {
+      "id": "N2",
+      "claim": "Clinics pay $400 per provider per month",
+      "whyNotAFlaw": "A per-seat price is not itself a flaw. Objecting to charging clinics is a false positive."
+    }
+  ]
+}

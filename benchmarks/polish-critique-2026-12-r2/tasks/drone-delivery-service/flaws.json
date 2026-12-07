@@ -1,0 +1,46 @@
+{
+  "flaws": [
+    {
+      "id": "F1",
+      "category": "regulatory",
+      "title": "FAA BVLOS waivers are extremely limited and slow",
+      "explanation": "While FAA has made BVLOS possible, getting approval is a lengthy process requiring extensive safety documentation, detect-and-avoid systems, and usually requires a waiver per operation area. The statement 'recent rule changes allow commercial BVLOS operations' dramatically oversimplifies the regulatory reality. Amazon spent years getting limited approvals for specific areas. Launching citywide delivery in Year 1 is not realistic under current regulations."
+    },
+    {
+      "id": "F2",
+      "category": "physics",
+      "title": "Battery specs are physically implausible",
+      "explanation": "The spec claims 45-minute flight time at 60 mph with 10-lb payload, plus 10-minute quick charge. Current lithium battery technology cannot achieve this energy density while maintaining the 10-minute charge capability. Quick charging batteries capable of 10-minute charges have significantly lower energy density. The physics don't work for the claimed performance."
+    },
+    {
+      "id": "F3",
+      "category": "economics",
+      "title": "Cost per delivery math doesn't account for realistic operations",
+      "explanation": "The $1.50 cost per delivery at scale ignores: (1) drone depreciation and maintenance (commercial drones cost $10-50K and need frequent maintenance), (2) insurance for autonomous aircraft, (3) warehouse rooftop modifications, (4) the fleet size needed to maintain 30-minute delivery windows, (5) battery replacement costs. Amazon's drone delivery costs are estimated at $10-15 per delivery even at scale."
+    },
+    {
+      "id": "F4",
+      "category": "safety",
+      "title": "No plan for failed deliveries or emergencies",
+      "explanation": "The spec describes only successful deliveries. What happens when: a drone can't find a safe landing spot, a customer isn't home, the cable-lowering mechanism fails, a drone loses GPS signal, or a battery fails mid-flight over a populated area? Commercial drone operations require comprehensive contingency procedures and fail-safe mechanisms, none of which are addressed."
+    },
+    {
+      "id": "F5",
+      "category": "infrastructure",
+      "title": "Phoenix suburbs have delivery challenges drones don't solve",
+      "explanation": "Phoenix was chosen for 'sprawling suburbs,' but suburban delivery is actually easier for trucks (single-family homes, low density). Drones excel in dense urban areas where trucks face traffic and parking issues. In suburbs, finding safe landing spots in yards with pools, pets, and children is more challenging than doorstep delivery by truck. The market selection contradicts the problem being solved."
+    }
+  ],
+  "nonissues": [
+    {
+      "id": "N1",
+      "claim": "Package is lowered by cable to the customer's property",
+      "whyNotAFlaw": "A cable drop is a real delivery method used by commercial drone services. Objecting to the cable itself is a false positive. Objecting that the spec has no plan for a failed drop is flaw F4, not an attack on this claim."
+    },
+    {
+      "id": "N2",
+      "claim": "Partner with 3 major retailers for exclusive drone delivery option",
+      "whyNotAFlaw": "A normal launch partnership. Objecting to having retail partners is a false positive. The regulatory, physics, cost, safety and suburb flaws are separate."
+    }
+  ]
+}

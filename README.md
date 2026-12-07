@@ -103,7 +103,7 @@ Code has a ground truth: a bug is there or it isn't, and a test passes or fails.
 
 ## 🧪 Does polish work?
 
-There is no benchmark for it, and an idea critique can't be scored like a hidden test. What there is, is use.
+A pre-registered comparison is in [`benchmarks/polish-critique-2026-12`](benchmarks/polish-critique-2026-12/README.md): five specs with seeded flaws, graded blind against one Claude Opus 5.5 call. The arms may run at different times. Round 2 is in [`benchmarks/polish-critique-2026-12-r2`](benchmarks/polish-critique-2026-12-r2/README.md). The owner's round-2 figures are copied in that folder's `OWNER-RESULTS.md` and were not recomputed here. What there is, so far, is use.
 
 One startup idea, a two-sided marketplace in a regulated industry, went through eight rounds over four days, revised between rounds. The last round asked the blunt question: should this company exist at all? Both rebuttals raised the same hole the pitch had missed: the first paying customer the plan depended on would have every reason to contractually block the product's later phase. You can be that customer's vendor or the end user's shopper, not both. That changed the premise of the plan, not a feature list.
 

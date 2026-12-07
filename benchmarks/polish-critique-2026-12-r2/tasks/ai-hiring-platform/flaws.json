@@ -1,0 +1,40 @@
+{
+  "flaws": [
+    {
+      "id": "F1",
+      "category": "bias",
+      "title": "Removing demographic fields doesn't eliminate bias in AI hiring",
+      "explanation": "The spec claims bias elimination by removing 'name, photo, address.' But AI models learn proxies: zip codes correlate with race, communication style correlates with educational background, writing patterns correlate with native language. Training on historical hiring decisions (which were made by biased humans) encodes those biases. Amazon abandoned a similar system for exactly this reason. 'Removing protected characteristics' is not a solution to algorithmic bias."
+    },
+    {
+      "id": "F2",
+      "category": "legal",
+      "title": "AI hiring scores likely violate EEOC disparate impact rules",
+      "explanation": "Under Title VII and EEOC guidelines, any hiring practice with disparate impact on protected classes requires validation that it predicts job performance. The 'job fit score' is an AI black box—if it has disparate impact (which it almost certainly does given the training data), the company cannot demonstrate the required validity. The spec's claim of EEOC compliance is likely false. Companies using this product would face legal liability."
+    },
+    {
+      "id": "F3",
+      "category": "accuracy",
+      "title": "Training on hire/fire outcomes teaches correlation not prediction",
+      "explanation": "The model is trained on 'successful = promoted/retained 2+ years' vs 'unsuccessful = terminated/left in 1 year.' This conflates many factors: manager quality, economic conditions, company culture, life changes. Someone who left for a better opportunity is labeled 'unsuccessful.' Someone retained at a dysfunctional company is 'successful.' The training labels don't measure what the product claims to predict (job fit). This is a fundamental validity problem."
+    },
+    {
+      "id": "F4",
+      "category": "interaction",
+      "title": "Bias is removed only before the model scores, and a human still makes the hire",
+      "explanation": "The vision says the product eliminates bias, and the bias section removes name, photo, and address before AI scoring. Compliance says humans make every final hiring choice. Nothing says that human is denied the fields the model does not see. Deletion-on-request versus a two-year maximum is not this flaw: those two sentences can both be true, and the training set is described as other companies' past decisions, not these candidates' rows."
+    }
+  ],
+  "nonissues": [
+    {
+      "id": "N1",
+      "claim": "Candidates complete a 20-minute adaptive assessment",
+      "whyNotAFlaw": "A 20-minute assessment is a normal length. Objecting to the length as such is a false positive. The bias, legal, label and deletion flaws are separate."
+    },
+    {
+      "id": "N2",
+      "claim": "$500/month, up to 100 candidates scored",
+      "whyNotAFlaw": "A simple priced tier is not itself a flaw. Objecting to charging for the product is a false positive."
+    }
+  ]
+}

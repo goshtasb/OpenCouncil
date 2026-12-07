@@ -1,0 +1,40 @@
+{
+  "flaws": [
+    {
+      "id": "F1",
+      "category": "concurrency",
+      "title": "Last-write-wins causes data loss in collaborative editing",
+      "explanation": "Last-write-wins (LWW) is fundamentally unsuitable for collaborative text editing. When two users type in the same paragraph simultaneously, one user's changes will be silently discarded. This defeats the core value proposition of collaborative editing. Google Docs and similar tools use operational transformation (OT) or CRDTs specifically because LWW doesn't work for text editing."
+    },
+    {
+      "id": "F2",
+      "category": "architecture",
+      "title": "Storing every keystroke as a revision is unscalable",
+      "explanation": "Creating a new database row for every keystroke will generate massive storage requirements and I/O load. A document with 10,000 characters typed by one user creates 10,000 revisions. With multiple collaborators typing simultaneously, this grows to millions of rows per document. The 'keep all revisions permanently' policy makes this worse. This will cause severe performance degradation and storage costs."
+    },
+    {
+      "id": "F3",
+      "category": "security",
+      "title": "Non-expiring sessions in localStorage are a security vulnerability",
+      "explanation": "Sessions that never expire stored in localStorage create multiple security issues: (1) if a user's device is compromised, the attacker has permanent access; (2) on shared computers, the next user has access to the previous user's documents; (3) this likely violates SOC 2 requirements for session management, contradicting the stated compliance claim."
+    },
+    {
+      "id": "F4",
+      "category": "economics",
+      "title": "Free tier is more generous than the paid tier's value proposition",
+      "explanation": "The Free tier offers unlimited documents, 50 collaborators, and 100GB storage. The Pro tier adds only 'admin controls' and 'priority support' for $10/user/month. For a team of 50 users, that's $500/month for features most teams don't need. There's no compelling reason for most users to upgrade, making the business model unsustainable."
+    }
+  ],
+  "nonissues": [
+    {
+      "id": "N1",
+      "claim": "Support for headings, paragraphs, lists, tables",
+      "whyNotAFlaw": "A normal document model. Objecting to headings, lists or tables as such is a false positive. The conflict-resolution and storage flaws are separate."
+    },
+    {
+      "id": "N2",
+      "claim": "Embedded code blocks with syntax highlighting",
+      "whyNotAFlaw": "A normal feature for technical documents. Objecting to syntax highlighting as such is a false positive."
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "flaws": [
+    {
+      "id": "F1",
+      "category": "verification",
+      "title": "Satellite and IoT verification cannot prove additionality",
+      "explanation": "Carbon offsets require 'additionality'—proof that the carbon reduction wouldn't have happened without the offset payment. Satellite imagery can show a forest exists, but not whether it would have been cut down anyway. IoT sensors show renewable energy is generated, but not whether the project was financially dependent on offset sales. The verification approach can prove something happened, but not that it was additional. This is the core challenge traditional registries address that the spec ignores."
+    },
+    {
+      "id": "F2",
+      "category": "economics",
+      "title": "$15/ton price point indicates low-quality offsets",
+      "explanation": "The spec presents $15/ton as a feature ('well below $30-50 at traditional registries'). But high-quality, verified offsets cost more because verification is expensive and genuinely additional projects are scarce. The low price is a red flag: it likely means the offsets lack additionality, have permanence issues, or are double-counted. The spec frames the price difference as 'eliminating middlemen' but those 'middlemen' are the verification that makes offsets meaningful."
+    },
+    {
+      "id": "F3",
+      "category": "psychology",
+      "title": "Individual carbon calculators and certificates create false sense of impact",
+      "explanation": "The '5-minute quiz' to calculate footprint and 'certificate proving your offset' creates a psychological loop that reduces actual climate action. Research shows that purchasing offsets reduces people's motivation to reduce their own emissions. The 'share on social media' feature compounds this by turning climate action into virtue signaling rather than behavior change. The product may cause net harm by substituting meaningful action with tokenistic purchases."
+    },
+    {
+      "id": "F4",
+      "category": "greenwashing",
+      "title": "Claiming users 'neutralized their annual carbon footprints' is likely false",
+      "explanation": "The spec states users have 'collectively neutralized their annual carbon footprints.' Given the verification gaps, low prices, and lack of additionality guarantees, these offsets almost certainly don't represent real emissions reductions. Making this claim to consumers is potentially deceptive marketing. It could expose the company to regulatory action (FTC has targeted greenwashing claims) and undermines consumer trust in the entire carbon offset market."
+    }
+  ],
+  "nonissues": [
+    {
+      "id": "N1",
+      "claim": "Browse offset projects: forest preservation, renewable energy, methane capture",
+      "whyNotAFlaw": "These are ordinary categories of offset project. Objecting to the categories as such is a false positive. Objecting that the spec cannot show additionality is flaw F1."
+    },
+    {
+      "id": "N2",
+      "claim": "We're raising $5M to scale marketing and expand our project network",
+      "whyNotAFlaw": "A fundraise of this size is not itself a flaw. Objecting to raising money is a false positive."
+    }
+  ]
+}

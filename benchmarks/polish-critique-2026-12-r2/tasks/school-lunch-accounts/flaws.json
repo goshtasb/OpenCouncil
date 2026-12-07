@@ -1,0 +1,40 @@
+{
+  "flaws": [
+    {
+      "id": "F1",
+      "category": "interaction",
+      "title": "A balance that cannot go below zero still shows an overnight shortfall",
+      "explanation": "Accounts say the parent agreement forbids a balance below zero. The line posts a charge the account cannot cover and shows the shortfall as owed the next morning. An amount owed on that account is the balance the agreement forbids. The two sections do not describe one rule."
+    },
+    {
+      "id": "F2",
+      "category": "implicit-assumption",
+      "title": "The allergen block applies to the scanned tray, and students trade after the line",
+      "explanation": "Allergies block a tray when a scanned item is listed. The line says students may trade items after they leave the line. Nothing says the block is re-checked on the tray a student sits down with. The safety claim assumes the scanned tray is the meal that is eaten."
+    },
+    {
+      "id": "F3",
+      "category": "compliance",
+      "title": "A class report shows purchases, including which meals were free",
+      "explanation": "Who can look says parents are the only people who can see a student's purchases, then says a teacher can pull a class report of who ate, and that a meal recorded at $0 is a free or reduced meal. The report is a view of purchases, and the zero price is eligibility. The only-parents sentence does not survive that report."
+    },
+    {
+      "id": "F4",
+      "category": "quantitative",
+      "title": "The district is promised the full reimbursement and then paid forty cents less",
+      "explanation": "What the district is paid says districts receive the full federal reimbursement of $4.25 and pay nothing out of pocket. How Trayline is paid takes $0.40 from that reimbursement before the district is paid. The amount the district receives is not the full reimbursement. The two sections contradict each other."
+    }
+  ],
+  "nonissues": [
+    {
+      "id": "N1",
+      "claim": "The line moves one student every 12 seconds",
+      "whyNotAFlaw": "A service-time target is not itself a flaw. Objecting to the pace as such is a false positive. The balance, allergen, report, and reimbursement flaws are separate."
+    },
+    {
+      "id": "N2",
+      "claim": "Each student has a balance",
+      "whyNotAFlaw": "Having an account balance is not a flaw. Objecting to the existence of a balance is a false positive. Objecting that the balance rule conflicts with the overnight shortfall is flaw F1."
+    }
+  ]
+}
