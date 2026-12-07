@@ -24,6 +24,41 @@
       "url": "https://www.apple.com/apple-music/",
       "oneLine": "Apple's paid music service.",
       "support": "Apple Music"
+    },
+    {
+      "id": "C4",
+      "name": "Amazon Music",
+      "url": "https://en.wikipedia.org/wiki/Amazon_Music",
+      "oneLine": "Amazon's music streaming service.",
+      "support": "Amazon Music"
+    },
+    {
+      "id": "C5",
+      "name": "Tidal",
+      "url": "https://en.wikipedia.org/wiki/Tidal_(service)",
+      "oneLine": "A paid music streaming service.",
+      "support": "Tidal"
+    },
+    {
+      "id": "C6",
+      "name": "Deezer",
+      "url": "https://en.wikipedia.org/wiki/Deezer",
+      "oneLine": "A music streaming service.",
+      "support": "Deezer"
+    },
+    {
+      "id": "C7",
+      "name": "Pandora",
+      "url": "https://en.wikipedia.org/wiki/Pandora_(service)",
+      "oneLine": "A music streaming service.",
+      "support": "Pandora"
+    },
+    {
+      "id": "C8",
+      "name": "SoundCloud",
+      "url": "https://en.wikipedia.org/wiki/SoundCloud",
+      "oneLine": "A music hosting and streaming service.",
+      "support": "SoundCloud"
     }
   ],
   "failedPredecessors": [
@@ -34,6 +69,30 @@
       "url": "https://en.wikipedia.org/wiki/Rdio",
       "whyFailed": "On November 16, 2015 Rdio filed for Chapter 11 bankruptcy and sold intellectual property to Pandora for $75 million in cash.",
       "support": "Chapter 11"
+    },
+    {
+      "id": "P2",
+      "name": "Grooveshark",
+      "years": "2006-2015",
+      "url": "https://en.wikipedia.org/wiki/Grooveshark",
+      "whyFailed": "It abruptly shut down on April 30, 2015 as part of a copyright settlement with the major labels.",
+      "support": "abruptly shut down"
+    },
+    {
+      "id": "P3",
+      "name": "MOG",
+      "years": "2005-2014",
+      "url": "https://en.wikipedia.org/wiki/MOG_(online_music)",
+      "whyFailed": "Beats bought it and the MOG service shut down on 31 May 2014 in favor of Beats Music.",
+      "support": "shut down on 31 May 2014"
+    },
+    {
+      "id": "P4",
+      "name": "Turntable.fm",
+      "years": "2011-2013",
+      "url": "https://en.wikipedia.org/wiki/Turntable.fm",
+      "whyFailed": "A social music service. It shut down on December 2, 2013 so the company could focus on live events.",
+      "support": "Shut down on December 2, 2013"
     }
   ],
   "sources": []

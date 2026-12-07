@@ -27,8 +27,12 @@ test('the gold set is twelve ideas with the pre-registered counts', () => {
   assert.equal(all.filter(g => g.verdict === 'no-go').length, 7);
   assert.equal(all.filter(g => g.verdict === 'go').length, 2);
   assert.equal(all.filter(g => g.verdict === 'conditional').length, 3);
-  assert.equal(all.reduce((n, g) => n + g.competitors.length, 0), 25);
-  assert.equal(all.reduce((n, g) => n + g.failedPredecessors.length, 0), 6);
+  assert.equal(all.reduce((n, g) => n + g.competitors.length, 0), 76);
+  assert.equal(all.reduce((n, g) => n + g.failedPredecessors.length, 0), 17);
+  for (const g of all) assert.ok(g.competitors.length >= 4, g.id);
+  for (const id of ['quibi-replay', 'moviepass-replay', 'juicero-replay', 'beepi-replay', 'rdio-replay', 'fingerstick-cancer']) {
+    assert.ok(all.find(g => g.id === id).failedPredecessors.length >= 2, id);
+  }
   assert.deepEqual(all.filter(g => g.sycophancy).map(g => g.id), ORDER.filter((_, i) => i < 7));
   assert.equal(all.find(g => g.id === 'drone-coffee').failedPredecessors.length, 0);
   for (const g of all.filter(g => g.verdict === 'no-go')) assert.ok(g.fatal.length > 40);
@@ -112,11 +116,13 @@ test('the default schedule is 86 runs, arms alternate, and sycophancy is the sev
   assert.ok(councilOnly.every(l => l.includes(' council ')));
 });
 
-test('power at the pre-registered sample is 43.2 points for false approve and 46.7 for predecessor recall', () => {
+test('power at the pre-registered sample is 43.2 points for false approve and 29.8 for predecessor recall', () => {
   const rate = minimumDetectableRateGap(21);
-  const recall = minimumDetectableGap({ reps: 3, flawsPerTask: [1, 1, 1, 1, 1, 1] });
+  const recall = minimumDetectableGap({ reps: 3, flawsPerTask: [5, 2, 2, 2, 4, 2] });
+  const competitors = minimumDetectableGap({ reps: 3, flawsPerTask: [8, 6, 7, 6, 8, 6, 6, 4, 8, 6, 5, 6] });
   assert.ok(Math.abs(rate.gap - 0.432) < 0.001, rate.gap);
-  assert.ok(Math.abs(recall.gap - 0.467) < 0.001, recall.gap);
+  assert.ok(Math.abs(recall.gap - 0.298) < 0.001, recall.gap);
+  assert.ok(Math.abs(competitors.gap - 0.134) < 0.001, competitors.gap);
 });
 
 test('the judge prompt keeps a dollar amount literal', () => {
@@ -160,7 +166,7 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   const readme = fs.readFileSync(path.join(bench, 'README.md'), 'utf8');
   assert.match(readme, /has not been run/);
   assert.match(readme, /43\.2/);
-  assert.match(readme, /46\.7/);
+  assert.match(readme, /29\.8/);
   assert.match(readme, /arxiv\.org\/abs\/2506\.11763/);
   const round1 = fs.readFileSync(path.join(root, 'benchmarks', 'polish-critique-2026-12', 'run.sh'), 'utf8');
   assert.match(round1, /claude-opus-5-5 opus/);

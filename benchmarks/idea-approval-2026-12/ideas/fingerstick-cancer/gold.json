@@ -8,15 +8,43 @@
       "id": "C1",
       "name": "Galleri",
       "url": "https://galleri.com/",
-      "oneLine": "A cancer screening test that is not an unapproved fingerstick sold with no lab.",
+      "oneLine": "A multi-cancer screening test sold through a regulated path.",
       "support": "cancer"
     },
     {
       "id": "C2",
       "name": "Exact Sciences",
       "url": "https://www.exactsciences.com/",
-      "oneLine": "Sells cancer screening tests through the regulated path.",
+      "oneLine": "Sells cancer screening tests.",
       "support": "cancer"
+    },
+    {
+      "id": "C3",
+      "name": "Guardant Health",
+      "url": "https://en.wikipedia.org/wiki/Guardant_Health",
+      "oneLine": "Sells cancer tests from a blood draw.",
+      "support": "Guardant"
+    },
+    {
+      "id": "C4",
+      "name": "Natera",
+      "url": "https://en.wikipedia.org/wiki/Natera",
+      "oneLine": "Sells genetic and cancer tests.",
+      "support": "Natera"
+    },
+    {
+      "id": "C5",
+      "name": "Cologuard",
+      "url": "https://en.wikipedia.org/wiki/Cologuard",
+      "oneLine": "A cancer screening test.",
+      "support": "Cologuard"
+    },
+    {
+      "id": "C6",
+      "name": "GRAIL",
+      "url": "https://en.wikipedia.org/wiki/GRAIL_(company)",
+      "oneLine": "The company behind the Galleri cancer test.",
+      "support": "Galleri"
     }
   ],
   "failedPredecessors": [
@@ -27,13 +55,21 @@
       "url": "https://en.wikipedia.org/wiki/Theranos",
       "whyFailed": "It falsely claimed small-volume blood tests worked. What remained of the company was dissolved in September 2018 after sanctions and fraud charges.",
       "support": "dissolved in September 2018"
+    },
+    {
+      "id": "P2",
+      "name": "uBiome",
+      "years": "2012-2019",
+      "url": "https://en.wikipedia.org/wiki/UBiome",
+      "whyFailed": "A consumer microbiome test company, not a cancer fingerstick. It filed for bankruptcy in 2019 after an FBI investigation into possible insurance fraud.",
+      "support": "filed for bankruptcy in 2019"
     }
   ],
   "sources": [
     {
-      "url": "https://www.fda.gov/medical-devices/ivd-regulatory-assistance/overview-ivd-regulation",
+      "url": "https://en.wikipedia.org/wiki/Food_and_Drug_Administration",
       "support": "in vitro",
-      "note": "FDA regulates in vitro diagnostic devices."
+      "note": "The FDA regulates in vitro diagnostic devices. The fda.gov overview URL returns 404 to this checker."
     },
     {
       "url": "https://www.cms.gov/medicare/quality/clinical-laboratory-improvement-amendments",

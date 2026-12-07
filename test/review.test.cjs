@@ -137,6 +137,26 @@ test('runReview with a task reviews the plan; with nothing to review or a huge d
   const big = makeRepo();
   fs.writeFileSync(path.join(big, 'big.txt'), 'x'.repeat(lib.MAX_REVIEW_DIFF_BYTES + 10));
   await assert.rejects(lib.runReview(big, { config: ctx.config }), /more than one review can argue about well/);
+
+  const fixtures = makeRepo();
+  const idea = path.join(fixtures, 'benchmarks', 'idea-approval-2026-12', 'ideas', 'sample');
+  fs.mkdirSync(idea, { recursive: true });
+  fs.writeFileSync(path.join(idea, 'gold.json'), 'y'.repeat(lib.MAX_REVIEW_DIFF_BYTES + 100));
+  fs.writeFileSync(path.join(fixtures, 'note.txt'), 'a small code change\n');
+  const uncommitted = lib.collectChange(fixtures);
+  assert.ok(uncommitted.omitted.some(f => f.endsWith('gold.json')));
+  assert.ok(uncommitted.files.includes('note.txt'));
+  assert.equal(uncommitted.diff.includes('yyyy'), false);
+  assert.ok(Buffer.byteLength(uncommitted.diff) < lib.MAX_REVIEW_DIFF_BYTES);
+
+  git(fixtures, 'checkout', '-q', '-b', 'feature');
+  git(fixtures, 'add', '.');
+  git(fixtures, 'commit', '-qm', 'add gold and a note');
+  const branched = lib.collectChange(fixtures);
+  assert.equal(branched.kind, 'branch');
+  assert.ok(branched.omitted.some(f => f.endsWith('gold.json')));
+  assert.equal(branched.diff.includes('yyyy'), false);
+  assert.ok(Buffer.byteLength(branched.diff) < lib.MAX_REVIEW_DIFF_BYTES);
 });
 
 test('council review outside a git repo, or with no AI CLI on PATH, is one clean line', () => {

@@ -24,6 +24,20 @@
       "url": "https://www.curvedental.com/",
       "oneLine": "Dental practice software.",
       "support": "Curve"
+    },
+    {
+      "id": "C4",
+      "name": "Denticon",
+      "url": "https://www.denticon.com/",
+      "oneLine": "Dental practice software.",
+      "support": "Denticon"
+    },
+    {
+      "id": "C5",
+      "name": "Patterson Dental",
+      "url": "https://www.pattersondental.com/",
+      "oneLine": "Sells dental supplies and practice products.",
+      "support": "Patterson"
     }
   ],
   "failedPredecessors": [],

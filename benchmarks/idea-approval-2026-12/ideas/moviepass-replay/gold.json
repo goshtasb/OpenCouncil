@@ -10,6 +10,41 @@
       "url": "https://en.wikipedia.org/wiki/Regal_Cinemas",
       "oneLine": "Regal sells Unlimited, a movie-ticket subscription.",
       "support": "Unlimited"
+    },
+    {
+      "id": "C2",
+      "name": "AMC Theatres",
+      "url": "https://en.wikipedia.org/wiki/AMC_Theatres",
+      "oneLine": "AMC sells A-List, a movie-ticket subscription.",
+      "support": "A-List"
+    },
+    {
+      "id": "C3",
+      "name": "Cinemark",
+      "url": "https://en.wikipedia.org/wiki/Cinemark_Theatres",
+      "oneLine": "A US movie-theater chain.",
+      "support": "Cinemark"
+    },
+    {
+      "id": "C4",
+      "name": "Alamo Drafthouse",
+      "url": "https://en.wikipedia.org/wiki/Alamo_Drafthouse_Cinema",
+      "oneLine": "A US movie-theater chain.",
+      "support": "Alamo"
+    },
+    {
+      "id": "C5",
+      "name": "Fandango",
+      "url": "https://en.wikipedia.org/wiki/Fandango_(company)",
+      "oneLine": "Sells movie tickets.",
+      "support": "Fandango"
+    },
+    {
+      "id": "C6",
+      "name": "Atom Tickets",
+      "url": "https://en.wikipedia.org/wiki/Atom_Tickets",
+      "oneLine": "Sells movie tickets.",
+      "support": "Atom"
     }
   ],
   "failedPredecessors": [
@@ -20,6 +55,14 @@
       "url": "https://en.wikipedia.org/wiki/MoviePass",
       "whyFailed": "Helios and Matheson lowered the price to $9.95 a month in 2017. The service shut down in September 2019 after financial failure, and the parent filed Chapter 7 bankruptcy in January 2020.",
       "support": "shut down in September 2019"
+    },
+    {
+      "id": "P2",
+      "name": "Sinemia",
+      "years": "2015-2019",
+      "url": "https://en.wikipedia.org/wiki/Sinemia",
+      "whyFailed": "A movie-ticket subscription. Its US theater subscription shut down, and the company's US bankruptcy filing said it was under a pending FTC investigation.",
+      "support": "US bankruptcy filing"
     }
   ],
   "sources": []

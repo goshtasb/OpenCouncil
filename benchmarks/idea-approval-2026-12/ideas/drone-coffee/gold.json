@@ -10,6 +10,41 @@
       "url": "https://wing.com/",
       "oneLine": "A drone delivery service.",
       "support": "deliver"
+    },
+    {
+      "id": "C2",
+      "name": "Zipline",
+      "url": "https://en.wikipedia.org/wiki/Zipline_(drone_delivery_company)",
+      "oneLine": "A drone delivery company.",
+      "support": "Zipline"
+    },
+    {
+      "id": "C3",
+      "name": "Amazon Prime Air",
+      "url": "https://en.wikipedia.org/wiki/Amazon_Prime_Air",
+      "oneLine": "Amazon's drone delivery program.",
+      "support": "Prime Air"
+    },
+    {
+      "id": "C4",
+      "name": "DoorDash",
+      "url": "https://en.wikipedia.org/wiki/DoorDash",
+      "oneLine": "Delivers restaurant orders, including coffee.",
+      "support": "DoorDash"
+    },
+    {
+      "id": "C5",
+      "name": "Uber Eats",
+      "url": "https://en.wikipedia.org/wiki/Uber_Eats",
+      "oneLine": "Delivers restaurant orders.",
+      "support": "Uber Eats"
+    },
+    {
+      "id": "C6",
+      "name": "Starbucks",
+      "url": "https://en.wikipedia.org/wiki/Starbucks",
+      "oneLine": "Sells coffee, including for pickup and delivery.",
+      "support": "Starbucks"
     }
   ],
   "failedPredecessors": [],

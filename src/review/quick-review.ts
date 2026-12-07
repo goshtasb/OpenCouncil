@@ -141,7 +141,18 @@ function noSeatMessage(): string {
   return `No AI CLI is ready to hold a seat. A review needs at least Claude Code: ${PROVIDER_FIXES['claude-code'].install}, then \`${PROVIDER_FIXES['claude-code'].login}\`. \`council doctor\` checks every seat and prints the fix for each.`;
 }
 
-export interface ReviewChange { kind: 'uncommitted' | 'branch'; diff: string; base: string; files: string[]; withheld: string[] }
+export interface ReviewChange { kind: 'uncommitted' | 'branch'; diff: string; base: string; files: string[]; withheld: string[]; omitted: string[] }
+
+/**
+ * Benchmark gold and the pre-registration note are not code the seats can usefully argue line by line,
+ * and they blow the size cap. They are named in the task and left out of the diff.
+ */
+const DIFF_EXCLUDE = ['.', ':(glob,exclude)benchmarks/**/ideas/**', ':(glob,exclude)benchmarks/**/README.md'];
+
+function isOmittedFixture(file: string): boolean {
+  const f = file.replace(/\\/g, '/');
+  return /(?:^|\/)benchmarks\/[^/]+\/ideas\//.test(f) || /(?:^|\/)benchmarks\/[^/]+\/README\.md$/.test(f);
+}
 
 function defaultBase(repo: string): string | null {
   const head = git(repo, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
@@ -159,10 +170,12 @@ const tooBig = (bytes: number, files: number) =>
 
 export function collectChange(repo: string, base?: string): ReviewChange | null {
   if (!base) {
-    const tracked = git(repo, ['diff', 'HEAD', '--no-color']).out;
+    const tracked = git(repo, ['diff', 'HEAD', '--no-color', '--', ...DIFF_EXCLUDE]).out;
     const others = git(repo, ['ls-files', '--others', '--exclude-standard']).out.split('\n').filter(Boolean);
     const withheld = others.filter(f => SECRET_FILE.test(f));
-    const untracked = others.filter(f => !SECRET_FILE.test(f));
+    const omitted = others.filter(isOmittedFixture);
+    const untracked = others.filter(f => !SECRET_FILE.test(f) && !isOmittedFixture(f));
+    const trackedFixtures = git(repo, ['diff', 'HEAD', '--name-only']).out.split('\n').filter(f => isOmittedFixture(f));
     let size = Buffer.byteLength(tracked);
     for (const file of untracked) {
       try { size += fs.statSync(path.join(repo, file)).size; } catch { /* vanished: skipped below */ }
@@ -174,18 +187,21 @@ export function collectChange(repo: string, base?: string): ReviewChange | null 
       extra += r.stdout || '';
     }
     const diff = tracked + extra;
-    if (diff.trim()) {
-      const files = git(repo, ['diff', 'HEAD', '--name-only']).out.split('\n').filter(Boolean).concat(untracked);
-      return { kind: 'uncommitted', diff, base: 'HEAD', files, withheld };
+    const fixtures = [...new Set([...trackedFixtures, ...omitted])];
+    if (diff.trim() || fixtures.length) {
+      const files = git(repo, ['diff', 'HEAD', '--name-only', '--', ...DIFF_EXCLUDE]).out.split('\n').filter(Boolean).concat(untracked);
+      return { kind: 'uncommitted', diff: diff.trim() ? diff : '(no code diff)\n', base: 'HEAD', files, withheld, omitted: fixtures };
     }
   }
   const ref = base || defaultBase(repo);
   if (!ref) return null;
   if (!git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).ok) throw new Error(`Unknown base '${ref}'.`);
-  const diff = git(repo, ['diff', '--no-color', `${ref}...HEAD`]).out;
-  if (!diff.trim()) return null;
-  const files = git(repo, ['diff', '--name-only', `${ref}...HEAD`]).out.split('\n').filter(Boolean);
-  return { kind: 'branch', diff, base: ref, files, withheld: [] };
+  const diff = git(repo, ['diff', '--no-color', `${ref}...HEAD`, '--', ...DIFF_EXCLUDE]).out;
+  const files = git(repo, ['diff', '--name-only', `${ref}...HEAD`, '--', ...DIFF_EXCLUDE]).out.split('\n').filter(Boolean);
+  const omitted = git(repo, ['diff', '--name-only', `${ref}...HEAD`, '--', 'benchmarks']).out.split('\n').filter(f => isOmittedFixture(f));
+  if (!diff.trim() && !omitted.length) return null;
+  if (Buffer.byteLength(diff) > MAX_REVIEW_DIFF_BYTES) throw new Error(tooBig(Buffer.byteLength(diff), files.length));
+  return { kind: 'branch', diff: diff.trim() ? diff : '(no code diff)\n', base: ref, files, withheld: [], omitted };
 }
 
 /** The task a change review gives the council. The diff is quoted whole; the seats read the repository for the rest. */
@@ -201,7 +217,10 @@ export function changeReviewTask(change: ReviewChange): string {
     REVIEW_TASK_CLAIMS_LINE,
     '',
     checkout,
-    `Files changed (${change.files.length}): ${change.files.join(', ')}`,
+    `Files changed (${change.files.length}): ${change.files.join(', ') || '(none)'}`,
+    change.omitted && change.omitted.length
+      ? `Benchmark gold and pre-registration notes left out of this diff and out of the size cap (${change.omitted.length}): ${change.omitted.slice(0, 12).join(', ')}${change.omitted.length > 12 ? ', ...' : ''}.`
+      : '',
     '',
     '```diff',
     change.diff.trimEnd(),

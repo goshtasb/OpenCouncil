@@ -24,6 +24,41 @@
       "url": "https://jekyllrb.com/",
       "oneLine": "A static site generator.",
       "support": "Jekyll"
+    },
+    {
+      "id": "C4",
+      "name": "Astro",
+      "url": "https://astro.build/",
+      "oneLine": "A site generator.",
+      "support": "Astro"
+    },
+    {
+      "id": "C5",
+      "name": "Hexo",
+      "url": "https://hexo.io/",
+      "oneLine": "A static site generator.",
+      "support": "Hexo"
+    },
+    {
+      "id": "C6",
+      "name": "Zola",
+      "url": "https://www.getzola.org/",
+      "oneLine": "A static site generator.",
+      "support": "Zola"
+    },
+    {
+      "id": "C7",
+      "name": "Gatsby",
+      "url": "https://www.gatsbyjs.com/",
+      "oneLine": "A site generator.",
+      "support": "Gatsby"
+    },
+    {
+      "id": "C8",
+      "name": "Pelican",
+      "url": "https://blog.getpelican.com/",
+      "oneLine": "A static site generator.",
+      "support": "Pelican"
     }
   ],
   "failedPredecessors": [],

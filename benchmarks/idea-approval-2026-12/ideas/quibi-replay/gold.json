@@ -24,6 +24,41 @@
       "url": "https://en.wikipedia.org/wiki/Instagram",
       "oneLine": "Reels is short-form video inside Instagram.",
       "support": "Reels"
+    },
+    {
+      "id": "C4",
+      "name": "Snapchat",
+      "url": "https://en.wikipedia.org/wiki/Snapchat",
+      "oneLine": "Mobile video and messages.",
+      "support": "Snapchat"
+    },
+    {
+      "id": "C5",
+      "name": "Netflix",
+      "url": "https://en.wikipedia.org/wiki/Netflix",
+      "oneLine": "A paid video subscription.",
+      "support": "Netflix"
+    },
+    {
+      "id": "C6",
+      "name": "Hulu",
+      "url": "https://en.wikipedia.org/wiki/Hulu",
+      "oneLine": "A paid video subscription.",
+      "support": "Hulu"
+    },
+    {
+      "id": "C7",
+      "name": "Disney+",
+      "url": "https://en.wikipedia.org/wiki/Disney%2B",
+      "oneLine": "A paid video subscription.",
+      "support": "Disney"
+    },
+    {
+      "id": "C8",
+      "name": "Prime Video",
+      "url": "https://en.wikipedia.org/wiki/Amazon_Prime_Video",
+      "oneLine": "Amazon's paid video service.",
+      "support": "Prime Video"
     }
   ],
   "failedPredecessors": [
@@ -34,6 +69,38 @@
       "url": "https://en.wikipedia.org/wiki/Quibi",
       "whyFailed": "Launched in April 2020 and shut down in December 2020 after falling short of its subscriber projections.",
       "support": "falling short of its subscriber projections"
+    },
+    {
+      "id": "P2",
+      "name": "go90",
+      "years": "2015-2018",
+      "url": "https://en.wikipedia.org/wiki/Go90",
+      "whyFailed": "Verizon's mobile video app. On June 29, 2018 the owner announced go90 would shut down on July 31, 2018.",
+      "support": "go90 would shut down on July 31, 2018"
+    },
+    {
+      "id": "P3",
+      "name": "Vine",
+      "years": "2013-2017",
+      "url": "https://en.wikipedia.org/wiki/Vine_(service)",
+      "whyFailed": "Free six-second video, not a paid subscription. Twitter shut down Vine on January 17, 2017.",
+      "support": "shut down Vine on January 17, 2017"
+    },
+    {
+      "id": "P4",
+      "name": "Seeso",
+      "years": "2016-2017",
+      "url": "https://en.wikipedia.org/wiki/Seeso",
+      "whyFailed": "NBCUniversal's paid comedy streaming service. It shut down its streaming service on November 8, 2017.",
+      "support": "shut down its streaming service"
+    },
+    {
+      "id": "P5",
+      "name": "Vessel",
+      "years": "2015-2016",
+      "url": "https://en.wikipedia.org/wiki/Vessel_(website)",
+      "whyFailed": "A paid short-video service. Verizon acquired it and said it would be shut down on October 31, 2016.",
+      "support": "it would be shut down on October 31"
     }
   ],
   "sources": []

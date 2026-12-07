@@ -103,6 +103,7 @@ export function registerReviewCommands(program: Command, ctx: CliContext): void 
           if (change) {
             logger.info(`Sent to the seats' providers: the diff of ${change.files.join(', ')}`);
             if (change.withheld.length) logger.warn(`Not sent, because they look like secrets: ${change.withheld.join(', ')}`);
+            if (change.omitted.length) logger.warn(`Benchmark gold and notes left out of the diff (${change.omitted.length} files).`);
           }
         }
       });

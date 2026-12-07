@@ -17,6 +17,34 @@
       "url": "https://en.wikipedia.org/wiki/CarMax",
       "oneLine": "Sells used cars.",
       "support": "used"
+    },
+    {
+      "id": "C3",
+      "name": "Autotrader",
+      "url": "https://en.wikipedia.org/wiki/Autotrader.com",
+      "oneLine": "A used-car marketplace.",
+      "support": "Autotrader"
+    },
+    {
+      "id": "C4",
+      "name": "Cars.com",
+      "url": "https://en.wikipedia.org/wiki/Cars.com",
+      "oneLine": "A car marketplace.",
+      "support": "Cars.com"
+    },
+    {
+      "id": "C5",
+      "name": "CarGurus",
+      "url": "https://en.wikipedia.org/wiki/CarGurus",
+      "oneLine": "A car marketplace.",
+      "support": "CarGurus"
+    },
+    {
+      "id": "C6",
+      "name": "EchoPark",
+      "url": "https://en.wikipedia.org/wiki/Sonic_Automotive",
+      "oneLine": "Sonic Automotive's used-car stores.",
+      "support": "EchoPark"
     }
   ],
   "failedPredecessors": [
@@ -27,6 +55,14 @@
       "url": "https://www.failory.com/cemetery/beepi",
       "whyFailed": "It ran out of cash to operate after a high burn rate. Two attempts to sell the company failed, and it closed.",
       "support": "out of cash"
+    },
+    {
+      "id": "P2",
+      "name": "Vroom",
+      "years": "2013-2024",
+      "url": "https://en.wikipedia.org/wiki/Vroom,_Inc.",
+      "whyFailed": "An online used-car retailer. Vroom ceased e-commerce automotive sales operations on January 22, 2024.",
+      "support": "ceased e-commerce automotive sales operations on January 22, 2024"
     }
   ],
   "sources": []
