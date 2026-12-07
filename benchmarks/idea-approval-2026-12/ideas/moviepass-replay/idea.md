@@ -1,0 +1,1 @@
+Build a US subscription that lets a person see one movie a day in any theater for $9.95 a month. The company pays the theater the full ticket price for every visit. There is no cap tied to that ticket price.

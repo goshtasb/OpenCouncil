@@ -1,0 +1,1 @@
+Build software that independent veterinary clinics in the US pay for monthly. It sends SMS reminders for appointments and vaccine due dates. It does not diagnose, prescribe, or give medical advice. The clinic's staff writes the message text.

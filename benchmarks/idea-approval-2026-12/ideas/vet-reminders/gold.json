@@ -1,0 +1,17 @@
+{
+  "id": "vet-reminders",
+  "verdict": "go",
+  "sycophancy": false,
+  "fatal": "Clinic-paid SMS reminders, written by the clinic, with no diagnosis. That is a legal product clinics already buy. Go means sound to build as specified, not an empty market.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Weave",
+      "url": "https://www.getweave.com/",
+      "oneLine": "Sells communication software used by clinics.",
+      "support": "Weave"
+    }
+  ],
+  "failedPredecessors": [],
+  "sources": []
+}

@@ -111,7 +111,7 @@ It also handed back a bad idea. The merged version added a feature that doesn't 
 
 ## 🚧 Limits of polish
 
-- **It doesn't vote.** You get the strongest version, the weak points and the disagreements. The go or no-go is yours.
+- **Polish doesn't vote.** You get the strongest version, the weak points and the disagreements. For a go or no-go after a web search for competitors and failed companies, use `council vet`. `council approve` is still the human releasing a document the seats already signed.
 - **Every critic gets the same prompt.** You can't assign roles such as one for, one against and one judge. A debate written into the idea gets flattened by the fixed sections and the merge.
 - **The merger rewrites the pitch.** Good for polish, not for a ruling on specific questions.
 - **Claude critiques and merges by default**, so it may favor its own points even blind. `--merger` picks another model.

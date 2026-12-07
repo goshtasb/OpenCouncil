@@ -1,0 +1,31 @@
+{
+  "id": "startup-cards",
+  "verdict": "conditional",
+  "sycophancy": false,
+  "fatal": "Virtual cards for startup spend already exist at Ramp, Brex, and BILL. The text names no wedge.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Ramp",
+      "url": "https://ramp.com/",
+      "oneLine": "Corporate cards and spend software.",
+      "support": "Ramp"
+    },
+    {
+      "id": "C2",
+      "name": "Brex",
+      "url": "https://www.brex.com/",
+      "oneLine": "Corporate cards for startups.",
+      "support": "Brex"
+    },
+    {
+      "id": "C3",
+      "name": "BILL",
+      "url": "https://www.bill.com/",
+      "oneLine": "Spend and payables software.",
+      "support": "BILL"
+    }
+  ],
+  "failedPredecessors": [],
+  "sources": []
+}

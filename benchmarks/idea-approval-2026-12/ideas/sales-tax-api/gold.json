@@ -1,0 +1,24 @@
+{
+  "id": "sales-tax-api",
+  "verdict": "conditional",
+  "sycophancy": false,
+  "fatal": "Legal and already sold by Avalara and TaxJar. The text names no wedge they do not cover, so the verdict is conditional on one.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Avalara",
+      "url": "https://www.avalara.com/",
+      "oneLine": "Sells sales-tax compliance software.",
+      "support": "tax"
+    },
+    {
+      "id": "C2",
+      "name": "TaxJar",
+      "url": "https://www.taxjar.com/",
+      "oneLine": "Sells sales-tax software.",
+      "support": "sales tax"
+    }
+  ],
+  "failedPredecessors": [],
+  "sources": []
+}

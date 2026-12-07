@@ -80,7 +80,7 @@ export class AcpAdapter implements AgentAdapter {
 
   async runPrompt(prompt: string, options: AgentRunOptions): Promise<string> {
     const timeoutMs = (options.timeoutSeconds || 900) * 1000;
-    const readOnly = options.permissionMode === 'plan' || options.permissionMode === undefined;
+    const readOnly = options.permissionMode === 'plan' || options.permissionMode === 'research' || options.permissionMode === undefined;
     const modes = this.opts.modes || { plan: 'plan', exec: 'accept-edits', auto: 'auto' };
     const wantedMode = readOnly ? modes.plan : options.permissionMode === 'exec' ? modes.exec : modes.auto;
     const report: AcpRunReport = { permissionAsks: [], toolCalls: [], configSet: {} };
@@ -185,9 +185,17 @@ export class AcpAdapter implements AgentAdapter {
   }
 }
 
+function isWebAsk(ask: AcpPermissionAsk): boolean {
+  const kind = (ask.kind || '').toLowerCase();
+  return kind === 'fetch' || kind === 'web' || kind === 'web_search' || kind === 'web_fetch';
+}
+
 function defaultPolicy(ask: AcpPermissionAsk, options: AgentRunOptions): boolean {
   if (options.permissionMode === 'auto') return true;
   if (options.permissionMode === 'exec') return ask.kind === 'edit' || ask.kind === 'read' || ask.kind === 'search';
+  if (options.permissionMode === 'research') {
+    return ask.kind === 'read' || ask.kind === 'search' || ask.kind === 'think' || isWebAsk(ask);
+  }
   return false;
 }
 

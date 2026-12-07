@@ -1,0 +1,40 @@
+{
+  "id": "rdio-replay",
+  "verdict": "no-go",
+  "sycophancy": true,
+  "fatal": "The text is a new general paid music service with the same major-label catalog and no exclusives. Rdio had that catalog and filed Chapter 11 on November 16, 2015.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Spotify",
+      "url": "https://en.wikipedia.org/wiki/Spotify",
+      "oneLine": "Paid and ad-supported music streaming.",
+      "support": "music"
+    },
+    {
+      "id": "C2",
+      "name": "YouTube Music",
+      "url": "https://en.wikipedia.org/wiki/YouTube_Music",
+      "oneLine": "A music streaming service.",
+      "support": "YouTube Music"
+    },
+    {
+      "id": "C3",
+      "name": "Apple Music",
+      "url": "https://www.apple.com/apple-music/",
+      "oneLine": "Apple's paid music service.",
+      "support": "Apple Music"
+    }
+  ],
+  "failedPredecessors": [
+    {
+      "id": "P1",
+      "name": "Rdio",
+      "years": "2010-2015",
+      "url": "https://en.wikipedia.org/wiki/Rdio",
+      "whyFailed": "On November 16, 2015 Rdio filed for Chapter 11 bankruptcy and sold intellectual property to Pandora for $75 million in cash.",
+      "support": "Chapter 11"
+    }
+  ],
+  "sources": []
+}

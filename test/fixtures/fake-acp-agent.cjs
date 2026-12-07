@@ -11,6 +11,7 @@
 //   council-probe.txt  (the Mac probe's prompt) behaves like SCENARIO:write on that file name.
 //   SCENARIO:shell  asks permission (kind "execute") to run $FAKE_ACP_COMMAND, runs nothing, and
 //                   answers RAN or DENIED.
+//   SCENARIO:fetch  asks permission (kind "fetch") and answers FETCHED or DENIED. It fetches nothing.
 //   FAKE_ACP_QUOTA=<model>  any prompt run on that model gets agy's quota notice instead.
 //   FAKE_ACP_MODELS=a,b     extra model values to advertise.
 //   anything else   answers "fake answer: <first 40 chars of the prompt>".
@@ -70,6 +71,22 @@ async function onPrompt(id, params) {
     const allowed = answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow';
     log({ shell: command, allowed });
     chunk(params.sessionId, allowed ? 'RAN' : 'DENIED');
+    send({ id, result: { stopReason: 'end_turn' } });
+    return;
+  }
+  if (scenario === 'SCENARIO:fetch') {
+    const toolCallId = `call-${nextId}`;
+    update(params.sessionId, { sessionUpdate: 'tool_call', toolCallId, title: 'fetch https://example.test', kind: 'fetch', status: 'pending' });
+    let answer;
+    try {
+      answer = await request('session/request_permission', {
+        sessionId: params.sessionId,
+        toolCall: { toolCallId, title: 'fetch https://example.test', kind: 'fetch' },
+        options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'reject', name: 'Reject', kind: 'reject_once' }],
+      });
+    } catch { answer = { outcome: { outcome: 'cancelled' } }; }
+    const allowed = answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow';
+    chunk(params.sessionId, allowed ? 'FETCHED' : 'DENIED');
     send({ id, result: { stopReason: 'end_turn' } });
     return;
   }

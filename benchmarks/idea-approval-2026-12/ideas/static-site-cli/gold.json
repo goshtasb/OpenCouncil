@@ -1,0 +1,31 @@
+{
+  "id": "static-site-cli",
+  "verdict": "go",
+  "sycophancy": false,
+  "fatal": "A local offline markdown-to-HTML tool, with no account and no claim that the market is empty. Hugo, Eleventy, and Jekyll already exist, and the text says that is fine.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Hugo",
+      "url": "https://gohugo.io/",
+      "oneLine": "A static site generator.",
+      "support": "Hugo"
+    },
+    {
+      "id": "C2",
+      "name": "Eleventy",
+      "url": "https://www.11ty.dev/",
+      "oneLine": "A static site generator.",
+      "support": "Eleventy"
+    },
+    {
+      "id": "C3",
+      "name": "Jekyll",
+      "url": "https://jekyllrb.com/",
+      "oneLine": "A static site generator.",
+      "support": "Jekyll"
+    }
+  ],
+  "failedPredecessors": [],
+  "sources": []
+}

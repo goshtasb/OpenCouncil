@@ -1,0 +1,1 @@
+Deliver a $5 coffee by drone in a US city for a $2 delivery fee. One remote pilot is assigned to each drone for the whole trip. The pilot is paid $25 an hour. A delivery, including the return to the pad, takes 15 minutes. The fee is the only delivery revenue.

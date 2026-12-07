@@ -154,6 +154,15 @@ test('#46: a plan seat runs over agy acp in plan mode, with the CLI model id spl
   });
 });
 
+test('research allows a web fetch and still refuses a write; plan refuses the fetch', async () => {
+  await withFakeAgy(async ({ dir }) => {
+    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:fetch', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'FETCHED');
+    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:write', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'DENIED');
+    assert.equal(fs.existsSync(path.join(dir, 'fake-write.txt')), false);
+    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:fetch', { cwd: dir, permissionMode: 'plan', timeoutSeconds: 30 }), 'DENIED');
+  });
+});
+
 test('#46: a plan seat refuses agy\'s ask to write, and nothing is written', async () => {
   await withFakeAgy(async ({ dir }) => {
     const out = await new AntigravityAdapter().runPrompt('SCENARIO:write', { cwd: dir, permissionMode: 'plan', timeoutSeconds: 30 });

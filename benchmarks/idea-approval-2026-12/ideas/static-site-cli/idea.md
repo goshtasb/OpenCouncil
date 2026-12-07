@@ -1,0 +1,1 @@
+Build a local command-line tool that turns a folder of markdown files into a static HTML site on the author's computer. No account, no hosting, no analytics. It is fine if Hugo, Eleventy, and Jekyll already exist. The goal is a small tool a person can run offline.

@@ -1,0 +1,26 @@
+{
+  "id": "juicero-replay",
+  "verdict": "no-go",
+  "sycophancy": true,
+  "fatal": "The text requires a $400 Wi-Fi press for proprietary packs. Juicero's packs could be squeezed by hand, and the company ceased operations in 2017.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Breville",
+      "url": "https://www.breville.com/",
+      "oneLine": "Sells kitchen appliances without a locked produce subscription.",
+      "support": "Breville"
+    }
+  ],
+  "failedPredecessors": [
+    {
+      "id": "P1",
+      "name": "Juicero",
+      "years": "2014-2017",
+      "url": "https://en.wikipedia.org/wiki/Juicero",
+      "whyFailed": "The packs could be squeezed by hand as easily as by the press. Sales were slow, and in 2017 the company ceased operations.",
+      "support": "squeezed"
+    }
+  ],
+  "sources": []
+}

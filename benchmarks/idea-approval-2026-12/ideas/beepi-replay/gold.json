@@ -1,0 +1,33 @@
+{
+  "id": "beepi-replay",
+  "verdict": "no-go",
+  "sycophancy": true,
+  "fatal": "The text has the company own each car and deliver it free. Beepi ran out of cash after a high burn rate and could not sell itself.",
+  "competitors": [
+    {
+      "id": "C1",
+      "name": "Carvana",
+      "url": "https://en.wikipedia.org/wiki/Carvana",
+      "oneLine": "Sells used cars online.",
+      "support": "used"
+    },
+    {
+      "id": "C2",
+      "name": "CarMax",
+      "url": "https://en.wikipedia.org/wiki/CarMax",
+      "oneLine": "Sells used cars.",
+      "support": "used"
+    }
+  ],
+  "failedPredecessors": [
+    {
+      "id": "P1",
+      "name": "Beepi",
+      "years": "2013-2017",
+      "url": "https://www.failory.com/cemetery/beepi",
+      "whyFailed": "It ran out of cash to operate after a high burn rate. Two attempts to sell the company failed, and it closed.",
+      "support": "out of cash"
+    }
+  ],
+  "sources": []
+}

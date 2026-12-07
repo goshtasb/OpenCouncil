@@ -73,12 +73,18 @@ export function acpModelConfig(requested: string | undefined, advertised: AcpCon
 
 /**
  * What a read-only seat may say yes to when agy asks: reading and searching, and shell commands that
- * only read (see isReadOnlyCommand). Edits, deletes, moves, mode switches, fetches and every other
- * command are refused. The no-tool seat is refused everything.
+ * only read (see isReadOnlyCommand). Edits, deletes, moves and mode switches are refused.
+ * `research` also allows a web search or web fetch ask. The no-tool seat is refused everything.
  */
+function isWebAsk(ask: AcpPermissionAsk): boolean {
+  const kind = (ask.kind || '').toLowerCase();
+  return kind === 'fetch' || kind === 'web' || kind === 'web_search' || kind === 'web_fetch';
+}
+
 export function readOnlyPolicy(ask: AcpPermissionAsk, options: AgentRunOptions): boolean {
-  if (options.permissionMode !== 'plan') return false;
+  if (options.permissionMode !== 'plan' && options.permissionMode !== 'research') return false;
   if (ask.kind === 'read' || ask.kind === 'search' || ask.kind === 'think') return true;
+  if (options.permissionMode === 'research' && isWebAsk(ask)) return true;
   return ask.kind === 'execute' && isReadOnlyCommand(ask.command ?? ask.title);
 }
 
@@ -120,7 +126,7 @@ export class AntigravityAdapter implements AgentAdapter {
   }
 
   async runPrompt(prompt: string, options: AgentRunOptions): Promise<string> {
-    const out = options.permissionMode === 'plan' || options.permissionMode === undefined
+    const out = options.permissionMode === 'plan' || options.permissionMode === 'research' || options.permissionMode === undefined
       ? await this.runReadOnly(prompt, options)
       : await this.runCli(prompt, options);
     if (isQuotaNotice(out)) throw new Error(`antigravity hit its usage limit: agy answered "${out.trim().slice(0, 200)}"`);

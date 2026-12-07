@@ -36,3 +36,12 @@ export * from './review/quick-review.js';
 export * from './review/preflight.js';
 export * from './polish/prompts.js';
 export * from './polish/polish.js';
+export {
+  type VetDecision, type VetCompetitor, type VetPredecessor, type VetVerdict, type VetReport,
+  extractJsonObject, parseVetReport, renderVetMarkdown
+} from './vet/schema.js';
+export { VET_SYSTEM_PROMPT, researchPrompt, type LabeledReport } from './vet/prompts.js';
+export {
+  type VetSeat, DEFAULT_VET_RESEARCHERS, DEFAULT_VET_MERGER, VET_TIMEOUT_SECONDS,
+  type ResearcherResult, type VetResult, type VetOptions, runVet
+} from './vet/vet.js';
