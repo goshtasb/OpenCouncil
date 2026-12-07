@@ -128,25 +128,35 @@ The code council was tested head to head against one Claude agent working alone,
 | Median time per review | 17.0 min | 1.3 min |
 | Claude cost per run (API price) | $1.32 | $0.52 |
 
-The council's reviews were about nine times longer (median 48,618 vs 5,287 characters) and raised more problems, but a smaller share of them were real: 13% vs 21%. There was no known issue the council found more often than the single agent. The sample is small (18 judged runs, sign test p = 0.125), so the size of the gap is not settled; the direction is.
+The council's reviews were about nine times longer (median 48,618 vs 5,287 characters) and raised more problems, but a smaller share of them were real: 13% vs 21%. There was no known issue the council found more often than the single agent. Across 18 judged runs, a Claude model judged. 42 runs weren't scored. The sign test is p = 0.125. The evidence points toward the single agent, but it isn't statistically significant.
 
-**Full loop:** 5 small repositories with hidden tests, each with a trap that needed reading files the task didn't mention. Plan it, build it, pass the hidden tests ([pre-registration](benchmarks/full-loop-2026-11/README.md)).
+**Full loop** (Nov 15-16, 2026): 5 small repos, hidden acceptance tests, plan > build > verify. Each task had a trap that needed reading files the task didn't mention ([pre-registration](benchmarks/full-loop-2026-11/README.md)). Usage limits cut the planned 15 council runs and 50 single runs short.
+
+**Scored runs.** Crashes are left out of this table.
 
 | | Council | One Claude agent |
 | :--- | :--- | :--- |
 | Passed every hidden test | 6/11 | 16/20 |
-| Median time | 67.8 min | 1.1 min |
-| Claude cost per run (API price) | $6.44 | $0.34 |
 
-The council's code failed 7 hidden tests, and its own final plan had described all 7 of those problems. It named the risk, then deferred it, ruled it out of scope or got it wrong. Getting to agreement cost it what it had already spotted.
+**Counting crashes as misses.** The 3 council crashes count as misses. The single agent had no crashes.
 
-Costs are what Claude Code reports at API prices; on a subscription nothing is billed per call, but the calls still use your quota. In both benchmarks the pre-registered Gemini model ran out of quota partway and a smaller Gemini model took the Lead PM seat; the results list that as a deviation.
+| | Council | One Claude agent |
+| :--- | :--- | :--- |
+| Passed every hidden test | 6/14 | 16/20 |
 
-Code has a ground truth: a bug is there or it isn't, and a test passes or fails. One strong agent that reads every file gets most of the way, and the extra seats mostly added text, rounds and cost. An idea has no test suite. There one model fails differently: it fills the gaps with confident, agreeable prose and skips the objection a skeptic would raise. A second and third independent opinion is what you want, and disagreement is the useful output, not a problem to settle. So `polish` keeps the three seats and drops the debate.
+Median time was 67.8 min vs 1.1 min. Cost was $6.44 vs $0.34, counting Claude calls only at API prices. The runs were on subscriptions, so nothing was billed per call, but the calls still use your quota. Each full-loop council run also made about 9 Gemini and 5 Grok calls, and each review about 2 of each. Those aren't priced, so the council's real cost is higher.
+
+The council's code failed 7 hidden tests, and its own final plan had named all 7. It named the risk, then deferred it, ruled it out of scope or got it wrong. Getting to agreement cost it what it had already spotted.
+
+In both benchmarks the pre-registered Gemini model ran out of quota partway and a smaller Gemini model took the Lead PM seat; the results list that as a deviation.
+
+[run files: coming in this PR](benchmarks/runs/README.md)
+
+Code has a ground truth: a bug is there or it isn't, and a test passes or fails. One strong agent that reads every file gets most of the way, and the extra seats mostly added text, rounds and cost. An idea has no test suite. There one model fails differently: it fills the gaps with confident, agreeable prose and skips the objection a skeptic would raise. A second and third independent opinion is what you want, and disagreement is the useful output, not a problem to settle. So `polish` keeps the three seats and drops the debate. The owner stopped using the council for code and now uses it only for polish (critiquing ideas). Polish has no benchmark, and it isn't in the 0.4.0 npm release (install from source).
 
 ## 🧪 Does polish work?
 
-The measured comparison is in [Benchmarks](#-benchmarks). What follows is one use, not a score.
+Polish has no benchmark. What follows is one use, not a score.
 
 One startup idea, a two-sided marketplace in a regulated industry, went through eight rounds over four days, revised between rounds. The last round asked the blunt question: should this company exist at all? Both rebuttals raised the same hole the pitch had missed: the first paying customer the plan depended on would have every reason to contractually block the product's later phase. You can be that customer's vendor or the end user's shopper, not both. That changed the premise of the plan, not a feature list.
 
@@ -164,17 +174,15 @@ It also handed back a bad idea. The merged version added a feature that doesn't 
 
 ## 📊 Benchmarks
 
-Pre-registered, blind comparisons of the council against one Claude Opus 5.5 call. The numbers below are the owner's reported results. They were not recomputed in this repository. Neither polish round's interval excludes zero, so the council is slightly ahead and the difference is not statistically significant.
+The code results are in [Why ideas, not code](#-why-ideas-not-code). The council lost both tests. [run files: coming in this PR](benchmarks/runs/README.md)
 
-**Polish critique, round 1** ([pre-registration](benchmarks/polish-critique-2026-12/README.md)). Five specs, seeded flaws. Council recall 83.0% vs Claude Opus 5.5 78.4%. Gap +4.6 points, 95% CI [−0.9, 10.7], n=40.
-
-**Polish critique, round 2** ([pre-registration](benchmarks/polish-critique-2026-12-r2/README.md), [owner's figures](benchmarks/polish-critique-2026-12-r2/OWNER-RESULTS.md)). Six specs. Council recall 84.3% vs 81.3%. Gap +3.0 points, 95% CI [−1.8, 7.5], n=60. Sign test p = 1.0. Precision 78.0% vs 79.9%. The council was about 50% slower: median 604 s vs 403 s.
+Polish (critiquing ideas) has no benchmark. It isn't in the 0.4.0 npm release (install from source).
 
 **Idea approval** ([pre-registration](benchmarks/idea-approval-2026-12/README.md)). `council vet` against one Opus 5.5 call on twelve ideas, scored on false approvals and on naming companies that tried the idea and failed. In progress. Results pending. No scores are in this repository.
 
 ## 🧰 The code council
 
-Everything below is the original code council. It still works and is still on npm (`open-council-cli` 0.4.0), but read [Why ideas, not code](#-why-ideas-not-code) first: on the measurements so far, one Claude agent working alone found more and shipped better code, faster and for less.
+Everything below is the original code council. It still works and is still on npm (`open-council-cli` 0.4.0). The owner stopped using it for code and now uses it only for polish (critiquing ideas). Read [Why ideas, not code](#-why-ideas-not-code) first: on the measurements so far, one Claude agent working alone found more and shipped better code, faster and for less.
 
 ![The pixel office during a council: the Lead PM drafts, the Chief Engineer reviews, the Chief Architect rules, the seats take turns until sign-off, the human approves, the Chief Engineer implements](docs/office.gif)
 
@@ -297,7 +305,7 @@ jobs:
 
 The `outcome` output is `PASS`, `CHANGES_REQUESTED`, `NO_VERDICT` (no seat reviewed the change) or `SKIPPED`.
 
-It skips, with a notice and a green check, pull requests from forks (GitHub gives them no secrets), drafts, and runs with no login. The seats run in Claude Code's read-only plan mode on the runner, and the full replay is kept as the `open-council-review` artifact and in the run summary. Each review uses about four minutes of your plan or your key.
+It skips, with a notice and a green check, pull requests from forks (GitHub gives them no secrets), drafts, and runs with no login. The seats run in Claude Code's read-only plan mode on the runner, and the full replay is kept as the `open-council-review` artifact and in the run summary. A review's measured median is 17.0 minutes of your plan or your key, from the November code-review benchmark in [Why ideas, not code](#-why-ideas-not-code). The "about four minutes" line was shorter than that median.
 
 ## ⚡ Install in one line
 
@@ -323,7 +331,7 @@ npx skills add goshtasb/OpenCouncil
 
 Node 18+, macOS or Linux. More options under [Other install methods](#-other-install-methods).
 
-**What it costs you:** a paid Claude Code plan is enough (solo mode), or your own API key. A review takes about four minutes; a full council about 5 to 40. Both use your plan's quota or your key. See [Honest limits](#-honest-limits) before your first run.
+**What it costs you:** a paid Claude Code plan is enough (solo mode), or your own API key. A review's measured median is 17.0 minutes, from the November code-review benchmark. A full council's measured median is 67.8 minutes, from the Nov 15-16, 2026 full-loop benchmark. Both are in [Why ideas, not code](#-why-ideas-not-code). The older lines, about four minutes and 5 to 40, are shorter than those medians. Both use your plan's quota or your key. See [Honest limits](#-honest-limits) before your first run.
 
 ## 🧪 Build it, then test every risk the council names (new)
 
@@ -457,7 +465,7 @@ After approval Claude implemented it in an isolated clone, the harness ran the p
 
 Then CI failed the PR. The branch compiled, `main` compiled, the merge did not. The harness had verified the branch in isolation while GitHub verifies the merge. So it now merges your base branch *before* running its gates, and the feature the council wrote (`council gates`) shipped in [v0.1.0](https://github.com/goshtasb/OpenCouncil/releases/tag/v0.1.0) alongside the fix.
 
-That was the original bet: **the disagreement is the product.** A single agent that agrees with you produces plausible code; three agents with different jobs, one of which cannot write code at all, should produce a specification someone can actually approve. The [benchmarks](#-why-ideas-not-code) say it didn't pay off for code. It holds up better for ideas, which is why `council polish` exists.
+That was the original bet: **the disagreement is the product.** A single agent that agrees with you produces plausible code; three agents with different jobs, one of which cannot write code at all, should produce a specification someone can actually approve. The [benchmarks](#-why-ideas-not-code) say it didn't pay off for code. It holds up better for ideas, which is why `council polish` exists. The owner stopped using it for code and now uses it only for polish (critiquing ideas). Polish has no benchmark, and it isn't in the 0.4.0 npm release (install from source).
 
 ![A real Open Council session: Gemini drafts a PRD, Claude objects four times, Grok rules and signs off, the operator approves, the gates pass, a pull request opens](docs/demo.svg)
 
@@ -476,10 +484,10 @@ A council that went wrong is just as useful here. Post yours in [Discussions →
 
 ## 🚧 Honest limits
 
-- `council review` has one measured run at 3 rounds: 6 minutes, with the useful objections all in round 1 (2 min 44 s). That is why the default is now one quick round. The quick round's own time is not yet measured; the Lead PM reading the repository is likely the slowest part.
-- `council build` is new and unmeasured: no real run yet. On the five-task benchmark the debate flow (the full council) passed every hidden test in 6 of 14 runs, counting crashes, against 16 of 20 for one Claude agent, at about 60 times the time. `council build` is the answer to that result, and its own comparison is pre-registered in `benchmarks/risk-tests-2026-11`.
+- `council review` has one measured run at 3 rounds: 6 minutes, with the useful objections all in round 1 (2 min 44 s). That is why the default is now one quick round. The quick round's own time is not yet measured; the Lead PM reading the repository is likely the slowest part. The measured median for a review is 17.0 minutes, from the November code-review benchmark in [Why ideas, not code](#-why-ideas-not-code). The "about four minutes" line is shorter than that median.
+- `council build` is new and unmeasured: no real run yet. On the five-task full-loop benchmark the debate flow (the full council) passed every hidden test in 6 of 11 scored runs, and in 6 of 14 when the 3 council crashes count as misses, against 16 of 20 for one Claude agent, which had no crashes. The measured median was 67.8 minutes against 1.1. `council build` is the answer to that result, and its own comparison is pre-registered in `benchmarks/risk-tests-2026-11`.
 - A review with only Claude installed is a single-vendor review: the seats differ by model, persona and tool access, not by company. The review labels it that way.
-- A full council takes roughly **10–40 minutes** and spends real subscription quota. The quick profile is bounded at 4 rounds; its typical time is not yet measured on enough runs to quote.
+- A full council's measured median on the Nov 15-16, 2026 full-loop benchmark is **67.8 minutes**, and it spends real subscription quota. That median is in [Why ideas, not code](#-why-ideas-not-code). The older lines, roughly 10–40 minutes here and 5 to 40 under Install, are shorter than that median. The quick profile is bounded at 4 rounds. The 67.8-minute figure is the full-loop benchmark, which pre-registered the full profile; the quick profile's typical time is not yet measured on enough runs to quote.
 - Live runs so far are single digits. Before v0.2.0, **one in five stalled** without producing anything. v0.2.0 writes the last draft and the open objections on a stall, arbitrates early when objections stop dropping, and retries a seat that returns nothing once. Whether that moves the stall rate is not yet known; the numbers will be updated here as runs accumulate.
 - Solo mode (every seat on Claude Code) is new in v0.2.0: the seats are told apart by persona, model and tool access, not by vendor. Two live runs so far, on one small task: one stalled on review churn (which changed the review rule), one signed off in a round and shipped a PR. That is not a rate.
 - macOS and Linux only; gates run through a POSIX shell. CI covers Node 18/20/22 on Ubuntu and Node 22 on macOS.
