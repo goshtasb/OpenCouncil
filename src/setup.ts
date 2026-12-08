@@ -4,7 +4,6 @@ import { getAdapter } from './adapters/registry.js';
 import { SeatName } from './utils/prompts.js';
 import { Profile } from './engine/deliberation-prompts.js';
 import { hasGeminiKey } from './utils/auth.js';
-import { ANTIGRAVITY_DEFAULT_MODEL } from './adapters/antigravity.js';
 
 export type ProviderId = 'claude-code' | 'grok-cli' | 'antigravity' | 'gemini-cli' | 'ollama';
 export type CouncilMode = 'full' | 'solo' | 'mixed' | 'none';
@@ -35,18 +34,18 @@ export const PROVIDER_FIXES: Record<ProviderId, { install: string; login: string
 };
 
 export const DEFAULT_MODELS: Record<ProviderId, string> = {
-  'claude-code': 'opus',
-  'grok-cli': 'grok-4.6',
-  antigravity: ANTIGRAVITY_DEFAULT_MODEL,
-  'gemini-cli': 'gemini-2.5-pro',
-  ollama: 'llama3'
+  'claude-code': 'latest',
+  'grok-cli': 'latest',
+  antigravity: 'latest',
+  'gemini-cli': 'latest',
+  ollama: 'latest'
 };
 
-/** Every seat on Claude Code: the Lead and the Architect on sonnet, the Engineer (who implements) on opus. */
+/** Every seat on Claude Code. `latest` resolves to the newest Opus before the seat runs. */
 export const SOLO_SEATS: Record<SeatName, SeatPlan> = {
-  lead_pm: { provider: 'claude-code', model: 'sonnet' },
-  chief_engineer: { provider: 'claude-code', model: 'opus' },
-  chief_architect: { provider: 'claude-code', model: 'sonnet' }
+  lead_pm: { provider: 'claude-code', model: 'latest' },
+  chief_engineer: { provider: 'claude-code', model: 'latest' },
+  chief_architect: { provider: 'claude-code', model: 'latest' }
 };
 
 export const FULL_SEATS: Record<SeatName, SeatPlan> = {
@@ -70,8 +69,8 @@ export async function detectProviders(): Promise<Set<ProviderId>> {
 /**
  * Picks a provider for each seat from what is installed.
  * - Chief Engineer: Claude Code (the only provider verified for autonomous execution).
- * - Lead PM: Antigravity (Gemini) when present, otherwise Claude Code on sonnet.
- * - Chief Architect: Grok when present (zero-tool verified), otherwise Claude Code on sonnet with tools off.
+ * - Lead PM: Antigravity (Gemini) when present, otherwise Claude Code on `latest` (newest Opus).
+ * - Chief Architect: Grok when present (zero-tool verified), otherwise Claude Code on `latest` with tools off.
  * Antigravity and gemini-cli never hold the Architect seat: they cannot be stripped of tools.
  * When a Gemini API key (or Vertex credentials) is set and gemini-cli is installed, the Lead PM goes to gemini-cli,
  * because Antigravity signs in only through the browser and cannot use a key.
@@ -87,7 +86,7 @@ export function planSeats(available: Set<string>, env: Record<string, string | u
     return { mode: 'full', seats: { ...FULL_SEATS }, notes: ['Claude Code, Antigravity and Grok are all installed: one CLI per seat.'] };
   }
   if (has('claude-code') && !has('antigravity') && !has('grok-cli') && !has('gemini-cli')) {
-    notes.push('Only Claude Code was found. Every seat runs on Claude Code (solo mode): Lead PM on sonnet, Chief Engineer on opus, Chief Architect on sonnet with all tools disabled.');
+    notes.push('Only Claude Code was found. Every seat runs on Claude Code (solo mode): each seat is `latest`, which resolves to the newest Opus, and the Chief Architect has all tools disabled.');
     if (has('ollama')) notes.push('Ollama is installed but the adapter is experimental (issue #2); it was not assigned a seat. Set a seat to provider "ollama" by hand to try it.');
     return { mode: 'solo', seats: { ...SOLO_SEATS }, notes };
   }
@@ -107,12 +106,12 @@ export function planSeats(available: Set<string>, env: Record<string, string | u
     seats.lead_pm = { provider: 'gemini-cli', model: DEFAULT_MODELS['gemini-cli'] };
     notes.push('gemini-cli holds the Lead PM seat; some individual Gemini tiers no longer accept it. Prefer the Antigravity CLI (agy) if sessions fail.');
   } else {
-    notes.push('No Gemini CLI found: the Lead PM seat runs on Claude Code (sonnet).');
+    notes.push('No Gemini CLI found: the Lead PM seat runs on Claude Code (`latest`).');
   }
   if (has('grok-cli')) {
     seats.chief_architect = { provider: 'grok-cli', model: DEFAULT_MODELS['grok-cli'] };
   } else if (has('claude-code')) {
-    notes.push('Grok is not installed: the Chief Architect seat runs on Claude Code (sonnet) with all tools disabled.');
+    notes.push('Grok is not installed: the Chief Architect seat runs on Claude Code (`latest`) with all tools disabled.');
   } else if (has('ollama')) {
     seats.chief_architect = { provider: 'ollama', model: DEFAULT_MODELS.ollama };
     notes.push('Neither Grok nor Claude Code is installed: the Chief Architect seat runs on Ollama (experimental adapter, issue #2).');

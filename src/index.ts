@@ -48,7 +48,11 @@ export {
 } from './vet/vet.js';
 export { preflightVet, formatPreflightFailures, type VetPreflightFailure } from './vet/preflight.js';
 export {
-  confirmSeats, formatSeatTable, formatConfirmFailure, confirmedSeats, seatSpecsForRepo,
-  parseModelList, parseServedModel, judgeIdentity, MODEL_PROBE_PROMPT,
+  confirmSeats, formatSeatTable, formatConfirmFailure, confirmedSeats, stampResolvedModels, seatSpecsForRepo,
+  resolveLatestLive, parseModelList, parseServedModel, judgeIdentity, MODEL_PROBE_PROMPT,
   type SeatSpec, type SeatRow
 } from './seats/confirm.js';
+export {
+  LATEST_MODEL, isLatestRequest, resolveLatest, defaultMarker, mapServedToListed,
+  type LatestResolution
+} from './seats/latest.js';

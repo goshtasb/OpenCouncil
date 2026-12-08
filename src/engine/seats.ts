@@ -11,6 +11,7 @@ import { SeatName } from '../utils/prompts.js';
 import { SessionManager } from './session.js';
 import { logger } from '../utils/logger.js';
 import { DEFAULT_MODELS } from '../setup.js';
+import { isLatestRequest } from '../seats/latest.js';
 
 export const SEATS_FILE = 'seats.json';
 
@@ -100,6 +101,18 @@ export function failoverModels(provider: string, seat: SeatName, defaults: Recor
   return [defaults[provider] || ''];
 }
 
+/**
+ * The id a failover may actually pass to a CLI. `latest` is not an id. Use the concrete id already
+ * resolved onto a seat of that provider. When none is known, return null so the word `latest` is never sent.
+ */
+export function failoverCandidate(seats: Record<string, { provider: string; model: string }>, provider: string, model: string): string | null {
+  if (!isLatestRequest(model)) return model;
+  for (const assigned of Object.values(seats)) {
+    if (assigned && assigned.provider === provider && assigned.model && !isLatestRequest(assigned.model)) return assigned.model;
+  }
+  return null;
+}
+
 function recordPath(sessions: SessionManager, sessionId: string): string {
   return path.join(sessions.getSessionPath(sessionId), SEATS_FILE);
 }
@@ -146,7 +159,13 @@ function nextProvider(config: CouncilConfig, seat: SeatName, record: SeatsRecord
     try { adapter = getAdapter(provider); } catch { continue; }
     if (needsNoTools && adapter.canDisableTools === false) continue;
     // The seat's own provider is retried only on a model it knows by name, never on an empty default.
-    const model = failoverModels(provider, seat, defaults).find(m => (provider !== current || m) && !isDropped(record, provider, m));
+    // `latest` is replaced by the id already resolved for that provider, or skipped.
+    const model = failoverModels(provider, seat, defaults)
+      .flatMap(candidate => {
+        const resolved = failoverCandidate(config.seats, provider, candidate);
+        return resolved === null ? [] : [resolved];
+      })
+      .find(m => (provider !== current || m) && !isDropped(record, provider, m));
     if (model !== undefined) return { provider, model };
   }
   return null;

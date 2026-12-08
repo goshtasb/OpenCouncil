@@ -4,8 +4,10 @@ import { AcpAdapter, AcpConfigOption, AcpPermissionAsk, AcpStartError, allowsRes
 import { isReadOnlyCommand } from './readonly-command.js';
 
 /**
- * The model `council init` writes for an Antigravity seat, and the one `council vet` asks for.
- * agy 1.5.25 lists `gemini-4-neon-high`. It does not list the bare `gemini-4-neon`, or `gemini-4-argon-high`.
+ * The concrete id a retired Antigravity pin is retried on once.
+ * Seat config uses `latest`, which is resolved before a run. This constant is only the retry
+ * target for `gemini-3.1-pro-high` and `gemini-4-argon-high`, whose rejection text is display
+ * names rather than ids, so it cannot be resolved from that text.
  */
 export const ANTIGRAVITY_DEFAULT_MODEL = 'gemini-4-neon-high';
 

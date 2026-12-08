@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { paymentOrAuth } = require('./validity.cjs');
+const { HISTORICAL_SINGLE_MODEL } = require('./models.cjs');
 
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
@@ -33,7 +34,15 @@ function nonEmpty(file) {
  * A run is reusable only when report.json exists and is not empty.
  * Writes reuse.json in the destination. Throws when a planned run cannot be copied.
  */
-function copyReused(from, to, runningArms, harnessCommit) {
+function recordedArmModel(dir) {
+  try {
+    const text = fs.readFileSync(path.join(dir, 'model.txt'), 'utf8').trim();
+    if (text) return text;
+  } catch { /* the Dec 7 single arm did not write model.txt */ }
+  return HISTORICAL_SINGLE_MODEL;
+}
+
+function copyReused(from, to, runningArms, harnessCommit, singleModel) {
   const plan = readJson(path.join(to, 'plan.json'));
   if (!plan || !Array.isArray(plan.lines)) throw new Error('plan.json has no lines yet');
   const running = new Set(String(runningArms || '').split(/\s+/).filter(Boolean));
@@ -41,11 +50,19 @@ function copyReused(from, to, runningArms, harnessCommit) {
   const sourceCommit = fs.existsSync(sourceCommitFile) ? fs.readFileSync(sourceCommitFile, 'utf8').trim() : 'not recorded';
   const runs = [];
   const missing = [];
+  const blocked = [];
   for (const line of plan.lines) {
     const run = runDir(to, line);
     if (running.has(run.arm)) continue;
     const source = path.join(from, run.rel);
     const report = path.join(source, 'report.json');
+    if ((run.arm === 'single' || run.arm === 'opus3') && singleModel) {
+      const used = recordedArmModel(source);
+      if (used !== singleModel) {
+        blocked.push(`${run.rel} used ${used}, this launch resolved ${singleModel}`);
+        continue;
+      }
+    }
     if (!nonEmpty(report)) { missing.push(run.rel); continue; }
     const dest = path.join(to, run.rel);
     fs.cpSync(source, dest, { recursive: true });
@@ -58,6 +75,9 @@ function copyReused(from, to, runningArms, harnessCommit) {
       bytes: fs.statSync(report).size,
       commit: sourceCommit
     });
+  }
+  if (blocked.length) {
+    throw new Error(`The reused single arm does not match this launch, so it was not copied. Re-run with ARMS including single. ${blocked.join('; ')}`);
   }
   if (missing.length) {
     throw new Error(`No reusable non-empty report.json for: ${missing.join(', ')}`);
@@ -194,7 +214,7 @@ function main() {
   }
   if (cmd === 'copy') {
     try {
-      const data = copyReused(args[0], args[1], args[3], args[2]);
+      const data = copyReused(args[0], args[1], args[3], args[2], args[4] || '');
       process.stdout.write(`Reused ${data.runs.length} run(s) from ${data.from} (source commit: ${data.sourceCommit}).\n`);
     } catch (err) {
       process.stderr.write(String(err && err.message ? err.message : err) + '\n');
@@ -224,5 +244,5 @@ function main() {
   process.exit(1);
 }
 
-module.exports = { pilotIdea, copyReused, crossFailed, judgeMismatch, runsToRejudge, reuseSection, seatCheckSection, pilotReport, servedAgrees };
+module.exports = { pilotIdea, copyReused, crossFailed, judgeMismatch, runsToRejudge, reuseSection, seatCheckSection, pilotReport, servedAgrees, recordedArmModel };
 if (require.main === module) main();

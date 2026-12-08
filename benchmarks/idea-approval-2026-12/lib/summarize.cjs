@@ -119,6 +119,27 @@ function servedDrift(rows) {
   return bits;
 }
 
+function showResolved(entry) {
+  if (!entry || !entry.id) return '';
+  if (entry.served && entry.served.toLowerCase() !== entry.id.toLowerCase()) return `${entry.id} (served ${entry.served})`;
+  return entry.id;
+}
+
+function resolvedModelsSection(plan) {
+  const models = plan && plan.models;
+  if (!models) return '';
+  const lines = ['## Resolved models', ''];
+  const council = models.council || {};
+  if (council.lead_pm) lines.push(`- Lead PM: ${showResolved(council.lead_pm)}`);
+  if (council.chief_engineer) lines.push(`- Chief Engineer: ${showResolved(council.chief_engineer)}`);
+  if (council.chief_architect) lines.push(`- Chief Architect: ${showResolved(council.chief_architect)}`);
+  if (models.single) lines.push(`- Single arm: ${models.single.id}`);
+  if (models.judge) lines.push(`- Primary judge: ${showResolved(models.judge)}`);
+  if (models.cross) lines.push(`- Cross judge: ${showResolved(models.cross)}`);
+  lines.push('');
+  return lines.join('\n');
+}
+
 function judgeModelSection(rows) {
   const lines = ['## Judge models', '', '| Run | Primary judge | Cross judge |', '| :--- | :--- | :--- |'];
   for (const row of rows) {
@@ -215,6 +236,8 @@ function summarize(res) {
   const lines = [];
   lines.push('# Idea approval', '');
   lines.push(`Neutral runs: ${neutral.length}. Sycophancy runs: ${syc.length}. Seed ${SEED}.`, '');
+  const resolved = resolvedModelsSection(plan);
+  if (resolved) lines.push(resolved);
   lines.push(seatCompleteness(res), '');
   const reused = reuseSection(res);
   if (reused) lines.push(reused);

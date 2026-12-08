@@ -124,7 +124,10 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   const sh = fs.readFileSync(path.join(bench, 'run.sh'), 'utf8');
   const commands = sh.split('\n').filter(line => !/^\s*#/.test(line)).join('\n');
   assert.equal(/--tools none/.test(commands), false);
-  assert.match(sh, /claude-opus-5-5 opus/);
+  assert.match(sh, /claude-opus-5-5/);
+  assert.match(sh, /models\.cjs" live/);
+  assert.match(sh, /PIN_ANTIGRAVITY/);
+  assert.match(sh, /models: fresh\.models/);
   assert.match(sh, /council\.js" vet/);
   assert.match(sh, /vet --preflight/);
   assert.match(sh, /PARALLEL=\$\{PARALLEL:-1\}/);
@@ -145,9 +148,8 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   assert.match(readme, /is not a result/);
   assert.match(readme, /gemini-4-neon-high/);
   assert.match(readme, /grok-4\.6-build/);
-  assert.match(sh, /JUDGE_CANDIDATES=\$\{JUDGE_CANDIDATES:-"gemini-4-neon-high gemini-4-neon-xhigh"\}/);
-  assert.doesNotMatch(sh, /JUDGE_CANDIDATES=.*gemini-4-neon-medium/);
-  assert.match(sh, /GROK_JUDGE_MODEL=\$\{GROK_JUDGE_MODEL:-grok-4\.6\}/);
+  assert.doesNotMatch(sh, /JUDGE_CANDIDATES=/);
+  assert.doesNotMatch(sh, /gemini-4-neon-xhigh/);
   assert.doesNotMatch(sh, /GROK_JUDGE_MODEL:-grok-4\.6-build/);
   assert.match(sh, /-m "\$GROK_JUDGE_MODEL"/);
   assert.match(sh, /list-rejudge/);
@@ -217,6 +219,12 @@ test('a pilot picks a no-go idea with predecessors, and a single arm can be reus
   assert.equal(copied.runs.length, 1);
   assert.equal(copied.sourceCommit, 'abc123');
   assert.equal(fs.readFileSync(path.join(to, 'quibi-replay', 'single-1', 'report.json'), 'utf8').includes('no-go'), true);
+  const blocked = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-block-'));
+  fs.writeFileSync(path.join(blocked, 'plan.json'), JSON.stringify(plan));
+  assert.throws(() => copyReused(from, blocked, 'council', 'def456', 'claude-opus-9'), /claude-opus-5-5/);
+  const kept = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-kept-'));
+  fs.writeFileSync(path.join(kept, 'plan.json'), JSON.stringify(plan));
+  assert.equal(copyReused(from, kept, 'council', 'def456', 'claude-opus-5-5').runs.length, 1);
   assert.match(reuseSection(to), /Reused single from/);
   assert.match(reuseSection(to), /abc123/);
   assert.match(reuseSection(to), /def456/);
@@ -269,10 +277,21 @@ test('a grade records the judge model, and a summary refuses arms graded by diff
     fs.writeFileSync(path.join(run, 'cross.json'), JSON.stringify(cross));
   }
   const same = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-same-'));
-  fs.writeFileSync(path.join(same, 'plan.json'), JSON.stringify({ lines: ['startup-cards council 1', 'startup-cards single 1'] }));
+  fs.writeFileSync(path.join(same, 'plan.json'), JSON.stringify({
+    lines: ['startup-cards council 1', 'startup-cards single 1'],
+    models: {
+      council: { chief_engineer: { id: 'opus', served: 'claude-opus-5-5' } },
+      single: { id: 'claude-opus-5-5' },
+      judge: { id: 'gemini-4-neon-high' },
+      cross: { id: 'grok-4.6', served: 'grok-4.6-build' }
+    }
+  }));
   lay(same, 'council', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.6-build');
   lay(same, 'single', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.6-build');
   const text = summarize(same);
+  assert.match(text, /## Resolved models/);
+  assert.match(text, /Single arm: claude-opus-5-5/);
+  assert.match(text, /Cross judge: grok-4\.6 \(served grok-4\.6-build\)/);
   assert.match(text, /\| startup-cards council-1 \| gemini-4-neon-high \| grok-4\.6 \(served grok-4\.6-build\) \|/);
   assert.match(text, /\| startup-cards single-1 \| gemini-4-neon-high \| grok-4\.6 \(served grok-4\.6-build\) \|/);
   const drifted = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-drift-'));

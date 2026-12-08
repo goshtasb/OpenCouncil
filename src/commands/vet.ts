@@ -38,16 +38,17 @@ export function registerVetCommands(program: Command): void {
         logger.info('Model check passed. Every seat\'s model was confirmed. No idea was researched.');
         return;
       }
-      const mergerFailed = checks.some(row => row.status !== 'confirmed' && row.provider === merger.provider && row.configuredModel === (merger.model || ''));
+      const mergerFailed = checks.some(row => row.status !== 'confirmed' && row.provider === merger.provider && row.requestedModel === (merger.model || ''));
       if (failed.length && (!options.allowMissingSeats || mergerFailed)) throw new Error(formatConfirmFailure(checks));
       const researchers = confirmedSeats(wanted, checks);
+      const readyMerger = confirmedSeats([merger], checks)[0] || merger;
       if (!researchers.length) throw new Error(formatConfirmFailure(checks));
       let idea = words.join(' ').trim();
       if (!idea && options.file) idea = fs.readFileSync(options.file, 'utf8');
       if (!idea) idea = await readStdin();
-      logger.info(`Researchers: ${researchers.map(seatName).join(', ')}. Merger: ${seatName(merger)}. ${plannedCalls(researchers.length)} model calls, with web search and no local file reads.`);
+      logger.info(`Researchers: ${researchers.map(seatName).join(', ')}. Merger: ${seatName(readyMerger)}. ${plannedCalls(researchers.length)} model calls, with web search and no local file reads.`);
       const result = await runVet(idea, {
-        researchers, merger, outDir: options.out, allowMissingSeats: options.allowMissingSeats === true,
+        researchers, merger: readyMerger, outDir: options.out, allowMissingSeats: options.allowMissingSeats === true,
         dropped: failed.map(row => `${row.seat}: ${row.reason}`),
         seatTable: table,
         onProgress: line => logger.info(line)
