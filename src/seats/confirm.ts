@@ -56,13 +56,21 @@ export interface ConfirmOptions {
   cwd?: string;
 }
 
-/** Ids a `models` listing actually printed. Display words that are not ids are left out. */
+const MODEL_ALIASES = new Set(['opus', 'sonnet', 'haiku', 'fable', 'best', 'default', 'opusplan']);
+
+/** A token is a model id when it is a known alias, or it has a letter and a digit (`gemini-4-neon`, `grok-4.6`). Plain words are not. */
+function isModelId(token: string): boolean {
+  if (MODEL_ALIASES.has(token.toLowerCase())) return true;
+  return /[A-Za-z]/.test(token) && /\d/.test(token);
+}
+
+/** Ids a `models` listing actually printed. A sentence, a help screen, or display words are left out. */
 export function parseModelList(output: string): string[] {
   const ids: string[] = [];
   const seen = new Set<string>();
   const add = (token: string) => {
     const id = token.trim().replace(/[,:]$/, '');
-    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,80}$/.test(id)) return;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,80}$/.test(id) || !isModelId(id)) return;
     if (seen.has(id)) return;
     seen.add(id);
     ids.push(id);
@@ -304,7 +312,9 @@ async function loadProvider(provider: string, exec: ExecFn, cwd: string, timeout
     return { cli, cliVersion: 'not installed', installed: false, offered: null, installReason: reason };
   }
   const listed = await exec(cli, listArgs(provider), { cwd, timeoutMs });
-  const offered = listed.exitCode === 0 ? parseModelList(`${listed.stdout}\n${listed.stderr}`) : null;
+  // Exit 0 with no model ids (Claude Code's `models` prints a sentence) is not a list. The probe identifies the model.
+  const parsed = listed.exitCode === 0 ? parseModelList(`${listed.stdout}\n${listed.stderr}`) : [];
+  const offered = parsed.length ? parsed : null;
   return { cli, cliVersion: cleanVersion(cli, version.stdout || version.stderr), installed: true, offered, installReason: '' };
 }
 

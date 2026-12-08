@@ -74,4 +74,17 @@ test('a served model that is not the configured id is a mismatch, including a Cl
   assert.equal(lib.judgeIdentity('opus', 'claude-opus-4-5', null).confirmedModel, 'claude-opus-4-5');
   assert.equal(lib.parseServedModel('{"modelUsage":{"claude-opus-4-5":{"inputTokens":1}}}'), 'claude-opus-4-5');
   assert.deepEqual(lib.parseModelList('Available models:\n  gemini-4-neon (default)\n  gemini-4-neon-high\n'), ['gemini-4-neon', 'gemini-4-neon-high']);
+  assert.deepEqual(lib.parseModelList('The message was just received, which is not a model list.'), []);
+});
+
+test('prose from claude models is not a model list, so the probe identifies the alias', async () => {
+  const { exec, calls } = execOf({
+    'claude --version': { stdout: '2.1.339 (Claude Code)\n', stderr: '', exitCode: 0 },
+    'claude models': { stdout: 'The message was just received, which is not a list of models.\n', stderr: '', exitCode: 0 },
+    'claude probe': { stdout: JSON.stringify({ result: 'PONG', modelUsage: { 'claude-opus-4-5': {} } }), stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Chief Engineer', provider: 'claude-code', model: 'opus' }], { exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'confirmed');
+  assert.equal(rows[0].confirmedModel, 'claude-opus-4-5');
+  assert.equal(calls.some(c => c.includes('--model') && c.includes('opus')), true);
 });
