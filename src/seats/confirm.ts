@@ -16,7 +16,7 @@ import { DEFAULT_MODELS, detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIX
 import { CouncilConfig } from '../types.js';
 import { logger } from '../utils/logger.js';
 import { SeatName } from '../utils/prompts.js';
-import { defaultMarker, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
+import { defaultMarker, expandListedToken, isAntigravityGeminiId, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
 
 export const MODEL_PROBE_PROMPT = 'Reply with the single word: PONG';
 
@@ -93,7 +93,9 @@ export function parseModelList(output: string): string[] {
     if (!line || /^available models:?$/i.test(line)) continue;
     const mapped = line.match(/^([A-Za-z0-9][A-Za-z0-9._:-]*)\s*(?:->|=>|:)\s*([A-Za-z0-9][A-Za-z0-9._:-]*)$/);
     if (mapped) { add(mapped[1]); add(mapped[2]); continue; }
-    for (const token of line.split(/\s+/)) add(token);
+    for (const token of line.split(/\s+/)) {
+      for (const piece of expandListedToken(token)) add(piece);
+    }
   }
   return ids;
 }
@@ -422,10 +424,16 @@ async function resolveRequest(seat: SeatSpec, facts: ProviderFacts, probes: Map<
       resolution = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true });
     } else {
       const help = await exec(facts.cli, ['--help'], { cwd, timeoutMs: quickMs });
-      const marked = defaultMarker(`${help.stdout}\n${help.stderr}`, facts.offered || []);
+      const allowed = seat.provider === 'antigravity' ? (facts.offered || []).filter(isAntigravityGeminiId) : (facts.offered || []);
+      const marked = defaultMarker(`${help.stdout}\n${help.stderr}`, allowed);
       if (marked.id && !marked.conflict.length) resolution = { ok: true, id: marked.id, reason: '' };
       else {
-        const versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true });
+        let versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true });
+        if (!versioned.ok && seat.provider === 'antigravity') {
+          const log = await exec(facts.cli, ['changelog'], { cwd, timeoutMs: quickMs });
+          const changelog = log.exitCode === 0 ? `${log.stdout}\n${log.stderr}` : '';
+          versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true, changelog });
+        }
         if (versioned.ok) resolution = versioned;
       }
     }

@@ -55,5 +55,6 @@ export {
 } from './seats/confirm.js';
 export {
   LATEST_MODEL, isLatestRequest, resolveLatest, defaultMarker, mapServedToListed,
+  expandListedToken, isAntigravityGeminiId, geminiFamilyFromChangelog,
   type LatestResolution
 } from './seats/latest.js';
