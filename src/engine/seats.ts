@@ -102,15 +102,22 @@ export function failoverModels(provider: string, seat: SeatName, defaults: Recor
 }
 
 /**
- * The id a failover may actually pass to a CLI. `latest` is not an id. Use the concrete id already
- * resolved onto a seat of that provider. When none is known, return null so the word `latest` is never sent.
+ * The id a failover may actually pass to a CLI. `latest` is not an id. Prefer the id resolved for
+ * that provider at the start of the command, then the concrete id already on one of its seats.
+ * When neither is known, return null so the word `latest` is never sent.
  */
-export function failoverCandidate(seats: Record<string, { provider: string; model: string }>, provider: string, model: string): string | null {
+export function failoverId(config: { council?: { resolved_models?: Record<string, string> }; seats: Record<string, { provider: string; model: string }> }, provider: string, model: string): string | null {
   if (!isLatestRequest(model)) return model;
-  for (const assigned of Object.values(seats)) {
+  const known = config.council?.resolved_models?.[provider];
+  if (known && !isLatestRequest(known)) return known;
+  for (const assigned of Object.values(config.seats)) {
     if (assigned && assigned.provider === provider && assigned.model && !isLatestRequest(assigned.model)) return assigned.model;
   }
   return null;
+}
+
+export function failoverCandidate(seats: Record<string, { provider: string; model: string }>, provider: string, model: string): string | null {
+  return failoverId({ seats }, provider, model);
 }
 
 function recordPath(sessions: SessionManager, sessionId: string): string {
@@ -162,7 +169,7 @@ function nextProvider(config: CouncilConfig, seat: SeatName, record: SeatsRecord
     // `latest` is replaced by the id already resolved for that provider, or skipped.
     const model = failoverModels(provider, seat, defaults)
       .flatMap(candidate => {
-        const resolved = failoverCandidate(config.seats, provider, candidate);
+        const resolved = failoverId(config, provider, candidate);
         return resolved === null ? [] : [resolved];
       })
       .find(m => (provider !== current || m) && !isDropped(record, provider, m));

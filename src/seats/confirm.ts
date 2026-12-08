@@ -12,7 +12,9 @@ import * as os from 'os';
 import * as path from 'path';
 import { findConfigFile, loadConfig } from '../config.js';
 import { describeSeatError, SEAT_LABELS } from '../engine/seats.js';
-import { detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIXES, ProviderId } from '../setup.js';
+import { DEFAULT_MODELS, detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIXES, ProviderId } from '../setup.js';
+import { CouncilConfig } from '../types.js';
+import { logger } from '../utils/logger.js';
 import { SeatName } from '../utils/prompts.js';
 import { defaultMarker, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
 
@@ -230,6 +232,49 @@ export function stampResolvedModels(seats: Record<string, { provider: string; mo
     const row = rows.find(entry => entry.status === 'confirmed' && entry.seat === SEAT_LABELS[name] && entry.provider === seat.provider && entry.requestedModel === seat.model && entry.resolvedModel);
     if (row) seat.model = row.resolvedModel;
   }
+}
+
+/** Remembers each confirmed provider's resolved id so a later failover does not send the word `latest`. */
+export function rememberResolvedModels(config: CouncilConfig, rows: SeatRow[]): void {
+  const resolved = config.council.resolved_models || {};
+  for (const row of rows) {
+    if (row.status === 'confirmed' && row.resolvedModel) resolved[row.provider] = row.resolvedModel;
+  }
+  config.council.resolved_models = resolved;
+}
+
+/**
+ * Resolves `latest` for a failover provider that holds no seat. A failure there does not stop the
+ * command: that provider simply cannot take a seat over. The seated models were already confirmed.
+ */
+export async function resolveUnseatedFailover(config: CouncilConfig, exec?: ExecFn): Promise<void> {
+  const resolved = config.council.resolved_models || {};
+  const missing = (config.council.failover_providers || []).filter(provider => {
+    if (resolved[provider]) return false;
+    const model = DEFAULT_MODELS[provider as ProviderId];
+    return Boolean(model) && isLatestRequest(model);
+  });
+  config.council.resolved_models = resolved;
+  if (!missing.length) return;
+  const rows = await confirmSeats(missing.map(provider => ({ name: provider, provider, model: 'latest' })), exec ? { exec } : {});
+  rememberResolvedModels(config, rows);
+  for (const row of rows) {
+    if (row.status !== 'confirmed') logger.warn(`${row.provider} was not resolved (${row.reason}), so it will not take over a seat.`);
+  }
+}
+
+/**
+ * Resolves and confirms the configured seats, prints the table, and stamps the concrete ids.
+ * A command that calls a seat uses this before the call, so the CLI never receives the word `latest`.
+ */
+export async function requireResolvedSeats(config: CouncilConfig, configFile?: string | null, exec?: ExecFn): Promise<void> {
+  const specs = SEAT_ORDER.map(name => ({ name: SEAT_LABELS[name], provider: config.seats[name].provider, model: config.seats[name].model }));
+  const rows = await confirmSeats(specs, exec ? { exec } : {});
+  console.log(formatSeatTable(rows));
+  if (rows.some(row => row.status !== 'confirmed')) throw new Error(formatConfirmFailure(rows, configFile));
+  stampResolvedModels(config.seats, rows);
+  rememberResolvedModels(config, rows);
+  await resolveUnseatedFailover(config, exec);
 }
 
 function cliBin(provider: string): string {

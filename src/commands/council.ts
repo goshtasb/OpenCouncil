@@ -1,13 +1,22 @@
 import { Command } from 'commander';
 import { CouncilConfig } from '../types.js';
 import * as fs from 'fs';
+import { findConfigFile } from '../config.js';
 import { CouncilEngine } from '../engine/council.js';
 import { DeliberationEngine } from '../engine/deliberation.js';
 import { TieBreakEngine } from '../engine/tiebreak.js';
 import { ArchitectureReviewEngine } from '../engine/review.js';
 import { LeadSignoffEngine } from '../engine/signoff.js';
+import { SessionManager } from '../engine/session.js';
+import { requireResolvedSeats } from '../seats/confirm.js';
 import { logger } from '../utils/logger.js';
 import { CliContext, action, readStdin } from './shared.js';
+
+/** Confirms `latest` before a command that is about to call a seat. A session that cannot run skips the probe. */
+async function resolveIfOpen(config: CouncilConfig, repoRoot: string, sessionId: string): Promise<void> {
+  if (new SessionManager().getStatus(sessionId).status !== 'OPEN') return;
+  await requireResolvedSeats(config, findConfigFile(repoRoot));
+}
 
 /** Prints the Chief Architect's 12-point review of a session's latest draft. */
 export async function printArchitectReview(config: CouncilConfig, sessionId: string): Promise<void> {
@@ -38,6 +47,7 @@ export function registerCouncilCommands(program: Command, ctx: CliContext): void
     .command('deliberate <session>')
     .description('Run the full council loop: Lead PM drafts, Chief Engineer rounds, tie-breaks, Chief Architect and Lead sign-off, finalize')
     .action(action(async (sessionId: string) => {
+      await resolveIfOpen(ctx.config, ctx.repoRoot, sessionId);
       const result = await new DeliberationEngine(ctx.config).run(sessionId);
       if (result.outcome === 'AWAITING_APPROVAL') {
         console.log(`\nAgreed and signed off after ${result.rounds} round(s).`);
@@ -69,6 +79,7 @@ export function registerCouncilCommands(program: Command, ctx: CliContext): void
     .action(action(async (sessionId: string) => {
       const prompt = await readStdin();
       if (!prompt.trim()) throw new Error('No prompt provided on stdin.');
+      await resolveIfOpen(ctx.config, ctx.repoRoot, sessionId);
       const verdict = await new CouncilEngine(ctx.config).askRound(sessionId, prompt);
       console.log(`\nVERDICT: ${verdict.verdict}`);
       console.log(`OPEN OBJECTIONS: ${verdict.openObjections === 999 ? 'unparseable' : verdict.openObjections}`);
@@ -79,6 +90,7 @@ export function registerCouncilCommands(program: Command, ctx: CliContext): void
     .command('tiebreak <session>')
     .description('Invoke the Chief Architect for binding tie-breaking arbitration')
     .action(action(async (sessionId: string) => {
+      await resolveIfOpen(ctx.config, ctx.repoRoot, sessionId);
       const res = await new TieBreakEngine(ctx.config).runTieBreak(sessionId);
       console.log(`\nChief Architect Rulings (${res.rulingsCount} rulings, ${res.expectedObjections} objections):`);
       for (const r of res.rulings) console.log(`RULING ${r.id}: ${r.ruling} — ${r.reason}`);
@@ -88,12 +100,16 @@ export function registerCouncilCommands(program: Command, ctx: CliContext): void
   program
     .command('architect-review <session>')
     .description('Invoke the Chief Architect for 12-point industry standards sign-off (was `council review <session>`)')
-    .action(action(async (sessionId: string) => printArchitectReview(ctx.config, sessionId)));
+    .action(action(async (sessionId: string) => {
+      await resolveIfOpen(ctx.config, ctx.repoRoot, sessionId);
+      await printArchitectReview(ctx.config, sessionId);
+    }));
 
   program
     .command('signoff <session>')
     .description('Ask the Council Lead for the final sign-off (after Chief Engineer ratification and Chief Architect sign-off)')
     .action(action(async (sessionId: string) => {
+      await resolveIfOpen(ctx.config, ctx.repoRoot, sessionId);
       const res = await new LeadSignoffEngine(ctx.config).runSignoff(sessionId);
       console.log(`\nCouncil Lead Verdict: ${res.verdict}`);
       if (res.summary) console.log(`SUMMARY: ${res.summary}`);

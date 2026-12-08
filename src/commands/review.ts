@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'child_process';
 import { REVIEW_DEBATE_ROUNDS, REVIEW_MAX_ROUNDS, REVIEW_MIN_ROUNDS, REVIEW_ROUNDS, ReviewResult, reviewConfig, runReview } from '../review/quick-review.js';
 import { describeLineup, lineupLines } from '../review/preflight.js';
 import { findConfigFile } from '../config.js';
-import { confirmSeats, formatConfirmFailure, formatSeatTable, seatSpecsForRepo, stampResolvedModels } from '../seats/confirm.js';
+import { confirmSeats, formatConfirmFailure, formatSeatTable, rememberResolvedModels, resolveUnseatedFailover, seatSpecsForRepo, stampResolvedModels } from '../seats/confirm.js';
 import { nothingFoundText, rulingNote } from '../replay/markdown-replay.js';
 import { resolveRepoRoot } from '../utils/paths.js';
 import { logger } from '../utils/logger.js';
@@ -79,6 +79,8 @@ export function registerReviewCommands(program: Command, ctx: CliContext): void 
       const ready = new Set<string>(seatChecks.map(row => row.provider));
       const { config, gates, notes } = await reviewConfig(repo, rounds, ready);
       stampResolvedModels(config.seats, seatChecks);
+      rememberResolvedModels(config, seatChecks);
+      await resolveUnseatedFailover(config);
       const lineup = describeLineup(config.seats);
       lineupLines({ seats: config.seats }).forEach((line, i) => (i === 0 ? logger.info(`Seats: ${line}`) : logger.warn(line)));
       notes.forEach(n => logger.warn(n));

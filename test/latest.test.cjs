@@ -44,7 +44,12 @@ test('latest follows a default marker, else the highest flagship, and never a fa
   assert.match(tied.reason, /Pin a model id/);
   assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon-xhigh\ngemini-4-neon-medium\n').ok, false);
   assert.equal(lib.resolveLatest('ollama', 'llama3\nqwen2\n').ok, false);
+  assert.equal(lib.resolveLatest('ollama', 'llama3\nllama3.2\n').id, 'llama3.2');
   assert.equal(lib.resolveLatest('ollama', 'llama3\n').id, 'llama3');
+  assert.equal(lib.resolveLatest('gemini-cli', 'gemini-2.5-pro\n').id, 'gemini-2.5-pro');
+  const geminiCli = lib.resolveLatest('gemini-cli', 'gemini-2.5-pro\ngemini-2.5-flash\n');
+  assert.equal(geminiCli.ok, false);
+  assert.match(geminiCli.reason, /Pin a model id/);
 });
 
 test('a help line can break a Gemini tie, and a no-model probe can name Grok\'s Default', async () => {
@@ -108,6 +113,32 @@ test('failover never sends the word latest: it reuses the id already resolved fo
   assert.equal(lib.failoverCandidate(seats, 'antigravity', 'latest'), 'gemini-4-neon-high');
   assert.equal(lib.failoverCandidate(seats, 'ollama', 'latest'), null);
   assert.equal(lib.failoverCandidate(seats, 'claude-code', 'sonnet'), 'sonnet');
+  assert.equal(lib.failoverId({ council: { resolved_models: { ollama: 'llama3' } }, seats: {} }, 'ollama', 'latest'), 'llama3');
+});
+
+test('a command that calls a seat stamps latest, and a failover provider that holds no seat is resolved too', async () => {
+  const config = JSON.parse(JSON.stringify(lib.DEFAULT_CONFIG));
+  config.council.failover_providers = ['ollama'];
+  const fake = execOf({
+    'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
+    'agy models': { stdout: 'gemini-4-neon-high\n', stderr: '', exitCode: 0 },
+    'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 },
+    'claude --version': { stdout: '2.1.0 (Claude Code)\n', stderr: '', exitCode: 0 },
+    'claude models': { stdout: CLAUDE_LIST, stderr: '', exitCode: 0 },
+    'claude probe': { stdout: JSON.stringify({ result: 'PONG', model: 'claude-opus-5-5' }), stderr: '', exitCode: 0 },
+    'grok --version': { stdout: 'grok 1.0.60\n', stderr: '', exitCode: 0 },
+    'grok models': { stdout: 'grok-4.7\n', stderr: '', exitCode: 0 },
+    'grok probe': { stdout: JSON.stringify({ text: 'PONG', model: 'grok-4.7' }), stderr: '', exitCode: 0 },
+    'ollama --version': { stdout: 'ollama 0.5.0\n', stderr: '', exitCode: 0 },
+    'ollama list': { stdout: 'llama3\nllama3.2\n', stderr: '', exitCode: 0 },
+    'ollama probe': { stdout: 'PONG', stderr: '', exitCode: 0 }
+  });
+  await lib.requireResolvedSeats(config, null, fake.exec);
+  assert.equal(config.seats.lead_pm.model, 'gemini-4-neon-high');
+  assert.equal(config.seats.chief_engineer.model, 'opus');
+  assert.equal(config.seats.chief_architect.model, 'grok-4.7');
+  assert.equal(config.council.resolved_models.ollama, 'llama3.2');
+  assert.equal(fake.calls.some(call => call.includes('latest')), false);
 });
 
 test('the benchmark pins the resolved ids and reuses the single arm only for claude-opus-5-5', () => {

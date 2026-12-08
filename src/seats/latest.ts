@@ -200,12 +200,13 @@ function pickFamily(provider: string, group: { label: string; members: { id: str
   return ok(bestVersion(group.members.map(member => member.id)));
 }
 
-/** The alphabetic product name before the first version segment: `grok-4.7-build` is `grok`. */
+/** The alphabetic product name before the first version: `grok-4.7-build` and `llama3.2` are `grok` and `llama`. */
 function productOf(id: string): string {
   const name: string[] = [];
   for (const part of id.toLowerCase().split('-')) {
-    if (/\d/.test(part)) break;
-    name.push(part);
+    const letters = part.replace(/\d.*$/, '');
+    if (letters) name.push(letters);
+    if (letters.length !== part.length) break;
   }
   return name.join('-') || id.toLowerCase();
 }

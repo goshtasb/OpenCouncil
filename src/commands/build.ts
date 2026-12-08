@@ -5,7 +5,7 @@ import chalk from 'chalk';
 import { reviewConfig } from '../review/quick-review.js';
 import { describeLineup, lineupLines } from '../review/preflight.js';
 import { findConfigFile, loadConfig } from '../config.js';
-import { confirmSeats, formatConfirmFailure, formatSeatTable, seatSpecsForRepo, stampResolvedModels } from '../seats/confirm.js';
+import { confirmSeats, formatConfirmFailure, formatSeatTable, rememberResolvedModels, resolveUnseatedFailover, seatSpecsForRepo, stampResolvedModels } from '../seats/confirm.js';
 import { resolveRepoRoot } from '../utils/paths.js';
 import { logger } from '../utils/logger.js';
 import { describeSeatLogins } from '../utils/auth.js';
@@ -66,6 +66,8 @@ export function registerBuildCommands(program: Command, ctx: CliContext): void {
       const ready = new Set<string>(seatChecks.map(row => row.provider));
       const { config, gates, notes } = await reviewConfig(repo, 1, ready);
       stampResolvedModels(config.seats, seatChecks);
+      rememberResolvedModels(config, seatChecks);
+      await resolveUnseatedFailover(config);
       if (findConfigFile(repo)) {
         // A project's own config decides whether a failed seat may move to another company (off unless it says so).
         const own = loadConfig(repo);
