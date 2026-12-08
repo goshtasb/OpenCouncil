@@ -36,7 +36,7 @@ export const PROVIDER_FIXES: Record<ProviderId, { install: string; login: string
 
 export const DEFAULT_MODELS: Record<ProviderId, string> = {
   'claude-code': 'opus',
-  'grok-cli': 'grok-4.6',
+  'grok-cli': 'grok-4.6-build',
   antigravity: ANTIGRAVITY_DEFAULT_MODEL,
   'gemini-cli': 'gemini-2.5-pro',
   ollama: 'llama3'

@@ -75,6 +75,50 @@ test('a served model that is not the configured id is a mismatch, including a Cl
   assert.equal(lib.parseServedModel('{"modelUsage":{"claude-opus-4-5":{"inputTokens":1}}}'), 'claude-opus-4-5');
   assert.deepEqual(lib.parseModelList('Available models:\n  gemini-4-neon (default)\n  gemini-4-neon-high\n'), ['gemini-4-neon', 'gemini-4-neon-high']);
   assert.deepEqual(lib.parseModelList('The message was just received, which is not a model list.'), []);
+  assert.equal(lib.judgeIdentity('opus', 'claude-opus-5-5', ['Opus', 'Fable', 'Sonnet', 'Haiku', '3s']).ok, true);
+  assert.equal(lib.judgeIdentity('opus', 'claude-opus-5-5', ['Opus', 'Fable', 'Sonnet', 'Haiku', '3s']).confirmedModel, 'claude-opus-5-5');
+  assert.equal(lib.judgeIdentity('Opus', 'claude-opus-5-5', ['Opus']).confirmedModel, 'claude-opus-5-5');
+  assert.equal(lib.judgeIdentity('grok-4.6', 'grok-4.6-build', ['grok-4.6', 'grok-4.6-build']).ok, false);
+  assert.equal(lib.judgeIdentity('gemini-4-neon', null, ['gemini-4-neon-high', 'gemini-4-neon-xhigh']).ok, false);
+  assert.equal(lib.judgeIdentity('gemini-4-neon-high', null, ['gemini-4-neon-high']).ok, true);
+  assert.equal(lib.judgeIdentity('Gemini-4-Neon-High', 'gemini-4-neon-high', ['gemini-4-neon-high']).ok, true);
+});
+
+test('Claude listing Opus matches the alias opus, and the probe may serve claude-opus-5-5', async () => {
+  const { exec, calls } = execOf({
+    'claude --version': { stdout: '2.1.337 (Claude Code)\n', stderr: '', exitCode: 0 },
+    'claude models': { stdout: 'Opus\nFable\nSonnet\nHaiku\n3s\n', stderr: '', exitCode: 0 },
+    'claude probe': { stdout: JSON.stringify({ result: 'PONG', model: 'claude-opus-5-5' }), stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Chief Engineer', provider: 'claude-code', model: 'opus' }], { exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'confirmed');
+  assert.equal(rows[0].confirmedModel, 'claude-opus-5-5');
+  assert.equal(calls.some(c => c.includes('--model') && c.includes('opus')), true);
+});
+
+test('a longer id is not the configured id: grok-4.6 is not grok-4.6-build, and the bare neon id is not neon-high', async () => {
+  const { exec, calls } = execOf({
+    'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
+    'agy models': { stdout: 'gemini-4-neon-high\ngemini-4-neon-xhigh\ngemini-4-neon-medium\ngemini-4-neon-low\n', stderr: '', exitCode: 0 },
+    'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 },
+    'grok --version': { stdout: 'grok 1.0.60\n', stderr: '', exitCode: 0 },
+    'grok models': { stdout: 'grok-4.6\ngrok-4.6-build\n', stderr: '', exitCode: 0 },
+    'grok probe': { stdout: JSON.stringify({ text: 'PONG', model: 'grok-4.6-build' }), stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([
+    { name: 'Lead PM', provider: 'antigravity', model: 'gemini-4-neon' },
+    { name: 'Chief Architect', provider: 'grok-cli', model: 'grok-4.6' }
+  ], { exec, cwd: '/tmp' });
+  assert.match(rows[0].reason, /does not offer "gemini-4-neon"/);
+  assert.match(rows[1].reason, /served "grok-4.6-build"/);
+  assert.equal(calls.some(c => c[0] === 'agy' && c.includes('--model')), false);
+  const fixed = await lib.confirmSeats([
+    { name: 'Lead PM', provider: 'antigravity', model: 'gemini-4-neon-high' },
+    { name: 'Chief Architect', provider: 'grok-cli', model: 'grok-4.6-build' }
+  ], { exec, cwd: '/tmp' });
+  assert.deepEqual(fixed.map(r => r.status), ['confirmed', 'confirmed']);
+  assert.equal(fixed[0].confirmedModel, 'gemini-4-neon-high');
+  assert.equal(fixed[1].confirmedModel, 'grok-4.6-build');
 });
 
 test('prose from claude models is not a model list, so the probe identifies the alias', async () => {

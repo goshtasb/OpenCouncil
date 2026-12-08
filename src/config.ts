@@ -37,7 +37,7 @@ export const DEFAULT_CONFIG: CouncilConfig = {
     },
     chief_architect: {
       provider: 'grok-cli',
-      model: 'grok-4.6',
+      model: 'grok-4.6-build',
       persona: '.council/personas/chief-architect.md'
     }
   },

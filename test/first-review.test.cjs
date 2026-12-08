@@ -379,6 +379,7 @@ test('council doctor with no project config checks every seat CLI and says who a
   const { env } = fakeClaudeOnPath();
   const r = spawnSync(process.execPath, [bin, 'doctor'], { cwd: makeRepo(), env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /built-in defaults/);
   assert.match(r.stdout, /\| Seat \| CLI version \| Configured model \| Confirmed model \| Status \|/);
   assert.match(r.stdout, /opus/);
   assert.match(r.stdout, /confirmed/);

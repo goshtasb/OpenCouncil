@@ -90,6 +90,10 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
         return;
       }
       const specs = await seatSpecsForRepo(ctx.repoRoot);
+      const configFile = findConfigFile(ctx.repoRoot);
+      console.log(configFile
+        ? `Seats read from ${configFile}`
+        : 'No .council/config.yml or .councilmen/config.yml in this checkout. Seats are the built-in defaults. ~/.council is harness state, not seat config.');
       const rows = await confirmSeats(specs);
       console.log(formatSeatTable(rows));
       if (!findConfigFile(ctx.repoRoot)) {

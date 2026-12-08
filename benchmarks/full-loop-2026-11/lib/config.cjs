@@ -12,7 +12,7 @@ const P = profile === 'full'
   : { max_rounds: 4, tiebreak_round: 3, round_timeout_seconds: 600, signoff_revisions: 1, profile: 'quick' };
 const seat = (provider, model, persona) => `    provider: "${provider}"\n    model: "${model}"\n    persona: ".council/personas/${persona}.md"`;
 const leadSeat = arm === 'mixed' ? seat('antigravity', lead, 'lead-pm') : seat('claude-code', side, 'lead-pm');
-const archSeat = arm === 'mixed' ? seat('grok-cli', grok || 'grok-4.6', 'chief-architect') : seat('claude-code', side, 'chief-architect');
+const archSeat = arm === 'mixed' ? seat('grok-cli', grok || 'grok-4.6-build', 'chief-architect') : seat('claude-code', side, 'chief-architect');
 const yml = `version: 1
 project:
   name: "benchmark task"

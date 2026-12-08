@@ -53,7 +53,7 @@ That is 4 calls on your own CLI subscriptions: three research calls and one merg
 
 ### Seats
 
-Claude (Claude Code), Gemini (Antigravity's `agy`, model `gemini-4-neon`) and Grok each research the idea. The product rule is that all three take part, and that a command does not start until each seat's exact model is confirmed. `council doctor` does only that check. It resolves the configured model, checks that the CLI lists that id (`agy models` or `grok models`; `claude models` only when it prints model ids), and sends a one-word probe. A listing that is a sentence is ignored, and the probe identifies the model. The probe has to succeed, and the model the provider served has to be the configured id (a Claude alias such as `opus` may resolve to the concrete id the CLI reports). A missing CLI, a model that is not offered, a served id that differs, or a 402 stops the command and names the seat. The same check runs before `council vet`, `council polish`, `council review` and `council build`. There is no silent switch to another model. `--allow-missing-seats` can drop a seat from `council vet` or `council polish` after that check, and `vet.md` says so. It does not let an unconfirmed seat run. The default merger is Claude.
+Claude (Claude Code), Gemini (Antigravity's `agy`, model `gemini-4-neon-high`) and Grok (`grok-4.6-build`) each research the idea. The product rule is that all three take part, and that a command does not start until each seat's exact model is confirmed. `council doctor` does only that check. It resolves the configured model, checks that the CLI lists that id (`agy models` or `grok models`; `claude models` only when it prints model ids), and sends a one-word probe. A listing that is a sentence is ignored, and the probe identifies the model. The probe has to succeed, and the model the provider served has to be the configured id (a Claude alias such as `opus` may resolve to the concrete id the CLI reports). A missing CLI, a model that is not offered, a served id that differs, or a 402 stops the command and names the seat. The same check runs before `council vet`, `council polish`, `council review` and `council build`. There is no silent switch to another model. `--allow-missing-seats` can drop a seat from `council vet` or `council polish` after that check, and `vet.md` says so. It does not let an unconfirmed seat run. The default merger is Claude.
 
 **Planned.** The verdict is one seat's merge today, so a run started on this build matches the pre-registered idea-approval benchmark. It will become a majority vote of all three seats. Claude, Gemini and Grok will still all take part.
 
@@ -122,7 +122,7 @@ Without `npm install -g .`, use `node bin/council.js polish …` from the clone.
 | `"<idea>"` | The idea as words after `polish` |
 | `-f, --file <path>` | Read the idea from a file (or pipe it on stdin). Up to 20,000 characters |
 | `--rebuttal` | Give each critic one reply to the merged version (one more call per critic) |
-| `--critics <list>` | Who critiques, each `provider[=model]`. Default `claude-code,antigravity,grok-cli`, for example `--critics claude-code,grok-cli=grok-4.6` |
+| `--critics <list>` | Who critiques, each `provider[=model]`. Default `claude-code,antigravity,grok-cli`, for example `--critics claude-code,grok-cli=grok-4.6-build` |
 | `--merger <seat>` | Who merges, `provider[=model]`. Default Claude (`claude-code=opus`) |
 | `-o, --out <dir>` | Write `polish.md` and `polish.json` here instead of `~/.council/polish/<id>/` |
 
@@ -224,9 +224,9 @@ Before anything runs, the review confirms the exact model of every seat it will 
 ```
 | Seat | CLI version | Configured model | Confirmed model | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| Lead PM | agy 1.5.5 | gemini-4-neon | gemini-4-neon | confirmed |
+| Lead PM | agy 1.5.5 | gemini-4-neon-high | gemini-4-neon-high | confirmed |
 | Chief Engineer | 2.1.0 (Claude Code) | opus | claude-opus-4-5 | confirmed |
-| Chief Architect | grok 0.2.9 | grok-4.6 | grok-4.6 | confirmed |
+| Chief Architect | grok 0.2.9 | grok-4.6-build | grok-4.6-build | confirmed |
 ```
 
 With no `.council/config.yml`, the seats are the ones the installed CLIs can hold. With Claude alone, those seats run on Claude's sonnet and opus models, and the review says plainly that it is a single-vendor review. A config that names Gemini or Grok does not start until those models confirm. The line-up in `review.md` and `review.html` lists who actually held each seat. `--no-check` does not skip the model check. The review also prints which login each seat uses. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key, not your plan, and the review says so. Open Council never reads, stores or sends a credential; each AI CLI signs in by itself.
@@ -561,13 +561,13 @@ A document reaches you only when all three have signed off **the byte-identical 
 seats:
   lead_pm:
     provider: "antigravity"
-    model: "gemini-4-neon"
+    model: "gemini-4-neon-high"
   chief_engineer:
     provider: "claude-code"
     model: "opus"
   chief_architect:
     provider: "grok-cli"
-    model: "grok-4.6"
+    model: "grok-4.6-build"
 ```
 
 ## 🩺 Troubleshooting

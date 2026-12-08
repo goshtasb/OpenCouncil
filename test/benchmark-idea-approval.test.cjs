@@ -143,7 +143,9 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   assert.match(sh, /RUNS_SINGLE=\$\{RUNS_SINGLE:-3\}/);
   const readme = fs.readFileSync(path.join(bench, 'README.md'), 'utf8');
   assert.match(readme, /is not a result/);
-  assert.match(readme, /gemini-4-neon/);
+  assert.match(readme, /gemini-4-neon-high/);
+  assert.match(readme, /grok-4\.6-build/);
+  assert.match(sh, /JUDGE_CANDIDATES=\$\{JUDGE_CANDIDATES:-"gemini-4-neon-high /);
   assert.match(readme, /43\.2/);
   assert.match(readme, /29\.8/);
   assert.match(readme, /arxiv\.org\/abs\/2506\.11763/);

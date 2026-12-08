@@ -113,25 +113,36 @@ function modelFromJson(value: any): string | null {
   return null;
 }
 
+/** Whole-id match, ignoring case. `grok-4.6` is not `grok-4.6-build`, and `gemini-4-neon` is not `gemini-4-neon-high`. */
+function sameId(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+function offers(offered: string[] | null, configured: string): boolean {
+  return offered !== null && offered.some(id => sameId(id, configured));
+}
+
 /**
  * `served` is what the probe said ran. `offered` is the CLI's model list, or null when that
- * command is not available. A Claude alias may resolve to the concrete id the provider served.
- * Any other difference is a mismatch. An empty served id is acceptable only when the list
- * contains the configured id exactly, because that list is the identification.
+ * command is not available. Listing and alias checks ignore case. A Claude alias may resolve
+ * to the concrete id the provider served (`opus` to `claude-opus-5-5`). Any other difference
+ * is a mismatch, including a longer id. An empty served id is acceptable only when the list
+ * contains the configured id, because that list is the identification.
  */
 export function judgeIdentity(configured: string, served: string | null, offered: string[] | null): { ok: boolean; confirmedModel: string; reason: string } {
   const listed = offered !== null;
-  if (listed && !offered!.includes(configured)) {
+  if (listed && !offers(offered, configured)) {
     const sample = offered!.slice(0, 6).map(id => `"${id}"`).join(', ');
     return { ok: false, confirmedModel: '', reason: `the CLI does not offer "${configured}"${sample ? `. It lists ${sample}` : ''}` };
   }
-  if (served && served !== configured) {
-    const alias = CLAUDE_ALIASES.has(configured) && served.toLowerCase().split(/[^a-z0-9]+/).includes(configured);
+  if (served && !sameId(served, configured)) {
+    const aliasName = configured.toLowerCase();
+    const alias = CLAUDE_ALIASES.has(aliasName) && served.toLowerCase().split(/[^a-z0-9]+/).includes(aliasName);
     if (!alias) return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which differs from the configured model "${configured}"` };
     return { ok: true, confirmedModel: served, reason: '' };
   }
   if (served) return { ok: true, confirmedModel: served, reason: '' };
-  if (listed && offered!.includes(configured)) return { ok: true, confirmedModel: configured, reason: '' };
+  if (offers(offered, configured)) return { ok: true, confirmedModel: configured, reason: '' };
   return { ok: false, confirmedModel: '', reason: 'the model the provider served could not be identified' };
 }
 
@@ -253,7 +264,7 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
         rows.push(row(seat, facts, '', 'failed', facts.installReason));
         continue;
       }
-      if (facts.offered && !facts.offered.includes(seat.model)) {
+      if (facts.offered && !offers(facts.offered, seat.model)) {
         const judged = judgeIdentity(seat.model, null, facts.offered);
         rows.push(row(seat, facts, '', 'failed', judged.reason));
         continue;

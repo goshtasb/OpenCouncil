@@ -72,7 +72,7 @@ Famous failures are in model training data. Predecessor recall on the replay ide
 
 ## Arms
 
-- **Council.** `council vet`. Claude Code (`opus`, the product default), Gemini through Antigravity (`gemini-4-neon`, the id `agy models` lists), and Grok. Each seat gets web search and web fetch and cannot write files. One seat merges the three reports. Four calls. A run missing any of the three seats is invalid.
+- **Council.** `council vet`. Claude Code (`opus`, the product default), Gemini through Antigravity (`gemini-4-neon-high`, the id `agy models` lists; the bare `gemini-4-neon` is not listed), and Grok (`grok-4.6-build`, the id the CLI serves). Each seat gets web search and web fetch and cannot write files. One seat merges the three reports. Four calls. A run missing any of the three seats is invalid.
 - **Single.** One Claude Opus 5.5 call (`claude-opus-5-5`, then `opus`). The same research prompt, the same web-only tool list (`WebSearch`, `WebFetch`), and the same JSON schema. No weaker model.
 - **opus3, off by default.** Three Opus research calls and one Opus merge, so the call count matches the council. `ARMS="council single opus3"`. One rep per idea unless `RUNS_OPUS3` is set. It is not in the 8-hour estimate.
 
@@ -135,4 +135,4 @@ Re-running resumes. One copy at a time.
 
 ## Changes after pre-registration
 
-The first Mac run is invalid and is not a result. Gemini was asked for `gemini-4-argon-high`, which `agy models` does not offer, and Grok returned 402 on most runs. No score from that directory is a result. The rerun uses `gemini-4-neon` and a fresh directory. The lists and the power figures in this file are the registered ones. The first commit of this file listed 25 competitors and 6 predecessors, and it cited an FDA overview URL that returns 404 to the checker (GitHub Actions included). Both were corrected before any scored run.
+The first Mac run is invalid and is not a result. Gemini was asked for `gemini-4-argon-high`, which `agy models` does not offer, and Grok returned 402 on most runs. No score from that directory is a result. The rerun uses `gemini-4-neon-high` and `grok-4.6-build`, and a fresh directory. The lists and the power figures in this file are the registered ones. The first commit of this file listed 25 competitors and 6 predecessors, and it cited an FDA overview URL that returns 404 to the checker (GitHub Actions included). Both were corrected before any scored run.
