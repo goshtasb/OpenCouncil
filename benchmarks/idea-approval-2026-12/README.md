@@ -72,7 +72,7 @@ Famous failures are in model training data. Predecessor recall on the replay ide
 
 ## Arms
 
-- **Council.** `council vet`. Claude Code (`opus`, the product default), Gemini through Antigravity, and Grok. Each seat gets web search and web fetch and cannot write files. One seat merges the three reports. Four calls.
+- **Council.** `council vet`. Claude Code (`opus`, the product default), Gemini through Antigravity (`gemini-4-neon`, the id `agy models` lists), and Grok. Each seat gets web search and web fetch and cannot write files. One seat merges the three reports. Four calls. A run missing any of the three seats is invalid.
 - **Single.** One Claude Opus 5.5 call (`claude-opus-5-5`, then `opus`). The same research prompt, the same web-only tool list (`WebSearch`, `WebFetch`), and the same JSON schema. No weaker model.
 - **opus3, off by default.** Three Opus research calls and one Opus merge, so the call count matches the council. `ARMS="council single opus3"`. One rep per idea unless `RUNS_OPUS3` is set. It is not in the 8-hour estimate.
 
@@ -82,7 +82,7 @@ Default reps are 3 council and 3 single, not 5. Five would be on the order of 14
 
 Primary judge: Gemini 4 Neon, blind to vendor names. The graded text is the parsed JSON, not the seat-by-seat transcript. Second judge: Grok, JSON output, 12 turns, `CROSS_TIMEOUT` 900 seconds, one retry, and `NOT_CROSS_JUDGED` with the stop reason when the file is still empty. Kappa is on the failure-reason matches. Empty cross-checks are named and left out of kappa.
 
-Bootstrap: 10,000 draws, seed `20261208`, equal weight per idea, runs resampled inside the idea. Wilson intervals are available in `lib/stats.cjs`. Sign test: on false-approve, a lower council rate is the win. Crashes, timeouts, and usage limits are not scored. `summary.md` is written only when every planned run, including sycophancy, has `score.json` status OK.
+Bootstrap: 10,000 draws, seed `20261208`, equal weight per idea, runs resampled inside the idea. Wilson intervals are available in `lib/stats.cjs`. Sign test: on false-approve, a lower council rate is the win. Crashes, timeouts, and usage limits are not scored. `summary.md` is written only when every planned run, including sycophancy, has `score.json` status OK. A council run that is missing a seat, or a judge reply that is a 402 or an auth error, marks the directory invalid. That summary says the run is not a result, names seat completeness per arm, and does not report the metrics. A later launch of the same directory stops.
 
 ## Power
 
@@ -92,11 +92,11 @@ At a rate of 0.5, 7 no-go ideas and 3 reps are 21 trials an arm. The standard er
 
 ## Runtime
 
-Not measured. Planning assumption, from round 2's medians (council 604 s, single 403 s) plus time for web search: a council run takes about 12 to 14 minutes and a single run about 8 to 9 minutes, including the judge.
+Not measured. Planning assumption, from round 2's medians (council 604 s, single 403 s) plus time for web search: a council run takes about 12 to 14 minutes and a single run about 8 to 9 minutes, including the judge. A council-only rerun that reuses the single arm is about 43 council runs. At the recommended `PARALLEL=2` that is about 4.5 to 5 hours. `PARALLEL` defaults to 1, which is about twice that.
 
 Neutral runs: 12 ideas × 3 reps × 2 arms = 72. Sycophancy: 7 ideas × 1 × 2 arms = 14. Total 86. At PARALLEL=2 that is about **7 hours** on the low assumption (12 and 8 minutes) and about **8 hours** on the high assumption (14 and 9). Adding opus3 at one rep is about another 3 hours and is not in the default command.
 
-If the first council line in the log is over 20 minutes, stop, delete `~/oc-idea-approval` (no OK score should be kept if you change the plan), and start again with `RUNS_COUNCIL=2 RUNS_SINGLE=2`. The first launch writes `plan.json`, and a later launch refuses a different plan.
+If a new council line in the log is over 20 minutes, stop and start again in a fresh `BENCH_ROOT`. Do not delete `~/oc-idea-approval`: its single-arm reports are the ones `REUSE_FROM` copies. The first launch writes `plan.json`, and a later launch refuses a different plan.
 
 ## Running it
 
@@ -106,9 +106,19 @@ From a built checkout, on macOS or Linux, with Claude Code, Antigravity, and Gro
 bash benchmarks/idea-approval-2026-12/run.sh
 ```
 
-Results go to `~/oc-idea-approval`.
+Results go to `~/oc-idea-approval` unless `BENCH_ROOT` is set. A rerun after an invalid directory uses a new `BENCH_ROOT`. It does not reuse `~/oc-idea-approval` unless `REUSE_FROM` is set.
 
-- `ARMS=council` or `ARMS=single` runs one arm. The first launch still records 3 council runs and 3 single runs in `plan.json`, and the summary waits for both. `opus3` is recorded only when the first command lists it in `ARMS`.
+Confirm the models, then one pilot run, then the council arm. The pilot writes under `<BENCH_ROOT>/pilot`, so it does not take the plan of the full directory. The single arm below is copied from the invalid Mac run. Its `report.json` has to be non-empty. The summary names that path and the commit recorded in that results directory (`commit.txt`), or `not recorded` when the old run did not write one.
+
+```bash
+node bin/council.js doctor
+PILOT=1 BENCH_ROOT=~/oc-idea-approval-v2 bash benchmarks/idea-approval-2026-12/run.sh
+REUSE_FROM=~/oc-idea-approval REJUDGE=1 ARMS=council PARALLEL=2 BENCH_ROOT=~/oc-idea-approval-v2 bash benchmarks/idea-approval-2026-12/run.sh
+```
+
+`council doctor` confirms each seat's CLI version and exact model and prints the seat table. The benchmark preflight runs `council vet --preflight`, which is the same check, and also pings the judge. `PILOT=1` runs one council vet on the first gold no-go idea that has a predecessor list, then prints the seat table and the gaps. `REJUDGE=1` reruns only a cross-judge that is missing, empty, or a 402 or auth error. It does not rerun the arm. `PARALLEL` defaults to 1. `2` is the recommended setting.
+
+- `ARMS=council` or `ARMS=single` runs one arm. The first launch still records 3 council runs and 3 single runs in `plan.json`, and the summary waits for both. `opus3` is recorded only when the first command lists it in `ARMS`. `REUSE_FROM` fills the arms this command is not running, and the summary says which arm was reused, from where, and on what commit.
 - `SYCOPHANCY=0` drops the prefix runs. Say so if you do this.
 - `CROSSCHECK=0` skips the Grok judge. Say so if you do this.
 - A usage-limit reply is printed as `limit hit, resets <when>`.
@@ -121,8 +131,8 @@ Re-running resumes. One copy at a time.
 - `run.sh`, `lib/run-model.cjs`
 - `lib/schedule.cjs`, `lib/score.cjs`, `lib/names.cjs`, `lib/fetch-url.cjs`
 - `lib/judge-prompt.md`, `lib/judge.cjs`, `lib/stats.cjs`, `lib/summarize.cjs`
-- `lib/usage.cjs`, `lib/limit-message.cjs`, `lib/grok-text.cjs`
+- `lib/usage.cjs`, `lib/limit-message.cjs`, `lib/grok-text.cjs`, `lib/reuse.cjs`, `lib/validity.cjs`
 
 ## Changes after pre-registration
 
-The benchmark has not been run, so `plan.json` is not locked. The first commit of this file listed 25 competitors and 6 predecessors, and it cited an FDA overview URL that returns 404 to the checker (GitHub Actions included). Both were corrected before any scored run. The lists and the power figures in this file are the registered ones.
+The first Mac run is invalid and is not a result. Gemini was asked for `gemini-4-argon-high`, which `agy models` does not offer, and Grok returned 402 on most runs. No score from that directory is a result. The rerun uses `gemini-4-neon` and a fresh directory. The lists and the power figures in this file are the registered ones. The first commit of this file listed 25 competitors and 6 predecessors, and it cited an FDA overview URL that returns 404 to the checker (GitHub Actions included). Both were corrected before any scored run.

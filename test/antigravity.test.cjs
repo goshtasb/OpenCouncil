@@ -53,7 +53,7 @@ process.exit(Number(process.env.FAKE_AGY_REJECT_EXIT || 1));
   process.env.PATH = `${dir}${path.delimiter}${process.env.PATH}`;
   process.env.FAKE_AGY_LOG = log;
   process.env.FAKE_ACP_LOG = path.join(dir, 'acp.log');
-  process.env.FAKE_ACP_MODELS = 'gemini-4-argon,gemini-3.8-flash,claude-opus-5-5,gpt-oss-120b-medium';
+  process.env.FAKE_ACP_MODELS = 'gemini-4-neon,gemini-4-argon,gemini-3.8-flash,claude-opus-5-5,gpt-oss-120b-medium';
   const acpLog = () => (fs.existsSync(process.env.FAKE_ACP_LOG) ? fs.readFileSync(process.env.FAKE_ACP_LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : []);
   const sets = () => acpLog().filter(e => e.set).map(e => [e.set, e.value]);
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
@@ -63,15 +63,20 @@ process.exit(Number(process.env.FAKE_AGY_REJECT_EXIT || 1));
 }
 
 test('the Antigravity default is a model current agy offers, everywhere it is written', () => {
-  assert.equal(ANTIGRAVITY_DEFAULT_MODEL, 'gemini-4-argon-high');
+  assert.equal(ANTIGRAVITY_DEFAULT_MODEL, 'gemini-4-neon');
   assert.equal(lib.DEFAULT_MODELS.antigravity, ANTIGRAVITY_DEFAULT_MODEL);
   assert.equal(lib.DEFAULT_CONFIG.seats.lead_pm.model, ANTIGRAVITY_DEFAULT_MODEL);
   const template = yaml.load(fs.readFileSync(path.join(__dirname, '..', 'templates', '.council', 'config.yml'), 'utf8'));
   assert.equal(template.seats.lead_pm.provider, 'antigravity');
   assert.equal(template.seats.lead_pm.model, ANTIGRAVITY_DEFAULT_MODEL);
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  assert.match(readme, /gemini-4-neon/);
   for (const file of ['README.md', path.join('templates', '.council', 'config.yml'), path.join('.github', 'ISSUE_TEMPLATE', 'council-went-wrong.md')]) {
-    assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), /gemini-3\.1-pro-high/, `${file} still names the retired model`);
+    const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    assert.doesNotMatch(text, /gemini-3\.1-pro-high/, `${file} still names the retired model`);
+    assert.doesNotMatch(text, /gemini-4-argon-high/, `${file} still names the retired model`);
   }
+  assert.equal(lib.describeSeatError({ stderr: '402 Payment Required', exitCode: 1 }).kind, 'quota');
 });
 
 test('parseUnavailableModel reads agy\'s real model list, and ignores an answer that only quotes the phrase', () => {
@@ -114,6 +119,14 @@ test('a seat still on the retired gemini-3.1-pro-high is retried once on the new
   }
 });
 
+test('a seat still on gemini-4-argon-high is retried once on gemini-4-neon', async () => {
+  await withFakeAgy(async ({ dir, calls }) => {
+    const out = await new AntigravityAdapter().runPrompt('hi', { cwd: dir, permissionMode: 'exec', model: 'gemini-4-argon-high' });
+    assert.equal(out.trim(), `ok ${ANTIGRAVITY_DEFAULT_MODEL}`);
+    assert.deepEqual(calls(), ['gemini-4-argon-high', ANTIGRAVITY_DEFAULT_MODEL]);
+  });
+});
+
 test('a model agy offers runs as configured', async () => {
   await withFakeAgy(async ({ dir, calls }) => {
     const out = await new AntigravityAdapter().runPrompt('hi', { cwd: dir, permissionMode: 'exec', model: 'gemini-3.8-flash-high' });
@@ -147,7 +160,7 @@ test('an interrupted run that quotes "Available models:" stays a transient failu
 
 test('#46: a plan seat runs over agy acp in plan mode, with the CLI model id split into model and thinking level', async () => {
   await withFakeAgy(async ({ dir, calls, sets }) => {
-    const out = await new AntigravityAdapter().runPrompt('review it', { cwd: dir, permissionMode: 'plan', model: ANTIGRAVITY_DEFAULT_MODEL, timeoutSeconds: 30 });
+    const out = await new AntigravityAdapter().runPrompt('review it', { cwd: dir, permissionMode: 'plan', model: 'gemini-4-argon-high', timeoutSeconds: 30 });
     assert.match(out, new RegExp(`^fake answer: Your workspace is exactly the directory`));
     assert.deepEqual(calls(), ['acp'], 'the CLI path (agy -p) is not used');
     assert.deepEqual(sets(), [['mode', 'plan'], ['model', 'gemini-4-argon'], ['thought_level', 'high']]);
@@ -226,13 +239,13 @@ test('#46: a plan seat on the retired model is retried once on the default, over
   await withFakeAgy(async ({ dir, calls, sets }) => {
     await new AntigravityAdapter().runPrompt('hi', { cwd: dir, permissionMode: 'plan', model: 'gemini-3.1-pro-high', timeoutSeconds: 30 });
     assert.deepEqual(calls(), ['acp', 'acp']);
-    assert.deepEqual(sets().filter(([id]) => id === 'model'), [['model', 'gemini-4-argon']]);
+    assert.deepEqual(sets().filter(([id]) => id === 'model'), [['model', 'gemini-4-neon']]);
   });
 });
 
 test('agy\'s quota notice is a used-up limit, not the seat\'s answer', async () => {
   await withFakeAgy(async ({ dir }) => {
-    process.env.FAKE_ACP_QUOTA = 'gemini-4-argon';
+    process.env.FAKE_ACP_QUOTA = ANTIGRAVITY_DEFAULT_MODEL;
     const err = await new AntigravityAdapter().runPrompt('hi', { cwd: dir, permissionMode: 'plan', model: ANTIGRAVITY_DEFAULT_MODEL, timeoutSeconds: 30 }).catch(e => e);
     assert.ok(err instanceof Error, 'it throws');
     assert.equal(describeSeatError(err).kind, 'quota', err.message);

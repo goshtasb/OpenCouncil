@@ -3,9 +3,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import chalk from 'chalk';
 import { reviewConfig } from '../review/quick-review.js';
-import { describeLineup, formatChecks, lineupLines, preflight, readyProviders } from '../review/preflight.js';
+import { describeLineup, lineupLines } from '../review/preflight.js';
 import { findConfigFile, loadConfig } from '../config.js';
-import { ProviderId } from '../setup.js';
+import { confirmSeats, formatConfirmFailure, formatSeatTable, seatSpecsForRepo } from '../seats/confirm.js';
 import { resolveRepoRoot } from '../utils/paths.js';
 import { logger } from '../utils/logger.js';
 import { describeSeatLogins } from '../utils/auth.js';
@@ -49,7 +49,7 @@ export function registerBuildCommands(program: Command, ctx: CliContext): void {
     .option('--risk-rounds <n>', `How many times the seats look for risks, 1 to ${MAX_RISK_ROUNDS} (default 1, or build.risk_rounds)`, (v: string) => (/^\d+$/.test(v) ? Number(v) : NaN))
     .option('--pr', 'Push the branch and open a pull request when everything passes (uses your gh CLI)')
     .option('--no-branch', 'Do not copy the finished branch into this repository')
-    .option('--no-check', 'Skip the setup check and treat every installed AI CLI as signed in')
+    .option('--no-check', 'Accepted for old commands. The model check still runs, and a build does not start until every seat\'s model is confirmed')
     .action(action(async (taskWords: string[], options: { taskFile?: string; slug?: string; riskRounds?: number; pr?: boolean; branch: boolean; check: boolean }) => {
       const repo = resolveRepoRoot();
       if (!fs.existsSync(path.join(repo, '.git'))) throw new Error('council build runs inside a git repository with at least one commit.');
@@ -58,15 +58,12 @@ export function registerBuildCommands(program: Command, ctx: CliContext): void {
       if (options.riskRounds !== undefined && !(Number.isInteger(options.riskRounds) && options.riskRounds >= 1 && options.riskRounds <= MAX_RISK_ROUNDS)) {
         throw new Error(`--risk-rounds takes a whole number from 1 to ${MAX_RISK_ROUNDS}.`);
       }
-      let checks = null;
-      if (options.check) {
-        logger.info('Setup check: asking each AI CLI for a one-word reply...');
-        const models: Partial<Record<ProviderId, string>> = {};
-        if (findConfigFile(repo)) for (const seat of Object.values(loadConfig(repo).seats)) if (!models[seat.provider as ProviderId]) models[seat.provider as ProviderId] = seat.model;
-        checks = await preflight({ models: Object.keys(models).length ? models : undefined });
-        formatChecks(checks).forEach(line => console.log(line));
-      }
-      const ready = new Set<string>(readyProviders(checks || await preflight({ ping: false })));
+      logger.info('Model check: confirming each seat\'s CLI version and exact model...');
+      const seatChecks = await confirmSeats(await seatSpecsForRepo(repo));
+      const seatTable = formatSeatTable(seatChecks);
+      console.log(seatTable);
+      if (seatChecks.some(row => row.status !== 'confirmed')) throw new Error(formatConfirmFailure(seatChecks));
+      const ready = new Set<string>(seatChecks.map(row => row.provider));
       const { config, gates, notes } = await reviewConfig(repo, 1, ready);
       if (findConfigFile(repo)) {
         // A project's own config decides whether a failed seat may move to another company (off unless it says so).
@@ -74,7 +71,7 @@ export function registerBuildCommands(program: Command, ctx: CliContext): void {
         config.council = { ...config.council, seat_failover: own.council.seat_failover ?? false, round_timeout_seconds: own.council.round_timeout_seconds, execution_timeout_seconds: own.council.execution_timeout_seconds };
       }
       if (options.riskRounds !== undefined) config.build = { ...config.build, risk_rounds: options.riskRounds };
-      lineupLines({ seats: config.seats }, checks || undefined).forEach((line, i) => (i === 0 ? logger.info(`Seats: ${line}`) : logger.warn(line)));
+      lineupLines({ seats: config.seats }).forEach((line, i) => (i === 0 ? logger.info(`Seats: ${line}`) : logger.warn(line)));
       if (describeLineup(config.seats).singleVendor) logger.warn('Every seat is on one AI company. The risks are better when Claude, Gemini and Grok each look: `council doctor` shows what to install.');
       notes.forEach(n => logger.warn(n));
       describeSeatLogins(config.seats).warnings.forEach(w => logger.warn(w));
@@ -82,6 +79,9 @@ export function registerBuildCommands(program: Command, ctx: CliContext): void {
 
       const engine = new BuildEngine(config, undefined, repo);
       const result = await engine.run(repo, { task, slug: options.slug || buildSlug(task), publish: !!options.pr, fetchBranch: options.branch });
+      if (result.report && fs.existsSync(result.report)) {
+        fs.writeFileSync(result.report, `## Seat check\n\n${seatTable}\n\n` + fs.readFileSync(result.report, 'utf8'));
+      }
       console.log('');
       buildSummaryLines(result).forEach((line, i) => console.log(i === 0 ? chalk.bold(line) : line));
       console.log('');

@@ -38,6 +38,7 @@ test('the research pass uses web research mode, the same prompt, and an empty wo
   assert.equal(r.report.competitors[0].name, 'TikTok');
   assert.equal(r.report.failedPredecessors[0].whyFailed, 'Missed subscriber projections.');
   assert.ok(fs.existsSync(r.mdPath));
+  assert.doesNotMatch(fs.readFileSync(r.mdPath, 'utf8'), /Degraded run/);
 });
 
 test('the merger sees letters, not which model wrote the report', async () => {
@@ -54,10 +55,10 @@ test('the merger sees letters, not which model wrote the report', async () => {
   assert.ok(s.merger.calls[0].options.permissionMode === 'research');
 });
 
-test('a reply without the JSON verdict is a gap, and a merge without one fails after saving the reports', async () => {
+test('a reply without the JSON verdict stops the run, and a merge without one fails after saving the reports', async () => {
   const s = seats(1);
   s.list[0].responses.push('I love it. Approved.');
-  await assert.rejects(() => lib.runVet(IDEA, { researchers: s.researchers, merger: s.mergerSeat, outDir: out() }), /No researcher returned a verdict/);
+  await assert.rejects(() => lib.runVet(IDEA, { researchers: s.researchers, merger: s.mergerSeat, outDir: out() }), /no usable report/);
   const s2 = seats(1);
   s2.list[0].responses.push(REPORT('go', 'only'));
   s2.merger.responses.push('not json');
@@ -71,6 +72,8 @@ test('council vet is registered and council approve is still the human release',
   assert.equal(help.status, 0);
   assert.match(help.stdout, /go \/ no-go/);
   assert.match(help.stdout, /not `council\s+approve`/);
+  assert.match(help.stdout, /--preflight/);
+  assert.match(help.stdout, /--allow-missing-seats/);
   const approve = spawnSync(process.execPath, [bin, 'approve', '--help'], { encoding: 'utf8' });
   assert.match(approve.stdout, /session/);
 });
@@ -179,6 +182,57 @@ test('vet.md, each research brief, and both prompts use the five sections in ord
     assertSectionOrder(fs.readFileSync(path.join(dir, `brief-${letter}.md`), 'utf8'), `brief-${letter}.md`);
   }
   assert.equal(s.list[0].calls[0].options.permissionMode, 'research');
+});
+
+test('a seat with no usable report stops the vet, and --allow-missing-seats says so in vet.md', async () => {
+  const s = seats();
+  s.list[0].responses.push(REPORT('no-go', 'a'));
+  s.list[1].responses.push(() => { throw new Error('402 Payment Required'); });
+  s.list[2].responses.push(REPORT('no-go', 'c'));
+  s.merger.responses.push(REPORT('no-go', 'merged'));
+  const dir = out();
+  await assert.rejects(
+    () => lib.runVet(IDEA, { researchers: s.researchers, merger: s.mergerSeat, outDir: dir, random: () => 0 }),
+    /no usable report/
+  );
+  assert.equal(s.merger.calls.length, 0);
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'vet.json'), 'utf8'));
+  assert.equal(saved.researchers.filter(r => r.report).length, 2);
+  assert.equal(saved.allowMissingSeats, false);
+
+  const s2 = seats();
+  s2.list[0].responses.push(REPORT('no-go', 'a'));
+  s2.list[1].responses.push(() => { throw new Error('402 Payment Required'); });
+  s2.list[2].responses.push(REPORT('no-go', 'c'));
+  s2.merger.responses.push(REPORT('no-go', 'merged'));
+  const dir2 = out();
+  const r = await lib.runVet(IDEA, { researchers: s2.researchers, merger: s2.mergerSeat, outDir: dir2, random: () => 0, allowMissingSeats: true });
+  assert.equal(r.report.verdict.decision, 'no-go');
+  assert.equal(s2.merger.calls.length, 1);
+  const md = fs.readFileSync(r.mdPath, 'utf8');
+  assert.match(md, /Degraded run/);
+  assert.match(md, /--allow-missing-seats/);
+  assert.match(md, /402 Payment Required/);
+});
+
+test('preflight names the seat whose model does not answer, before any research prompt', async () => {
+  const s = seats();
+  s.list[0].responses.push('PONG');
+  s.list[1].responses.push(() => { const err = new Error('no'); err.name = 'AntigravityModelError'; err.model = 'gemini-4-argon-high'; throw err; });
+  s.list[2].responses.push('PONG');
+  s.merger.responses.push('PONG');
+  const failures = await lib.preflightVet([...s.researchers, s.mergerSeat]);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0].name, /fake-vet-/);
+  assert.match(failures[0].reason, /does not offer model "gemini-4-argon-high"/);
+  assert.equal(s.list[0].calls[0].prompt, lib.PING_PROMPT);
+  assert.equal(s.list[1].calls.length, 1);
+  assert.equal(s.merger.calls[0].prompt, lib.PING_PROMPT);
+  const again = seats(1);
+  again.list[0].isAvailable = async () => false;
+  const missing = await lib.preflightVet(again.researchers);
+  assert.match(missing[0].reason, /not installed/);
+  assert.equal(again.list[0].calls.length, 0);
 });
 
 test('Claude research args are web tools only, and Grok research does not disable web search', () => {

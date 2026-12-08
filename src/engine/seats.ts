@@ -69,6 +69,9 @@ export function describeSeatError(err: any): { kind: SeatErrorKind; reason: stri
   const tail = (lastLine(output) || lastLine(message.replace(/<command>/g, ''))).slice(0, 160);
   if (err?.timedOut) return { kind: 'timeout', reason: 'timed out' };
   if (/\b429\b|quota|rate.?limit|resource.?exhausted|usage limit|limit reached|out of credits/i.test(text)) return { kind: 'quota', reason: `hit its usage limit${tail ? ` (${tail})` : ''}` };
+  // 402 is the CLI's own payment failure. It counts on stderr or a short message, not inside a long answer.
+  const payment = `${typeof err?.stderr === 'string' ? err.stderr : ''}\n${typeof err?.shortMessage === 'string' ? err.shortMessage : ''}\n${message.length < 400 ? message : ''}`;
+  if (/\b402\b|payment required/i.test(payment)) return { kind: 'quota', reason: `hit its usage limit${tail ? ` (${tail})` : ''}` };
   if (/max(imum)?[ _-]?turns/i.test(text)) return { kind: 'max-turns', reason: `stopped at its turn limit${tail ? ` (${tail})` : ''}` };
   // Only what a CLI prints about its own login counts, so a model's text about logins never drops the provider.
   // stdout can hold model text, so it counts only for Claude Code's own login lines, and only when stdout is that short

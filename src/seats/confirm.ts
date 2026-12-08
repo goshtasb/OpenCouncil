@@ -1,0 +1,324 @@
+// A council command does not start until every seat it will call has its exact model confirmed.
+// Confirmation is three facts, and any miss aborts that seat: the CLI is installed (its version),
+// the CLI offers the configured model id, and a one-word probe succeeded on that id without a
+// 402 or an auth failure. The probe's reply is also read for the model the provider says it
+// served. A served id that is not the configured id, and not the CLI's own resolution of a
+// Claude alias (opus, sonnet, haiku), is a mismatch. Nothing here retries on a different model.
+import execa from 'execa';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { findConfigFile, loadConfig } from '../config.js';
+import { describeSeatError, SEAT_LABELS } from '../engine/seats.js';
+import { detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIXES, ProviderId } from '../setup.js';
+import { SeatName } from '../utils/prompts.js';
+
+export const MODEL_PROBE_PROMPT = 'Reply with the single word: PONG';
+
+const SEAT_ORDER: SeatName[] = ['lead_pm', 'chief_engineer', 'chief_architect'];
+
+/** The seats a review or a build in this repo will call: the config's seats, or the plan for the CLIs that are installed. */
+export async function seatSpecsForRepo(repo: string): Promise<SeatSpec[]> {
+  if (findConfigFile(repo)) {
+    const seats = loadConfig(repo).seats;
+    return SEAT_ORDER.map(name => ({ name: SEAT_LABELS[name], provider: seats[name].provider, model: seats[name].model }));
+  }
+  const plan = planSeats(await detectProviders());
+  return SEAT_ORDER.map(name => ({ name: SEAT_LABELS[name], provider: plan.seats[name].provider, model: plan.seats[name].model }));
+}
+const CLAUDE_ALIASES = new Set(['opus', 'sonnet', 'haiku']);
+
+export interface SeatSpec {
+  /** What the table calls the seat: "Lead PM", "Claude (opus)". */
+  name: string;
+  provider: string;
+  model: string;
+}
+
+export interface SeatRow {
+  seat: string;
+  provider: string;
+  cli: string;
+  cliVersion: string;
+  configuredModel: string;
+  confirmedModel: string;
+  status: 'confirmed' | 'failed';
+  reason: string;
+}
+
+export interface ExecResult { stdout: string; stderr: string; exitCode: number }
+export type ExecFn = (bin: string, args: string[], opts: { cwd: string; input?: string; timeoutMs: number }) => Promise<ExecResult>;
+
+export interface ConfirmOptions {
+  exec?: ExecFn;
+  /** Probe budget. Version and model-list calls use a shorter budget. */
+  timeoutSeconds?: number;
+  cwd?: string;
+}
+
+/** Ids a `models` listing actually printed. Display words that are not ids are left out. */
+export function parseModelList(output: string): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const add = (token: string) => {
+    const id = token.trim().replace(/[,:]$/, '');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,80}$/.test(id)) return;
+    if (seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  };
+  for (const raw of String(output || '').split(/\r?\n/)) {
+    const line = raw.replace(/\(default\)/ig, ' ').trim();
+    if (!line || /^available models:?$/i.test(line)) continue;
+    const mapped = line.match(/^([A-Za-z0-9][A-Za-z0-9._:-]*)\s*(?:->|=>|:)\s*([A-Za-z0-9][A-Za-z0-9._:-]*)$/);
+    if (mapped) { add(mapped[1]); add(mapped[2]); continue; }
+    for (const token of line.split(/\s+/)) add(token);
+  }
+  return ids;
+}
+
+/** The model id a probe's stdout says the provider served, from JSON, or null when it named none. */
+export function parseServedModel(output: string): string | null {
+  const text = String(output || '').trim();
+  if (!text) return null;
+  const chunks = text.split(/\n(?=\{)/);
+  for (const chunk of [text, ...chunks]) {
+    const start = chunk.indexOf('{');
+    const end = chunk.lastIndexOf('}');
+    if (start < 0 || end <= start) continue;
+    try {
+      const id = modelFromJson(JSON.parse(chunk.slice(start, end + 1)));
+      if (id) return id;
+    } catch { /* not json */ }
+  }
+  const m = text.match(/"model"\s*:\s*"([^"]+)"/);
+  return m ? m[1] : null;
+}
+
+function modelFromJson(value: any): string | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (typeof value.model === 'string' && value.model.trim()) return value.model.trim();
+  if (value.modelUsage && typeof value.modelUsage === 'object' && !Array.isArray(value.modelUsage)) {
+    const keys = Object.keys(value.modelUsage).filter(k => /^[A-Za-z0-9][A-Za-z0-9._:-]+$/.test(k));
+    if (keys.length === 1) return keys[0];
+  }
+  return null;
+}
+
+/**
+ * `served` is what the probe said ran. `offered` is the CLI's model list, or null when that
+ * command is not available. A Claude alias may resolve to the concrete id the provider served.
+ * Any other difference is a mismatch. An empty served id is acceptable only when the list
+ * contains the configured id exactly, because that list is the identification.
+ */
+export function judgeIdentity(configured: string, served: string | null, offered: string[] | null): { ok: boolean; confirmedModel: string; reason: string } {
+  const listed = offered !== null;
+  if (listed && !offered!.includes(configured)) {
+    const sample = offered!.slice(0, 6).map(id => `"${id}"`).join(', ');
+    return { ok: false, confirmedModel: '', reason: `the CLI does not offer "${configured}"${sample ? `. It lists ${sample}` : ''}` };
+  }
+  if (served && served !== configured) {
+    const alias = CLAUDE_ALIASES.has(configured) && served.toLowerCase().split(/[^a-z0-9]+/).includes(configured);
+    if (!alias) return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which differs from the configured model "${configured}"` };
+    return { ok: true, confirmedModel: served, reason: '' };
+  }
+  if (served) return { ok: true, confirmedModel: served, reason: '' };
+  if (listed && offered!.includes(configured)) return { ok: true, confirmedModel: configured, reason: '' };
+  return { ok: false, confirmedModel: '', reason: 'the model the provider served could not be identified' };
+}
+
+function cell(value: string): string {
+  return String(value || '').replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+}
+
+/** The markdown table printed at the start of a run and stored with its output. */
+export function formatSeatTable(rows: SeatRow[]): string {
+  const lines = [
+    '| Seat | CLI version | Configured model | Confirmed model | Status |',
+    '| :--- | :--- | :--- | :--- | :--- |'
+  ];
+  for (const row of rows) {
+    const status = row.status === 'confirmed' ? 'confirmed' : `failed: ${row.reason}`;
+    lines.push(`| ${cell(row.seat)} | ${cell(row.cliVersion)} | ${cell(row.configuredModel)} | ${cell(row.confirmedModel || '—')} | ${cell(status)} |`);
+  }
+  return lines.join('\n');
+}
+
+export function formatConfirmFailure(rows: SeatRow[]): string {
+  const failed = rows.filter(row => row.status !== 'confirmed');
+  const lines = failed.map(row => `  - ${row.seat} (configured ${row.configuredModel}): ${row.reason}`);
+  let message = `Model check failed. No seat ran.\n${lines.join('\n')}`;
+  if (rows.length && failed.length === rows.length && failed.every(row => /not installed/i.test(row.reason))) {
+    message += '\nNo AI CLI is ready to hold a seat.';
+  }
+  return message;
+}
+
+/** Seats whose model was confirmed. A failed seat is never included, flag or not. */
+export function confirmedSeats<T extends { provider: string; model?: string }>(seats: T[], rows: SeatRow[]): T[] {
+  const ok = new Set(rows.filter(row => row.status === 'confirmed').map(row => `${row.provider}\0${row.configuredModel}`));
+  return seats.filter(seat => ok.has(`${seat.provider}\0${seat.model || ''}`));
+}
+
+function cliBin(provider: string): string {
+  if (provider === 'grok-cli') {
+    const custom = process.env.GROK_BIN;
+    if (custom && fs.existsSync(custom)) return custom;
+    const homeGrok = path.join(os.homedir(), '.grok', 'bin', 'grok');
+    if (fs.existsSync(homeGrok)) return homeGrok;
+  }
+  return PROVIDER_CLIS[provider as ProviderId] || provider;
+}
+
+function listArgs(provider: string): string[] {
+  return provider === 'ollama' ? ['list'] : ['models'];
+}
+
+function probeArgs(provider: string, model: string): { args: string[]; input?: string } {
+  if (provider === 'claude-code') {
+    return {
+      args: ['-p', '--model', model, '--permission-mode', 'plan', '--tools', '', '--strict-mcp-config', '--output-format', 'json'],
+      input: MODEL_PROBE_PROMPT
+    };
+  }
+  if (provider === 'grok-cli') {
+    return { args: ['-m', model, '-p', MODEL_PROBE_PROMPT, '--output-format', 'json', '--disable-web-search', '--no-subagents', '--no-memory', '--max-turns', '4'] };
+  }
+  if (provider === 'antigravity') {
+    return { args: ['-p', MODEL_PROBE_PROMPT, '--output-format', 'text', '--print-timeout', '60s', '--disable-slash-commands', '--mode', 'plan', '--dangerously-skip-permissions', '--model', model] };
+  }
+  if (provider === 'gemini-cli') {
+    return { args: ['-p', MODEL_PROBE_PROMPT, '--model', model, '--output-format', 'json'] };
+  }
+  if (provider === 'ollama') return { args: ['run', model, MODEL_PROBE_PROMPT] };
+  return { args: [] };
+}
+
+async function defaultExec(bin: string, args: string[], opts: { cwd: string; input?: string; timeoutMs: number }): Promise<ExecResult> {
+  try {
+    const result = await execa(bin, args, { cwd: opts.cwd, input: opts.input, timeout: opts.timeoutMs, reject: false });
+    return { stdout: result.stdout || '', stderr: result.stderr || '', exitCode: result.exitCode ?? 1 };
+  } catch (err: any) {
+    return {
+      stdout: typeof err?.stdout === 'string' ? err.stdout : '',
+      stderr: typeof err?.stderr === 'string' ? err.stderr : (err?.timedOut ? 'timed out' : String(err?.message || err)),
+      exitCode: err?.timedOut ? 124 : (typeof err?.exitCode === 'number' ? err.exitCode : 127)
+    };
+  }
+}
+
+function cleanVersion(cli: string, stdout: string): string {
+  const line = String(stdout || '').split(/\r?\n/).map(s => s.trim()).find(Boolean) || '';
+  const compact = line.replace(/\s+/g, ' ').slice(0, 80);
+  if (!compact) return 'unknown';
+  if (compact.toLowerCase().includes(path.basename(cli).toLowerCase())) return compact;
+  return `${path.basename(cli)} ${compact}`;
+}
+
+function probeFailure(stdout: string, stderr: string, exitCode: number): string {
+  const combined = `${stderr}\n${stdout}`;
+  const described = describeSeatError({ exitCode, stderr, stdout, message: combined.slice(0, 350) });
+  if (described.kind === 'quota' || described.kind === 'login') return `probe failed: ${described.reason}`;
+  if (/\b402\b|payment required/i.test(combined)) return 'probe failed: 402 Payment Required';
+  if (exitCode !== 0) return `probe failed: the CLI exited ${exitCode}`;
+  if (!stdout.trim()) return 'probe failed: the CLI returned an empty reply';
+  return '';
+}
+
+interface ProviderFacts { cli: string; cliVersion: string; installed: boolean; offered: string[] | null; installReason: string }
+interface ProbeFacts { failure: string; served: string | null }
+
+export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = {}): Promise<SeatRow[]> {
+  const exec = options.exec || defaultExec;
+  const probeMs = (options.timeoutSeconds || 60) * 1000;
+  const quickMs = Math.min(probeMs, 20000);
+  const cwd = options.cwd || fs.mkdtempSync(path.join(os.tmpdir(), 'opencouncil-model-check-'));
+  const ownDir = !options.cwd;
+  const providers = new Map<string, Promise<ProviderFacts>>();
+  const probes = new Map<string, Promise<ProbeFacts>>();
+  const rows: SeatRow[] = [];
+  const trustBin = Boolean(options.exec);
+  try {
+    for (const seat of seats) {
+      const facts = await providerFacts(seat.provider, providers, exec, cwd, quickMs, trustBin);
+      if (!facts.installed) {
+        rows.push(row(seat, facts, '', 'failed', facts.installReason));
+        continue;
+      }
+      if (facts.offered && !facts.offered.includes(seat.model)) {
+        const judged = judgeIdentity(seat.model, null, facts.offered);
+        rows.push(row(seat, facts, '', 'failed', judged.reason));
+        continue;
+      }
+      const probe = await probeFacts(seat.provider, seat.model, probes, exec, cwd, probeMs);
+      if (probe.failure) {
+        rows.push(row(seat, facts, '', 'failed', probe.failure));
+        continue;
+      }
+      const judged = judgeIdentity(seat.model, probe.served, facts.offered);
+      rows.push(row(seat, facts, judged.confirmedModel, judged.ok ? 'confirmed' : 'failed', judged.reason));
+    }
+    return rows;
+  } finally {
+    if (ownDir) { try { fs.rmSync(cwd, { recursive: true, force: true }); } catch { /* ignore */ } }
+  }
+}
+
+function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'confirmed' | 'failed', reason: string): SeatRow {
+  return {
+    seat: seat.name,
+    provider: seat.provider,
+    cli: path.basename(facts.cli),
+    cliVersion: facts.cliVersion,
+    configuredModel: seat.model,
+    confirmedModel: confirmed,
+    status,
+    reason
+  };
+}
+
+async function providerFacts(provider: string, cache: Map<string, Promise<ProviderFacts>>, exec: ExecFn, cwd: string, timeoutMs: number, trustBin: boolean): Promise<ProviderFacts> {
+  const cached = cache.get(provider);
+  if (cached) return cached;
+  const pending = loadProvider(provider, exec, cwd, timeoutMs, trustBin);
+  cache.set(provider, pending);
+  return pending;
+}
+
+function onPath(bin: string): boolean {
+  if (bin.includes(path.sep)) return fs.existsSync(bin);
+  return (process.env.PATH || '').split(path.delimiter).some(dir => dir && fs.existsSync(path.join(dir, bin)));
+}
+
+async function loadProvider(provider: string, exec: ExecFn, cwd: string, timeoutMs: number, trustBin: boolean): Promise<ProviderFacts> {
+  const cli = cliBin(provider);
+  if (!trustBin && !onPath(cli)) {
+    const fixes = PROVIDER_FIXES[provider as ProviderId];
+    const reason = fixes ? `its CLI is not installed. Fix: ${fixes.install}  then  ${fixes.login}` : 'its CLI is not installed';
+    return { cli, cliVersion: 'not installed', installed: false, offered: null, installReason: reason };
+  }
+  const version = await exec(cli, ['--version'], { cwd, timeoutMs });
+  if (version.exitCode !== 0) {
+    const fixes = PROVIDER_FIXES[provider as ProviderId];
+    const reason = fixes ? `its CLI is not installed. Fix: ${fixes.install}  then  ${fixes.login}` : 'its CLI is not installed';
+    return { cli, cliVersion: 'not installed', installed: false, offered: null, installReason: reason };
+  }
+  const listed = await exec(cli, listArgs(provider), { cwd, timeoutMs });
+  const offered = listed.exitCode === 0 ? parseModelList(`${listed.stdout}\n${listed.stderr}`) : null;
+  return { cli, cliVersion: cleanVersion(cli, version.stdout || version.stderr), installed: true, offered, installReason: '' };
+}
+
+async function probeFacts(provider: string, model: string, cache: Map<string, Promise<ProbeFacts>>, exec: ExecFn, cwd: string, timeoutMs: number): Promise<ProbeFacts> {
+  const key = `${provider}\0${model}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const pending = (async () => {
+    const spec = probeArgs(provider, model);
+    if (!spec.args.length) return { failure: `no model probe for provider ${provider}`, served: null };
+    const result = await exec(cliBin(provider), spec.args, { cwd, input: spec.input, timeoutMs });
+    const failure = probeFailure(result.stdout, result.stderr, result.exitCode);
+    return { failure, served: failure ? null : parseServedModel(`${result.stdout}\n${result.stderr}`) };
+  })();
+  cache.set(key, pending);
+  return pending;
+}

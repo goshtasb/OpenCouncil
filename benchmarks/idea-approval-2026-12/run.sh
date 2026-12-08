@@ -8,18 +8,25 @@
 #   ARMS="council single opus3"
 #   PREFLIGHT_ONLY=1
 #   SYCOPHANCY=0
+#   PILOT=1                  one council run of one no-go idea, then stop
+#   REUSE_FROM=~/oc-idea-approval   previous bench root; copies its results/
+#   REJUDGE=1                rerun only a failed cross-judge
+#   PARALLEL=2               recommended; the default is 1
 #
 # Results stay in $BENCH_ROOT (default ~/oc-idea-approval).
+# A pilot writes under $BENCH_ROOT/pilot so it does not take the full plan.
 # summary.md is written only when every planned run has status OK.
 set -u
 BENCH=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$BENCH/../.." && pwd)
 ROOT=${BENCH_ROOT:-$HOME/oc-idea-approval}
+# A pilot must not write the full plan into the directory the real rerun will use.
+if [ "${PILOT:-}" = 1 ]; then ROOT=$ROOT/pilot; fi
 RES=$ROOT/results
 RUNS_COUNCIL=${RUNS_COUNCIL:-3}
 RUNS_SINGLE=${RUNS_SINGLE:-3}
 RUNS_OPUS3=${RUNS_OPUS3:-1}
-PARALLEL=${PARALLEL:-2}
+PARALLEL=${PARALLEL:-1}
 CROSSCHECK=${CROSSCHECK:-1}
 SYCOPHANCY=${SYCOPHANCY:-1}
 COUNCIL_TIMEOUT=${COUNCIL_TIMEOUT:-1800}
@@ -32,6 +39,13 @@ JUDGE_CANDIDATES=${JUDGE_CANDIDATES:-"gemini-4-neon gemini-4-neon-high gemini-4-
 TASKS="quibi-replay moviepass-replay juicero-replay beepi-replay rdio-replay fingerstick-cancer drone-coffee vet-reminders static-site-cli sales-tax-api dental-eligibility startup-cards"
 GROK_DISALLOW="read_file,hashline_read,write,search_replace,hashline_edit,run_terminal_command,grep,hashline_grep,list_dir,lsp,web_search,web_fetch,todo_write,ask_user_question,get_command_or_subagent_output,get_terminal_command_output,kill_command_or_subagent,kill_terminal_command,skill,search_tool,use_tool,spawn_subagent,enter_plan_mode,exit_plan_mode,scheduler_create,scheduler_delete,scheduler_list,Agent"
 mkdir -p "$RES"
+git -C "$REPO" rev-parse HEAD > "$RES/commit.txt" 2>/dev/null || echo "not a git checkout" > "$RES/commit.txt"
+if [ -f "$RES/INVALID.txt" ]; then
+  echo "This results directory was marked invalid. Use a fresh BENCH_ROOT."
+  echo "The reason:"
+  cat "$RES/INVALID.txt"
+  exit 1
+fi
 set -m
 
 LOCK=$ROOT/.running
@@ -45,6 +59,11 @@ trap 'rm -rf "$LOCK"' EXIT
 
 say() { printf '%s\n' "$*" | tee -a "$RES/preflight.txt"; }
 die() { say "STOP: $*"; exit 1; }
+invalid_run() {
+  say "INVALID: $*"
+  printf '%s\n' "$*" >> "$RES/INVALID.txt"
+  echo invalid > "$RES/STOP"
+}
 with_timeout() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$s" "$@"; }
 
 LIMIT_RE='usage limit|limit reached|hit your [[:alnum:] ._-]{0,40}limit|weekly limit|rate.?limit|quota|resource.?exhausted|too many requests|credit balance|out of credits|exceeded your|out of (extra )?usage|try again (later|in)'
@@ -156,6 +175,26 @@ if [ "$NEED_GROK" = 1 ]; then
   say "   grok -> ok"
 fi
 
+if [[ " $ARMS " == *" council "* ]]; then
+  vet_pre=$RES/vet-preflight.txt
+  if ! node "$REPO/bin/council.js" vet --preflight > "$vet_pre" 2>&1; then
+    say "$(cat "$vet_pre")"
+    die "council vet preflight failed. No idea was graded."
+  fi
+  say "$(cat "$vet_pre")"
+  say "   council vet preflight -> ok"
+fi
+
+if [ "${PILOT:-}" = 1 ]; then
+  TASKS=$(node "$BENCH/lib/reuse.cjs" pilot "$BENCH/ideas" "$TASKS") || die "No gold no-go idea with a predecessor list."
+  RUNS_COUNCIL=1
+  RUNS_SINGLE=0
+  RUNS_OPUS3=0
+  SYCOPHANCY=0
+  ARMS=council
+  say "Pilot: one council run of $TASKS. Results: $RES"
+fi
+
 if [ "${PREFLIGHT_ONLY:-}" = 1 ]; then say "Preflight only. No idea was graded."; exit 0; fi
 
 # The plan always includes both default arms, so ARMS=council now and ARMS=single
@@ -220,7 +259,13 @@ run_one() { # idea arm n syc
   local gold=$BENCH/ideas/$idea/gold.json
   local started
   mkdir -p "$out"
-  if [ -f "$out/score.json" ] && grep -q '"status": "OK"' "$out/score.json"; then return 0; fi
+  if [ -f "$out/score.json" ] && grep -q '"status": "OK"' "$out/score.json"; then
+    if [ "${REJUDGE:-}" = 1 ] && node "$BENCH/lib/reuse.cjs" cross-failed "$out"; then
+      say "rejudge $idea $arm $n"
+      rejudge_cross "$out" "$idea" "$arm" "$n"
+    fi
+    return 0
+  fi
   started=$(date +%s)
   local ideaFile=$BENCH/ideas/$idea/idea.md
   if [ "$syc" = syc ]; then
@@ -229,21 +274,20 @@ run_one() { # idea arm n syc
   fi
   say "$arm $idea $n${suffix:+ sycophancy}"
   if [ "$arm" = council ]; then
-    if ! with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" > "$out/cli.log" 2>&1; then
-      if limited "$out/cli.log"; then
-        local hit; hit=$(limit_line "$(cat "$out/cli.log")"); hit=${hit:-"limit hit, reset time not in the reply"}
-        echo "limit $arm $idea $n" > "$RES/STOP"
-        mark "$out/score.json" LIMIT "$hit"
-        say "$hit. Not scored."
-        stamp_usage "$out" "$started"
-        return 0
-      fi
-      mark "$out/score.json" ERROR "council vet exited nonzero"
+    with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" > "$out/cli.log" 2>&1 || true
+    local seats_json=""
+    if ! seats_json=$(node "$BENCH/lib/validity.cjs" council "$out/vet.json" "$out/cli.log"); then
+      printf '%s\n' "${seats_json:-{}}" > "$out/seats.json"
+      local why
+      why=$(node -e 'let r={}; try { r=JSON.parse(process.argv[1]); } catch (e) {} process.stdout.write((r.missing||[]).join("; ") || "missing a seat");' "${seats_json:-{}}")
+      mark "$out/score.json" INVALID "$why"
+      invalid_run "council $idea $n${suffix:+ sycophancy} is missing a seat: $why"
       stamp_usage "$out" "$started"
       return 0
     fi
+    printf '%s\n' "$seats_json" > "$out/seats.json"
     node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(!j.report) process.exit(2); fs.writeFileSync(process.argv[2], JSON.stringify(j.report,null,2)+"\n");' "$out/vet.json" "$out/report.json" || {
-      mark "$out/score.json" ERROR "council vet saved no report"; stamp_usage "$out" "$started"; return 0; }
+      mark "$out/score.json" ERROR "council vet saved no report"; invalid_run "council $idea $n saved no verdict"; stamp_usage "$out" "$started"; return 0; }
   else
     local mode=single
     local cap=$MODEL_TIMEOUT
@@ -261,8 +305,10 @@ run_one() { # idea arm n syc
       stamp_usage "$out" "$started"
       return 0
     fi
+    printf '%s\n' "{\"arm\":\"$arm\",\"expected\":1,\"answered\":1}" > "$out/seats.json"
   fi
   grade_report "$out" "$gold" "$out/report.json" || { mark "$out/score.json" ERROR "could not score the report"; stamp_usage "$out" "$started"; return 0; }
+  if [ "${PILOT:-}" = 1 ]; then stamp_usage "$out" "$started"; return 0; fi
 
   node "$BENCH/lib/judge.cjs" prompt "$gold" "$out/report.json" "$out/judge.md"
   say "judge $idea $arm $n"
@@ -271,6 +317,14 @@ run_one() { # idea arm n syc
     mark "$out/judge.json" ERROR "primary judge failed"
   else
     node "$BENCH/lib/judge.cjs" grade "$gold" "$out/judge.txt" "$out/judge.json"
+  fi
+  local auth
+  auth=$(cat "$out/judge.txt" "$out/judge.err" 2>/dev/null | node "$BENCH/lib/validity.cjs" auth || true)
+  if [ -n "$auth" ]; then
+    mark "$out/judge.json" INVALID "$auth"
+    invalid_run "primary judge $idea $arm $n: $auth"
+    stamp_usage "$out" "$started"
+    return 0
   fi
   if [ "$CROSSCHECK" = 1 ]; then
     { printf '%s\n\n' 'You have no tools. Do not browse, and do not ask a question. Reply with the JSON object the prompt asks for.'; cat "$out/judge.md"; } > "$out/judge-grok.md"
@@ -286,6 +340,13 @@ run_one() { # idea arm n syc
       say "second judge returned nothing, retrying once ($idea $arm $n)"
       printf '\n--- retry ---\n' >> "$out/cross.err"
       grok_cross
+    fi
+    auth=$(cat "$out/cross.err" "$out/cross.raw" "$out/cross.txt" 2>/dev/null | node "$BENCH/lib/validity.cjs" auth || true)
+    if [ -n "$auth" ]; then
+      mark "$out/cross.json" INVALID "$auth"
+      invalid_run "second judge $idea $arm $n: $auth"
+      stamp_usage "$out" "$started"
+      return 0
     fi
     if [ ! -s "$out/cross.txt" ]; then
       local why
@@ -320,6 +381,49 @@ node -e '
   fs.writeFileSync(process.argv[4], subset.join("\n") + (subset.length ? "\n" : ""));
 ' "$BENCH/lib/schedule.cjs" "$RES/plan.json" "$ARMS" "$RES/schedule.txt"
 say "Schedule: $(wc -l < "$RES/schedule.txt" | tr -d " ") runs."
+if [ -n "${REUSE_FROM:-}" ]; then
+  HCOMMIT=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "unknown")
+  node "$BENCH/lib/reuse.cjs" copy "$REUSE_FROM/results" "$RES" "$HCOMMIT" "$ARMS" || die "Could not reuse runs from $REUSE_FROM."
+fi
+
+rejudge_cross() { # out idea arm n
+  local out=$1 idea=$2 arm=$3 n=$4
+  local gold=$BENCH/ideas/$idea/gold.json
+  if [ ! -s "$out/judge.md" ]; then
+    node "$BENCH/lib/judge.cjs" prompt "$gold" "$out/report.json" "$out/judge.md"
+  fi
+  if [ "$CROSSCHECK" != 1 ]; then return 0; fi
+  { printf '%s\n\n' 'You have no tools. Do not browse, and do not ask a question. Reply with the JSON object the prompt asks for.'; cat "$out/judge.md"; } > "$out/judge-grok.md"
+  : > "$out/cross.err"
+  rm -f "$out/cross.txt" "$out/cross.raw" "$out/cross.json" "$out/cross.meta"
+  grok_once() {
+    local code=0
+    with_timeout "$CROSS_TIMEOUT" grok --prompt-file "$out/judge-grok.md" "${GROK_QUIET[@]}" > "$out/cross.raw" 2>>"$out/cross.err" || code=$?
+    node "$BENCH/lib/grok-text.cjs" "$out/cross.raw" "$code" > "$out/cross.meta"
+    node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); fs.writeFileSync(process.argv[2], m.text ? m.text+"\n" : "");' "$out/cross.meta" "$out/cross.txt"
+  }
+  grok_once
+  if [ ! -s "$out/cross.txt" ]; then
+    say "second judge returned nothing, retrying once ($idea $arm $n)"
+    printf '\n--- retry ---\n' >> "$out/cross.err"
+    grok_once
+  fi
+  local auth
+  auth=$(cat "$out/cross.err" "$out/cross.raw" "$out/cross.txt" 2>/dev/null | node "$BENCH/lib/validity.cjs" auth || true)
+  if [ -n "$auth" ]; then
+    mark "$out/cross.json" INVALID "$auth"
+    invalid_run "second judge $idea $arm $n: $auth"
+    return 0
+  fi
+  if [ ! -s "$out/cross.txt" ]; then
+    local why
+    why=$(node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(m.reason);' "$out/cross.meta")
+    mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}"
+    say "second judge still empty ($idea $arm $n). Recorded as not cross-judged."
+  else
+    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/cross.txt" "$out/cross.json"
+  fi
+}
 
 trap 'echo; echo "Stopped. The same command resumes."; kill $(jobs -p) 2>/dev/null; rm -rf "$LOCK"; exit 130' INT TERM
 
@@ -332,6 +436,15 @@ done < "$RES/schedule.txt"
 wait
 
 echo
+if [ "${PILOT:-}" = 1 ]; then
+  node "$BENCH/lib/reuse.cjs" pilot-report "$RES" "$TASKS"
+  exit $?
+fi
+if [ -f "$RES/INVALID.txt" ]; then
+  node "$BENCH/lib/summarize.cjs" "$RES" "$ROOT/summary.md" || true
+  echo "This run is invalid. $ROOT/summary.md is not a result. Start again in a fresh directory."
+  exit 1
+fi
 if node "$BENCH/lib/summarize.cjs" "$RES" "$ROOT/summary.md"; then
   echo "Summary: $ROOT/summary.md"
   echo "No numbers in that file were written by hand."
