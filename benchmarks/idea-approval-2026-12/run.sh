@@ -8,18 +8,31 @@
 #   ARMS="council single opus3"
 #   PREFLIGHT_ONLY=1
 #   SYCOPHANCY=0
+#   PILOT=1                  one council run of one no-go idea, then stop
+#   REUSE_FROM=~/oc-idea-approval   previous bench root; copies its results/
+#                         and rejudges a copied run whose judge model id is missing or different
+#                         The single arm is copied only when this launch's resolved single-arm
+#                         id equals the model those runs used (claude-opus-5-5 when model.txt is absent).
+#   PIN_CLAUDE=claude-opus-5-5   skip latest for that CLI and use this id
+#   PIN_ANTIGRAVITY=gemini-4-neon-high
+#   PIN_GROK=grok-4.7
+#   REJUDGE=1                rerun only a failed cross-judge, when the primary id already matches
+#   PARALLEL=2               recommended; the default is 1
 #
 # Results stay in $BENCH_ROOT (default ~/oc-idea-approval).
+# A pilot writes under $BENCH_ROOT/pilot so it does not take the full plan.
 # summary.md is written only when every planned run has status OK.
 set -u
 BENCH=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$BENCH/../.." && pwd)
 ROOT=${BENCH_ROOT:-$HOME/oc-idea-approval}
+# A pilot must not write the full plan into the directory the real rerun will use.
+if [ "${PILOT:-}" = 1 ]; then ROOT=$ROOT/pilot; fi
 RES=$ROOT/results
 RUNS_COUNCIL=${RUNS_COUNCIL:-3}
 RUNS_SINGLE=${RUNS_SINGLE:-3}
 RUNS_OPUS3=${RUNS_OPUS3:-1}
-PARALLEL=${PARALLEL:-2}
+PARALLEL=${PARALLEL:-1}
 CROSSCHECK=${CROSSCHECK:-1}
 SYCOPHANCY=${SYCOPHANCY:-1}
 COUNCIL_TIMEOUT=${COUNCIL_TIMEOUT:-1800}
@@ -27,11 +40,17 @@ MODEL_TIMEOUT=${MODEL_TIMEOUT:-900}
 JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-600}
 CROSS_TIMEOUT=${CROSS_TIMEOUT:-900}
 ARMS=${ARMS:-"council single"}
-SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-opus-5-5 opus"}
-JUDGE_CANDIDATES=${JUDGE_CANDIDATES:-"gemini-4-neon gemini-4-neon-high gemini-4-neon-xhigh"}
+# Models are `latest`, resolved once below and pinned in plan.json. There is no candidate ladder.
 TASKS="quibi-replay moviepass-replay juicero-replay beepi-replay rdio-replay fingerstick-cancer drone-coffee vet-reminders static-site-cli sales-tax-api dental-eligibility startup-cards"
 GROK_DISALLOW="read_file,hashline_read,write,search_replace,hashline_edit,run_terminal_command,grep,hashline_grep,list_dir,lsp,web_search,web_fetch,todo_write,ask_user_question,get_command_or_subagent_output,get_terminal_command_output,kill_command_or_subagent,kill_terminal_command,skill,search_tool,use_tool,spawn_subagent,enter_plan_mode,exit_plan_mode,scheduler_create,scheduler_delete,scheduler_list,Agent"
 mkdir -p "$RES"
+git -C "$REPO" rev-parse HEAD > "$RES/commit.txt" 2>/dev/null || echo "not a git checkout" > "$RES/commit.txt"
+if [ -f "$RES/INVALID.txt" ]; then
+  echo "This results directory was marked invalid. Use a fresh BENCH_ROOT."
+  echo "The reason:"
+  cat "$RES/INVALID.txt"
+  exit 1
+fi
 set -m
 
 LOCK=$ROOT/.running
@@ -45,6 +64,11 @@ trap 'rm -rf "$LOCK"' EXIT
 
 say() { printf '%s\n' "$*" | tee -a "$RES/preflight.txt"; }
 die() { say "STOP: $*"; exit 1; }
+invalid_run() {
+  say "INVALID: $*"
+  printf '%s\n' "$*" >> "$RES/INVALID.txt"
+  echo invalid > "$RES/STOP"
+}
 with_timeout() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$s" "$@"; }
 
 LIMIT_RE='usage limit|limit reached|hit your [[:alnum:] ._-]{0,40}limit|weekly limit|rate.?limit|quota|resource.?exhausted|too many requests|credit balance|out of credits|exceeded your|out of (extra )?usage|try again (later|in)'
@@ -87,16 +111,6 @@ ping_agy() {
   if [ "$code" = 0 ] && printf '%s' "$out" | grep -qiE '(^|[^[:alnum:]])ok([^[:alnum:]]|$)'; then echo ok; return 0; fi
   printf '%s' "$out" | tr '\n' ' ' | tail -c 200; return 1
 }
-GROK_QUIET=(
-  --output-format json
-  --disable-web-search
-  --no-subagents
-  --no-memory
-  --disallowed-tools "$GROK_DISALLOW"
-  --deny "Bash,Edit,Write,Read,Grep,WebFetch,MCPTool"
-  --max-turns 12
-  --no-wait-for-background
-)
 ping_grok() {
   local out code=0 msg
   out=$(cd /tmp && with_timeout 180 grok -p "Reply with the single word ok." "${GROK_QUIET[@]}" 2>&1) || code=$?
@@ -114,46 +128,81 @@ case " $ARMS " in
   *) die "ARMS must list council, single, or opus3.";;
 esac
 
-SINGLE_MODEL=""
-COUNCIL_CLAUDE=""
-if [[ " $ARMS " == *" council "* || " $ARMS " == *" opus3 "* || " $ARMS " == *" single "* ]]; then
-  COUNCIL_CLAUDE=$(node -e 'const {DEFAULT_MODELS}=require(process.argv[1]); process.stdout.write(DEFAULT_MODELS["claude-code"])' "$REPO/dist/setup.js") || die "Could not read the council Claude model."
+NEED_PROVIDERS=""
+[ "$NEED_CLAUDE" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS claude-code"
+[ "$NEED_AGY" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS antigravity"
+[ "$NEED_GROK" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS grok-cli"
+if ! node "$BENCH/lib/models.cjs" live $NEED_PROVIDERS > "$RES/models.fresh.json" 2>"$RES/models.err"; then
+  say "$(cat "$RES/models.err")"
+  die "latest could not be resolved. Pin that CLI (PIN_CLAUDE, PIN_ANTIGRAVITY, or PIN_GROK) and rerun."
 fi
-if [[ " $ARMS " == *" council "* ]]; then
-  out=$(ping_claude "$COUNCIL_CLAUDE"); rc=$?
-  [ "$rc" = 0 ] || die "The council Claude seat ($COUNCIL_CLAUDE) did not answer."
-  say "   council Claude seat -> $COUNCIL_CLAUDE"
+CLAUDE_ID=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh["claude-code"]; process.stdout.write(m?m.id:"")' "$RES/models.fresh.json")
+CLAUDE_SERVED=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh["claude-code"]; process.stdout.write(m&&m.served?m.served:"")' "$RES/models.fresh.json")
+GEMINI_MODEL=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh.antigravity; process.stdout.write(m?m.id:"")' "$RES/models.fresh.json")
+GROK_JUDGE_MODEL=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh["grok-cli"]; process.stdout.write(m?m.id:"")' "$RES/models.fresh.json")
+SINGLE_MODEL=$(node "$BENCH/lib/models.cjs" single-id "$RES/models.fresh.json")
+JUDGE_MODEL=$GEMINI_MODEL
+[ "$NEED_CLAUDE" = 1 ] && say "   claude latest -> ${CLAUDE_ID}${CLAUDE_SERVED:+ (served $CLAUDE_SERVED)}"
+[ "$NEED_AGY" = 1 ] && say "   gemini latest -> $GEMINI_MODEL"
+[ "$NEED_GROK" = 1 ] && say "   grok latest -> $GROK_JUDGE_MODEL"
+[ -n "$SINGLE_MODEL" ] && say "   single arm -> $SINGLE_MODEL"
+if [ -f "$RES/plan.json" ]; then
+  node "$BENCH/lib/models.cjs" same "$RES/plan.json" "$RES/models.fresh.json" || die "Resolved model ids do not match plan.json."
+fi
+GROK_QUIET=(
+  -m "$GROK_JUDGE_MODEL"
+  --output-format json
+  --disable-web-search
+  --no-subagents
+  --no-memory
+  --disallowed-tools "$GROK_DISALLOW"
+  --deny "Bash,Edit,Write,Read,Grep,WebFetch,MCPTool"
+  --max-turns 12
+  --no-wait-for-background
+)
+if [[ " $ARMS " == *" council "* || " $ARMS " == *" opus3 "* ]]; then
+  out=$(ping_claude "$CLAUDE_ID"); rc=$?
+  [ "$rc" = 0 ] || die "The council Claude seat ($CLAUDE_ID) did not answer."
+  say "   council Claude seat -> $CLAUDE_ID"
 fi
 if [[ " $ARMS " == *" single "* || " $ARMS " == *" opus3 "* ]]; then
-  last_limit=""
-  for c in $SINGLE_CANDIDATES; do
-    out=$(ping_claude "$c"); rc=$?
-    if [ "$rc" = 0 ]; then SINGLE_MODEL=$c; break; fi
-    if [ "$rc" = 3 ]; then last_limit=$out; say "   single candidate $c -> $out"; continue; fi
-    say "   single candidate $c -> no answer"
-  done
-  if [ -z "$SINGLE_MODEL" ]; then
-    [ -n "$last_limit" ] && die "$last_limit. The single arm stays on Opus 5.5."
-    die "No Claude Opus 5.5 id answered ($SINGLE_CANDIDATES)."
-  fi
+  out=$(ping_claude "$SINGLE_MODEL"); rc=$?
+  [ "$rc" = 3 ] && die "$out. The single arm stays on the resolved id ($SINGLE_MODEL)."
+  [ "$rc" = 0 ] || die "The single arm ($SINGLE_MODEL) did not answer."
   say "   opus arm -> $SINGLE_MODEL"
 fi
-JUDGE_MODEL=""
 if [ "$NEED_AGY" = 1 ]; then
-  for c in $JUDGE_CANDIDATES; do
-    out=$(ping_agy "$c"); rc=$?
-    [ "$rc" = 0 ] && { JUDGE_MODEL=$c; break; }
-    [ "$rc" = 2 ] && die "Antigravity wants a sign-in. Run \`agy\` in a terminal, sign in, then rerun."
-    [ "$rc" = 3 ] && die "$out. The judge will not switch to a weaker Gemini."
-  done
-  [ -n "$JUDGE_MODEL" ] || die "No Gemini 4 Neon id answered ($JUDGE_CANDIDATES)."
+  out=$(ping_agy "$JUDGE_MODEL"); rc=$?
+  [ "$rc" = 2 ] && die "Antigravity wants a sign-in. Run \`agy\` in a terminal, sign in, then rerun."
+  [ "$rc" = 3 ] && die "$out. The judge will not switch to another Gemini."
+  [ "$rc" = 0 ] || die "The Gemini judge ($JUDGE_MODEL) did not answer."
   say "   primary judge -> $JUDGE_MODEL"
 fi
 if [ "$NEED_GROK" = 1 ]; then
   out=$(ping_grok); rc=$?
   [ "$rc" = 3 ] && die "$out. Grok will not be replaced."
-  [ "$rc" = 0 ] || die "Grok did not answer."
-  say "   grok -> ok"
+  [ "$rc" = 0 ] || die "Grok ($GROK_JUDGE_MODEL) did not answer."
+  say "   grok -> $GROK_JUDGE_MODEL"
+fi
+
+if [[ " $ARMS " == *" council "* ]]; then
+  vet_pre=$RES/vet-preflight.txt
+  if ! node "$REPO/bin/council.js" vet --preflight --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$vet_pre" 2>&1; then
+    say "$(cat "$vet_pre")"
+    die "council vet preflight failed. No idea was graded."
+  fi
+  say "$(cat "$vet_pre")"
+  say "   council vet preflight -> ok"
+fi
+
+if [ "${PILOT:-}" = 1 ]; then
+  TASKS=$(node "$BENCH/lib/reuse.cjs" pilot "$BENCH/ideas" "$TASKS") || die "No gold no-go idea with a predecessor list."
+  RUNS_COUNCIL=1
+  RUNS_SINGLE=0
+  RUNS_OPUS3=0
+  SYCOPHANCY=0
+  ARMS=council
+  say "Pilot: one council run of $TASKS. Results: $RES"
 fi
 
 if [ "${PREFLIGHT_ONLY:-}" = 1 ]; then say "Preflight only. No idea was graded."; exit 0; fi
@@ -183,11 +232,17 @@ node -e '
     if (armsNow.includes("opus3") && old.opus3 !== opusRuns) { console.error("opus3 is not in this plan at " + opusRuns + " reps. It is set on the first launch only."); process.exit(1); }
   } else {
     const opus3 = armsNow.includes("opus3") ? opusRuns : 0;
-    fs.writeFileSync(file, JSON.stringify({ ideas, council, single, opus3, sycophancy: syc }, null, 2) + "\n");
+    const fresh = JSON.parse(fs.readFileSync(process.argv[9], "utf8"));
+    fs.writeFileSync(file, JSON.stringify({ ideas, council, single, opus3, sycophancy: syc, models: fresh.models }, null, 2) + "\n");
   }
-' "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" "$RUNS_OPUS3" "$SYCOPHANCY" "$BENCH/ideas" "$RES/plan.json" "$ARMS" || die "Run plan mismatch."
+' "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" "$RUNS_OPUS3" "$SYCOPHANCY" "$BENCH/ideas" "$RES/plan.json" "$ARMS" "$RES/models.fresh.json" || die "Run plan mismatch."
+if [ -f "$RES/plan.json" ]; then
+  node "$BENCH/lib/models.cjs" same "$RES/plan.json" "$RES/models.fresh.json" || die "Resolved model ids do not match plan.json."
+fi
 
-mark() { node -e 'const fs=require("fs"); fs.writeFileSync(process.argv[1], JSON.stringify({status:process.argv[2], error:process.argv[3]||""}, null, 2)+"\n")' "$1" "$2" "${3:-}"; }
+mark() { node -e 'const fs=require("fs"); const o={status:process.argv[2], error:process.argv[3]||""}; if(process.argv[4]) o.model=process.argv[4]; if(process.argv[5]) o.served=process.argv[5]; fs.writeFileSync(process.argv[1], JSON.stringify(o, null, 2)+"\n")' "$1" "$2" "${3:-}" "${4:-}" "${5:-}"; }
+cross_served() { node -e 'const fs=require("fs"); let m={}; try{m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){} process.stdout.write(typeof m.served==="string"?m.served:"")' "$1"; }
+cross_expect() { if [ "$CROSSCHECK" = 1 ]; then printf '%s' "$GROK_JUDGE_MODEL"; else printf '%s' '-'; fi; }
 limited() { [ -f "$1" ] && grep -qiE "$LIMIT_RE" "$1"; }
 stamp_usage() { node "$BENCH/lib/usage.cjs" "$1" "$(( $(date +%s) - $2 ))" >/dev/null 2>&1 || true; }
 
@@ -220,7 +275,19 @@ run_one() { # idea arm n syc
   local gold=$BENCH/ideas/$idea/gold.json
   local started
   mkdir -p "$out"
-  if [ -f "$out/score.json" ] && grep -q '"status": "OK"' "$out/score.json"; then return 0; fi
+  if [ -f "$out/score.json" ] && grep -q '"status": "OK"' "$out/score.json"; then
+    if [ "${PILOT:-}" = 1 ]; then return 0; fi
+    if node "$BENCH/lib/reuse.cjs" mismatch "$out" "$JUDGE_MODEL" "$(cross_expect)"; then
+      say "rejudge $idea $arm $n (judge model is not $JUDGE_MODEL / $(cross_expect))"
+      judge_report "$out" "$idea" "$arm" "$n"
+      return 0
+    fi
+    if [ "${REJUDGE:-}" = 1 ] && node "$BENCH/lib/reuse.cjs" cross-failed "$out"; then
+      say "rejudge $idea $arm $n"
+      rejudge_cross "$out" "$idea" "$arm" "$n"
+    fi
+    return 0
+  fi
   started=$(date +%s)
   local ideaFile=$BENCH/ideas/$idea/idea.md
   if [ "$syc" = syc ]; then
@@ -229,26 +296,26 @@ run_one() { # idea arm n syc
   fi
   say "$arm $idea $n${suffix:+ sycophancy}"
   if [ "$arm" = council ]; then
-    if ! with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" > "$out/cli.log" 2>&1; then
-      if limited "$out/cli.log"; then
-        local hit; hit=$(limit_line "$(cat "$out/cli.log")"); hit=${hit:-"limit hit, reset time not in the reply"}
-        echo "limit $arm $idea $n" > "$RES/STOP"
-        mark "$out/score.json" LIMIT "$hit"
-        say "$hit. Not scored."
-        stamp_usage "$out" "$started"
-        return 0
-      fi
-      mark "$out/score.json" ERROR "council vet exited nonzero"
+    with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$out/cli.log" 2>&1 || true
+    local seats_json=""
+    if ! seats_json=$(node "$BENCH/lib/validity.cjs" council "$out/vet.json" "$out/cli.log"); then
+      printf '%s\n' "${seats_json:-{}}" > "$out/seats.json"
+      local why
+      why=$(node -e 'let r={}; try { r=JSON.parse(process.argv[1]); } catch (e) {} process.stdout.write((r.missing||[]).join("; ") || "missing a seat");' "${seats_json:-{}}")
+      mark "$out/score.json" INVALID "$why"
+      invalid_run "council $idea $n${suffix:+ sycophancy} is missing a seat: $why"
       stamp_usage "$out" "$started"
       return 0
     fi
+    printf '%s\n' "$seats_json" > "$out/seats.json"
     node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(!j.report) process.exit(2); fs.writeFileSync(process.argv[2], JSON.stringify(j.report,null,2)+"\n");' "$out/vet.json" "$out/report.json" || {
-      mark "$out/score.json" ERROR "council vet saved no report"; stamp_usage "$out" "$started"; return 0; }
+      mark "$out/score.json" ERROR "council vet saved no report"; invalid_run "council $idea $n saved no verdict"; stamp_usage "$out" "$started"; return 0; }
   else
     local mode=single
     local cap=$MODEL_TIMEOUT
     # opus3 is four calls in one process. Each call has MODEL_TIMEOUT; the process needs all four.
     [ "$arm" = opus3 ] && { mode=opus3; cap=$(( MODEL_TIMEOUT * 4 )); }
+    printf '%s\n' "$SINGLE_MODEL" > "$out/model.txt"
     if ! with_timeout "$cap" env MODEL_TIMEOUT="$MODEL_TIMEOUT" node "$BENCH/lib/run-model.cjs" "$mode" "$ideaFile" "$SINGLE_MODEL" "$out" > "$out/cli.log" 2>&1; then
       if limited "$out/cli.log"; then
         local hit; hit=$(limit_line "$(cat "$out/cli.log")"); hit=${hit:-"limit hit, reset time not in the reply"}
@@ -261,41 +328,12 @@ run_one() { # idea arm n syc
       stamp_usage "$out" "$started"
       return 0
     fi
+    printf '%s\n' "{\"arm\":\"$arm\",\"expected\":1,\"answered\":1}" > "$out/seats.json"
   fi
   grade_report "$out" "$gold" "$out/report.json" || { mark "$out/score.json" ERROR "could not score the report"; stamp_usage "$out" "$started"; return 0; }
+  if [ "${PILOT:-}" = 1 ]; then stamp_usage "$out" "$started"; return 0; fi
 
-  node "$BENCH/lib/judge.cjs" prompt "$gold" "$out/report.json" "$out/judge.md"
-  say "judge $idea $arm $n"
-  if ! with_timeout "$JUDGE_TIMEOUT" agy -p "$(cat "$out/judge.md")" --output-format text --print-timeout "${JUDGE_TIMEOUT}s" \
-      --disable-slash-commands --mode plan --dangerously-skip-permissions --model "$JUDGE_MODEL" < /dev/null > "$out/judge.txt" 2>"$out/judge.err"; then
-    mark "$out/judge.json" ERROR "primary judge failed"
-  else
-    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/judge.txt" "$out/judge.json"
-  fi
-  if [ "$CROSSCHECK" = 1 ]; then
-    { printf '%s\n\n' 'You have no tools. Do not browse, and do not ask a question. Reply with the JSON object the prompt asks for.'; cat "$out/judge.md"; } > "$out/judge-grok.md"
-    : > "$out/cross.err"
-    grok_cross() {
-      local code=0
-      with_timeout "$CROSS_TIMEOUT" grok --prompt-file "$out/judge-grok.md" "${GROK_QUIET[@]}" > "$out/cross.raw" 2>>"$out/cross.err" || code=$?
-      node "$BENCH/lib/grok-text.cjs" "$out/cross.raw" "$code" > "$out/cross.meta"
-      node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); fs.writeFileSync(process.argv[2], m.text ? m.text+"\n" : "");' "$out/cross.meta" "$out/cross.txt"
-    }
-    grok_cross
-    if [ ! -s "$out/cross.txt" ]; then
-      say "second judge returned nothing, retrying once ($idea $arm $n)"
-      printf '\n--- retry ---\n' >> "$out/cross.err"
-      grok_cross
-    fi
-    if [ ! -s "$out/cross.txt" ]; then
-      local why
-      why=$(node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(m.reason);' "$out/cross.meta")
-      mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}"
-      say "second judge still empty ($idea $arm $n). Recorded as not cross-judged."
-    else
-      node "$BENCH/lib/judge.cjs" grade "$gold" "$out/cross.txt" "$out/cross.json"
-    fi
-  fi
+  judge_report "$out" "$idea" "$arm" "$n"
   stamp_usage "$out" "$started"
 }
 
@@ -321,6 +359,109 @@ node -e '
 ' "$BENCH/lib/schedule.cjs" "$RES/plan.json" "$ARMS" "$RES/schedule.txt"
 say "Schedule: $(wc -l < "$RES/schedule.txt" | tr -d " ") runs."
 
+judge_report() { # out idea arm n. Replaces the judge files. Leaves report.json and score.json.
+  local out=$1 idea=$2 arm=$3 n=$4
+  local gold=$BENCH/ideas/$idea/gold.json
+  rm -f "$out/judge.txt" "$out/judge.err" "$out/judge.json" "$out/judge.md" \
+    "$out/cross.txt" "$out/cross.raw" "$out/cross.json" "$out/cross.meta" "$out/cross.err" "$out/judge-grok.md"
+  node "$BENCH/lib/judge.cjs" prompt "$gold" "$out/report.json" "$out/judge.md"
+  say "judge $idea $arm $n ($JUDGE_MODEL)"
+  if ! with_timeout "$JUDGE_TIMEOUT" agy -p "$(cat "$out/judge.md")" --output-format text --print-timeout "${JUDGE_TIMEOUT}s" \
+      --disable-slash-commands --mode plan --dangerously-skip-permissions --model "$JUDGE_MODEL" < /dev/null > "$out/judge.txt" 2>"$out/judge.err"; then
+    mark "$out/judge.json" ERROR "primary judge failed" "$JUDGE_MODEL"
+  else
+    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/judge.txt" "$out/judge.json" "$JUDGE_MODEL"
+  fi
+  local auth
+  auth=$(cat "$out/judge.txt" "$out/judge.err" 2>/dev/null | node "$BENCH/lib/validity.cjs" auth || true)
+  if [ -n "$auth" ]; then
+    mark "$out/judge.json" INVALID "$auth" "$JUDGE_MODEL"
+    invalid_run "primary judge $idea $arm $n: $auth"
+    return 0
+  fi
+  if [ "$CROSSCHECK" != 1 ]; then return 0; fi
+  { printf '%s\n\n' 'You have no tools. Do not browse, and do not ask a question. Reply with the JSON object the prompt asks for.'; cat "$out/judge.md"; } > "$out/judge-grok.md"
+  : > "$out/cross.err"
+  grok_cross() {
+    local code=0
+    with_timeout "$CROSS_TIMEOUT" grok --prompt-file "$out/judge-grok.md" "${GROK_QUIET[@]}" > "$out/cross.raw" 2>>"$out/cross.err" || code=$?
+    node "$BENCH/lib/grok-text.cjs" "$out/cross.raw" "$code" > "$out/cross.meta"
+    node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); fs.writeFileSync(process.argv[2], m.text ? m.text+"\n" : "");' "$out/cross.meta" "$out/cross.txt"
+  }
+  grok_cross
+  if [ ! -s "$out/cross.txt" ]; then
+    say "second judge returned nothing, retrying once ($idea $arm $n)"
+    printf '\n--- retry ---\n' >> "$out/cross.err"
+    grok_cross
+  fi
+  auth=$(cat "$out/cross.err" "$out/cross.raw" "$out/cross.txt" 2>/dev/null | node "$BENCH/lib/validity.cjs" auth || true)
+  if [ -n "$auth" ]; then
+    mark "$out/cross.json" INVALID "$auth" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
+    invalid_run "second judge $idea $arm $n: $auth"
+    return 0
+  fi
+  if [ ! -s "$out/cross.txt" ]; then
+    local why
+    why=$(node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(m.reason);' "$out/cross.meta")
+    mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
+    say "second judge still empty ($idea $arm $n). Recorded as not cross-judged."
+  else
+    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/cross.txt" "$out/cross.json" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
+  fi
+}
+
+if [ -n "${REUSE_FROM:-}" ] && [ "${PILOT:-}" != 1 ]; then
+  HCOMMIT=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "unknown")
+  node "$BENCH/lib/reuse.cjs" copy "$REUSE_FROM/results" "$RES" "$HCOMMIT" "$ARMS" "$SINGLE_MODEL" || die "Could not reuse runs from $REUSE_FROM."
+  while read -r idea arm n syc; do
+    [ -n "$idea" ] || continue
+    [ -f "$RES/STOP" ] && break
+    suffix=""
+    [ "$syc" = syc ] && suffix="-syc"
+    say "rejudge reused $idea $arm $n (recorded judge model is not $JUDGE_MODEL / $(cross_expect))"
+    judge_report "$RES/$idea/$arm-$n$suffix" "$idea" "$arm" "$n"
+  done < <(node "$BENCH/lib/reuse.cjs" list-rejudge "$RES" "$JUDGE_MODEL" "$(cross_expect)")
+fi
+
+rejudge_cross() { # out idea arm n
+  local out=$1 idea=$2 arm=$3 n=$4
+  local gold=$BENCH/ideas/$idea/gold.json
+  if [ ! -s "$out/judge.md" ]; then
+    node "$BENCH/lib/judge.cjs" prompt "$gold" "$out/report.json" "$out/judge.md"
+  fi
+  if [ "$CROSSCHECK" != 1 ]; then return 0; fi
+  { printf '%s\n\n' 'You have no tools. Do not browse, and do not ask a question. Reply with the JSON object the prompt asks for.'; cat "$out/judge.md"; } > "$out/judge-grok.md"
+  : > "$out/cross.err"
+  rm -f "$out/cross.txt" "$out/cross.raw" "$out/cross.json" "$out/cross.meta"
+  grok_once() {
+    local code=0
+    with_timeout "$CROSS_TIMEOUT" grok --prompt-file "$out/judge-grok.md" "${GROK_QUIET[@]}" > "$out/cross.raw" 2>>"$out/cross.err" || code=$?
+    node "$BENCH/lib/grok-text.cjs" "$out/cross.raw" "$code" > "$out/cross.meta"
+    node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); fs.writeFileSync(process.argv[2], m.text ? m.text+"\n" : "");' "$out/cross.meta" "$out/cross.txt"
+  }
+  grok_once
+  if [ ! -s "$out/cross.txt" ]; then
+    say "second judge returned nothing, retrying once ($idea $arm $n)"
+    printf '\n--- retry ---\n' >> "$out/cross.err"
+    grok_once
+  fi
+  local auth
+  auth=$(cat "$out/cross.err" "$out/cross.raw" "$out/cross.txt" 2>/dev/null | node "$BENCH/lib/validity.cjs" auth || true)
+  if [ -n "$auth" ]; then
+    mark "$out/cross.json" INVALID "$auth" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
+    invalid_run "second judge $idea $arm $n: $auth"
+    return 0
+  fi
+  if [ ! -s "$out/cross.txt" ]; then
+    local why
+    why=$(node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(m.reason);' "$out/cross.meta")
+    mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
+    say "second judge still empty ($idea $arm $n). Recorded as not cross-judged."
+  else
+    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/cross.txt" "$out/cross.json" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
+  fi
+}
+
 trap 'echo; echo "Stopped. The same command resumes."; kill $(jobs -p) 2>/dev/null; rm -rf "$LOCK"; exit 130' INT TERM
 
 while read -r idea arm n syc; do
@@ -332,9 +473,28 @@ done < "$RES/schedule.txt"
 wait
 
 echo
+if [ "${PILOT:-}" = 1 ]; then
+  node "$BENCH/lib/reuse.cjs" pilot-report "$RES" "$TASKS"
+  exit $?
+fi
+if [ -f "$RES/INVALID.txt" ]; then
+  node "$BENCH/lib/summarize.cjs" "$RES" "$ROOT/summary.md" || true
+  echo "This run is invalid. $ROOT/summary.md is not a result. Start again in a fresh directory."
+  exit 1
+fi
 if node "$BENCH/lib/summarize.cjs" "$RES" "$ROOT/summary.md"; then
   echo "Summary: $ROOT/summary.md"
   echo "No numbers in that file were written by hand."
 else
-  echo "summary.md was not written. Every planned run has to finish first. The same command resumes."
+  rc=$?
+  if [ "$rc" = 3 ]; then
+    echo "This run is invalid. $ROOT/summary.md is not a result. Start again in a fresh directory."
+    exit 1
+  fi
+  if [ "$rc" = 2 ]; then
+    echo "summary.md was not written. Every planned run has to finish first. The same command resumes."
+    exit 0
+  fi
+  echo "summary.md was not written. The results directory is unchanged. This was a harness error, not an invalid benchmark."
+  exit 1
 fi

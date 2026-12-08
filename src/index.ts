@@ -37,7 +37,8 @@ export * from './review/preflight.js';
 export * from './polish/prompts.js';
 export * from './polish/polish.js';
 export {
-  type VetDecision, type VetCompetitor, type VetPredecessor, type VetVerdict, type VetReport,
+  type VetDecision, type VetPoint, type IdeaBreakdown, type VetCompetitor, type VetPredecessor, type VetVerdict, type VetReport,
+  VET_SECTION_HEADINGS, VET_RESEARCH_HEADINGS,
   extractJsonObject, parseVetReport, renderVetMarkdown
 } from './vet/schema.js';
 export { VET_SYSTEM_PROMPT, researchPrompt, type LabeledReport } from './vet/prompts.js';
@@ -45,3 +46,14 @@ export {
   type VetSeat, DEFAULT_VET_RESEARCHERS, DEFAULT_VET_MERGER, VET_TIMEOUT_SECONDS,
   type ResearcherResult, type VetResult, type VetOptions, runVet
 } from './vet/vet.js';
+export { preflightVet, formatPreflightFailures, type VetPreflightFailure } from './vet/preflight.js';
+export {
+  confirmSeats, formatSeatTable, formatConfirmFailure, confirmedSeats, stampResolvedModels, rememberResolvedModels,
+  resolveUnseatedFailover, requireResolvedSeats, seatSpecsForRepo,
+  resolveLatestLive, parseModelList, parseServedModel, judgeIdentity, MODEL_PROBE_PROMPT,
+  type SeatSpec, type SeatRow
+} from './seats/confirm.js';
+export {
+  LATEST_MODEL, isLatestRequest, resolveLatest, defaultMarker, mapServedToListed,
+  type LatestResolution
+} from './seats/latest.js';

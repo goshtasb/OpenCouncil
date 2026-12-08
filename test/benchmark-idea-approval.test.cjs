@@ -11,7 +11,9 @@ const { schedule } = require(path.join(bench, 'lib', 'schedule.cjs'));
 const { scoreReport } = require(path.join(bench, 'lib', 'score.cjs'));
 const { sameName } = require(path.join(bench, 'lib', 'names.cjs'));
 const { judgePrompt, grade } = require(path.join(bench, 'lib', 'judge.cjs'));
-const { summaryReady } = require(path.join(bench, 'lib', 'summarize.cjs'));
+const { summaryReady, summarize } = require(path.join(bench, 'lib', 'summarize.cjs'));
+const { paymentOrAuth, councilSeatReport, seatCompleteness } = require(path.join(bench, 'lib', 'validity.cjs'));
+const { pilotIdea, copyReused, crossFailed, reuseSection, judgeMismatch, runsToRejudge } = require(path.join(bench, 'lib', 'reuse.cjs'));
 const { minimumDetectableGap, minimumDetectableRateGap } = require(path.join(bench, 'lib', 'stats.cjs'));
 
 const ORDER = ['quibi-replay', 'moviepass-replay', 'juicero-replay', 'beepi-replay', 'rdio-replay', 'fingerstick-cancer', 'drone-coffee', 'vet-reminders', 'static-site-cli', 'sales-tax-api', 'dental-eligibility', 'startup-cards'];
@@ -122,8 +124,20 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   const sh = fs.readFileSync(path.join(bench, 'run.sh'), 'utf8');
   const commands = sh.split('\n').filter(line => !/^\s*#/.test(line)).join('\n');
   assert.equal(/--tools none/.test(commands), false);
-  assert.match(sh, /claude-opus-5-5 opus/);
+  assert.match(sh, /claude-opus-5-5/);
+  assert.match(sh, /models\.cjs" live/);
+  assert.match(sh, /PIN_ANTIGRAVITY/);
+  assert.match(sh, /models: fresh\.models/);
   assert.match(sh, /council\.js" vet/);
+  assert.match(sh, /vet --preflight/);
+  assert.match(sh, /PARALLEL=\$\{PARALLEL:-1\}/);
+  assert.match(sh, /REUSE_FROM/);
+  assert.match(sh, /REJUDGE/);
+  assert.match(sh, /PILOT/);
+  assert.equal(sh.includes('PARALLEL=${PARALLEL:-2}'), false);
+  assert.equal(sh.includes('--allow-missing-seats'), false);
+  assert.match(sh, /INVALID\.txt/);
+  assert.match(sh, /validity\.cjs/);
   assert.match(sh, /CROSS_TIMEOUT:-\$\{CROSS_TIMEOUT:-900\}|CROSS_TIMEOUT=\$\{CROSS_TIMEOUT:-900\}/);
   assert.match(sh, /--output-format json/);
   assert.match(sh, /--max-turns 12/);
@@ -131,10 +145,180 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   assert.match(sh, /RUNS_COUNCIL=\$\{RUNS_COUNCIL:-3\}/);
   assert.match(sh, /RUNS_SINGLE=\$\{RUNS_SINGLE:-3\}/);
   const readme = fs.readFileSync(path.join(bench, 'README.md'), 'utf8');
-  assert.match(readme, /has not been run/);
+  assert.match(readme, /is not a result/);
+  assert.match(readme, /gemini-4-neon-high/);
+  assert.match(readme, /grok-4\.6-build/);
+  assert.doesNotMatch(sh, /JUDGE_CANDIDATES=/);
+  assert.doesNotMatch(sh, /gemini-4-neon-xhigh/);
+  assert.doesNotMatch(sh, /GROK_JUDGE_MODEL:-grok-4\.6-build/);
+  assert.match(sh, /-m "\$GROK_JUDGE_MODEL"/);
+  assert.match(sh, /list-rejudge/);
+  assert.match(sh, /PILOT:-\}" = 1 \]; then return 0/);
+  assert.match(sh, /REUSE_FROM:-\}" \] && \[ "\$\{PILOT:-\}" != 1 \]/);
+  assert.match(sh, /rc" = 3/);
   assert.match(readme, /43\.2/);
   assert.match(readme, /29\.8/);
   assert.match(readme, /arxiv\.org\/abs\/2506\.11763/);
   const round1 = fs.readFileSync(path.join(root, 'benchmarks', 'polish-critique-2026-12', 'run.sh'), 'utf8');
   assert.match(round1, /claude-opus-5-5 opus/);
+});
+
+test('a council run missing a seat, or a judge 402, is invalid and is not a scored summary', () => {
+  assert.equal(paymentOrAuth('HTTP 402 Payment Required'), '402 Payment Required');
+  assert.equal(paymentOrAuth('Quibi shut down in 2020'), '');
+  const partial = councilSeatReport({
+    researchers: [
+      { name: 'Claude (opus)', report: { verdict: { decision: 'no-go' } } },
+      { name: 'Gemini (gemini-4-neon)', error: 'does not offer model "gemini-4-argon-high"' },
+      { name: 'Grok (grok-4.6)', error: '402 Payment Required' }
+    ]
+  }, '');
+  assert.equal(partial.ok, false);
+  assert.equal(partial.answered, 1);
+  const full = councilSeatReport({
+    researchers: [1, 2, 3].map(i => ({ name: 's' + i, report: { verdict: { decision: 'go' } } }))
+  }, '');
+  assert.equal(full.ok, true);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-invalid-'));
+  const plan = { lines: ['quibi-replay council 1', 'quibi-replay single 1'] };
+  fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+  const council = path.join(dir, 'quibi-replay', 'council-1');
+  const single = path.join(dir, 'quibi-replay', 'single-1');
+  fs.mkdirSync(council, { recursive: true });
+  fs.mkdirSync(single, { recursive: true });
+  fs.writeFileSync(path.join(council, 'seats.json'), JSON.stringify({ expected: 3, answered: 1 }));
+  fs.writeFileSync(path.join(single, 'seats.json'), JSON.stringify({ expected: 1, answered: 1 }));
+  fs.writeFileSync(path.join(council, 'score.json'), JSON.stringify({ status: 'OK', gold: 'no-go', falseApprove: false, predecessorRecall: 1, competitorRecall: 1, urlHallucinationRate: 0, verdictExact: true, falseReject: null }));
+  fs.writeFileSync(path.join(single, 'score.json'), JSON.stringify({ status: 'OK', gold: 'no-go', falseApprove: false, predecessorRecall: 1, competitorRecall: 1, urlHallucinationRate: 0, verdictExact: true, falseReject: null }));
+  assert.match(seatCompleteness(dir), /Seat completeness: council 0\/1 complete, single 1\/1 complete/);
+  fs.writeFileSync(path.join(dir, 'INVALID.txt'), 'council quibi-replay 1 is missing a seat: Gemini\n');
+  assert.throws(() => summarize(dir), err => {
+    assert.match(err.invalid, /This run is invalid/);
+    assert.match(err.invalid, /is not a result/);
+    assert.match(err.invalid, /Seat completeness: council 0\/1 complete, single 1\/1 complete/);
+    assert.equal(err.invalid.includes('False-approve'), false);
+    return true;
+  });
+});
+
+test('a pilot picks a no-go idea with predecessors, and a single arm can be reused without an empty report', () => {
+  assert.equal(pilotIdea(path.join(bench, 'ideas'), ORDER), 'quibi-replay');
+  const from = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-from-'));
+  const to = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-to-'));
+  const plan = { lines: ['quibi-replay council 1', 'quibi-replay single 1'] };
+  fs.writeFileSync(path.join(to, 'plan.json'), JSON.stringify(plan));
+  const src = path.join(from, 'quibi-replay', 'single-1');
+  fs.mkdirSync(src, { recursive: true });
+  fs.writeFileSync(path.join(src, 'report.json'), '{"verdict":{"decision":"no-go"}}\n');
+  fs.writeFileSync(path.join(src, 'score.json'), JSON.stringify({ status: 'OK' }));
+  fs.writeFileSync(path.join(src, 'cross.err'), '402 Payment Required\n');
+  fs.writeFileSync(path.join(from, 'commit.txt'), 'abc123\n');
+  assert.equal(crossFailed(src), true);
+  const copied = copyReused(from, to, 'council', 'def456');
+  assert.equal(copied.runs.length, 1);
+  assert.equal(copied.sourceCommit, 'abc123');
+  assert.equal(fs.readFileSync(path.join(to, 'quibi-replay', 'single-1', 'report.json'), 'utf8').includes('no-go'), true);
+  const blocked = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-block-'));
+  fs.writeFileSync(path.join(blocked, 'plan.json'), JSON.stringify(plan));
+  assert.throws(() => copyReused(from, blocked, 'council', 'def456', 'claude-opus-9'), /claude-opus-5-5/);
+  const kept = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-kept-'));
+  fs.writeFileSync(path.join(kept, 'plan.json'), JSON.stringify(plan));
+  assert.equal(copyReused(from, kept, 'council', 'def456', 'claude-opus-5-5').runs.length, 1);
+  assert.match(reuseSection(to), /Reused single from/);
+  assert.match(reuseSection(to), /abc123/);
+  assert.match(reuseSection(to), /def456/);
+  const empty = path.join(from, 'quibi-replay', 'single-2');
+  fs.mkdirSync(empty, { recursive: true });
+  fs.writeFileSync(path.join(empty, 'report.json'), '');
+  const plan2 = { lines: ['quibi-replay single 2'] };
+  const to2 = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-to2-'));
+  fs.writeFileSync(path.join(to2, 'plan.json'), JSON.stringify(plan2));
+  assert.throws(() => copyReused(from, to2, 'council', 'def456'), /non-empty report/);
+  const copiedDir = path.join(to, 'quibi-replay', 'single-1');
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').primary, true);
+  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 1);
+  fs.writeFileSync(path.join(copiedDir, 'judge.json'), JSON.stringify({ status: 'OK', model: 'gemini-4-neon-high' }));
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6-build' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').primary, false);
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, false);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.7' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build-fast' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build' }));
+  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 0);
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-xhigh', 'grok-4.6').primary, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'NOT_CROSS_JUDGED', model: 'grok-4.6', served: 'grok-4.6-build', error: 'empty output' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, false);
+  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 0);
+});
+
+test('a grade records the judge model, and a summary refuses arms graded by different ids', () => {
+  const { grokText } = require(path.join(bench, 'lib', 'grok-text.cjs'));
+  const graded = grade({ failedPredecessors: [] }, '{"reasons":[],"unsupported":[],"newCompetitors":[]}', 'gemini-4-neon-high');
+  assert.equal(graded.model, 'gemini-4-neon-high');
+  assert.equal(graded.served, undefined);
+  assert.equal(grade({ failedPredecessors: [] }, '{"reasons":[]}').model, undefined);
+  const crossed = grade({ failedPredecessors: [] }, '{"reasons":[],"unsupported":[],"newCompetitors":[]}', 'grok-4.6', 'grok-4.6-build');
+  assert.equal(crossed.model, 'grok-4.6');
+  assert.equal(crossed.served, 'grok-4.6-build');
+  assert.equal(grokText('{"text":"ok","model":"grok-4.6-build"}').served, 'grok-4.6-build');
+  const score = { status: 'OK', gold: 'go', falseApprove: null, predecessorRecall: null, competitorRecall: 1, urlHallucinationRate: 0, verdictExact: true, falseReject: false };
+  function lay(dir, arm, model, crossModel, served) {
+    const run = path.join(dir, 'startup-cards', arm + '-1');
+    fs.mkdirSync(run, { recursive: true });
+    fs.writeFileSync(path.join(run, 'score.json'), JSON.stringify(score));
+    fs.writeFileSync(path.join(run, 'judge.json'), JSON.stringify({ status: 'OK', model }));
+    const cross = { status: 'OK', model: crossModel };
+    if (served) cross.served = served;
+    fs.writeFileSync(path.join(run, 'cross.json'), JSON.stringify(cross));
+  }
+  const same = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-same-'));
+  fs.writeFileSync(path.join(same, 'plan.json'), JSON.stringify({
+    lines: ['startup-cards council 1', 'startup-cards single 1'],
+    models: {
+      council: { chief_engineer: { id: 'opus', served: 'claude-opus-5-5' } },
+      single: { id: 'claude-opus-5-5' },
+      judge: { id: 'gemini-4-neon-high' },
+      cross: { id: 'grok-4.6', served: 'grok-4.6-build' }
+    }
+  }));
+  lay(same, 'council', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.6-build');
+  lay(same, 'single', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.6-build');
+  const text = summarize(same);
+  assert.match(text, /## Resolved models/);
+  assert.match(text, /Single arm: claude-opus-5-5/);
+  assert.match(text, /Cross judge: grok-4\.6 \(served grok-4\.6-build\)/);
+  assert.match(text, /\| startup-cards council-1 \| gemini-4-neon-high \| grok-4\.6 \(served grok-4\.6-build\) \|/);
+  assert.match(text, /\| startup-cards single-1 \| gemini-4-neon-high \| grok-4\.6 \(served grok-4\.6-build\) \|/);
+  const drifted = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-drift-'));
+  fs.writeFileSync(path.join(drifted, 'plan.json'), JSON.stringify({ lines: ['startup-cards council 1', 'startup-cards single 1'] }));
+  lay(drifted, 'council', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.7');
+  lay(drifted, 'single', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.7');
+  assert.throws(() => summarize(drifted), err => {
+    assert.match(err.invalid, /served grok-4\.7/);
+    assert.equal(err.invalid.includes('False-approve'), false);
+    return true;
+  });
+  const mixed = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-mix-'));
+  fs.writeFileSync(path.join(mixed, 'plan.json'), JSON.stringify({ lines: ['startup-cards council 1', 'startup-cards single 1'] }));
+  lay(mixed, 'council', 'gemini-4-neon-high', 'grok-4.6-build');
+  lay(mixed, 'single', 'gemini-4-neon-xhigh', 'grok-4.6');
+  assert.throws(() => summarize(mixed), err => {
+    assert.match(err.invalid, /not a result/);
+    assert.match(err.invalid, /gemini-4-neon-high/);
+    assert.match(err.invalid, /gemini-4-neon-xhigh/);
+    assert.match(err.invalid, /grok-4\.6-build/);
+    assert.match(err.invalid, /grok-4\.6/);
+    assert.equal(err.invalid.includes('False-approve'), false);
+    return true;
+  });
+  const { spawnSync } = require('child_process');
+  const mixedRun = spawnSync(process.execPath, [path.join(bench, 'lib', 'summarize.cjs'), mixed, path.join(mixed, 'summary.md')], { encoding: 'utf8' });
+  assert.equal(mixedRun.status, 3);
+  const crashed = spawnSync(process.execPath, [path.join(bench, 'lib', 'summarize.cjs'), fs.mkdtempSync(path.join(os.tmpdir(), 'idea-empty-'))], { encoding: 'utf8' });
+  assert.equal(crashed.status, 1);
 });

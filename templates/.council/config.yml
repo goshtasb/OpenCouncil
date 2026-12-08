@@ -27,17 +27,17 @@ council:
 seats:
   lead_pm:
     provider: "antigravity"
-    model: "gemini-4-argon-high"    # `agy models` lists valid ids
+    model: "latest"                 # resolved at the start of each command; `agy models` must list one newest family
     persona: ".council/personas/lead-pm.md"
 
   chief_engineer:
     provider: "claude-code"
-    model: "opus"                   # Claude Code alias; any id accepted by `claude --model`
+    model: "latest"                 # resolved to the newest Opus (`opus` when the CLI lists aliases)
     persona: ".council/personas/chief-engineer.md"
 
   chief_architect:
     provider: "grok-cli"
-    model: "grok-4.6"               # `grok models` lists valid ids
+    model: "latest"                 # resolved from `grok models`; a served `<id>-build` still confirms
     persona: ".council/personas/chief-architect.md"
 
 # Harness Verification Gates

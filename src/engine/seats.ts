@@ -11,6 +11,7 @@ import { SeatName } from '../utils/prompts.js';
 import { SessionManager } from './session.js';
 import { logger } from '../utils/logger.js';
 import { DEFAULT_MODELS } from '../setup.js';
+import { isLatestRequest } from '../seats/latest.js';
 
 export const SEATS_FILE = 'seats.json';
 
@@ -69,6 +70,9 @@ export function describeSeatError(err: any): { kind: SeatErrorKind; reason: stri
   const tail = (lastLine(output) || lastLine(message.replace(/<command>/g, ''))).slice(0, 160);
   if (err?.timedOut) return { kind: 'timeout', reason: 'timed out' };
   if (/\b429\b|quota|rate.?limit|resource.?exhausted|usage limit|limit reached|out of credits/i.test(text)) return { kind: 'quota', reason: `hit its usage limit${tail ? ` (${tail})` : ''}` };
+  // 402 is the CLI's own payment failure. It counts on stderr or a short message, not inside a long answer.
+  const payment = `${typeof err?.stderr === 'string' ? err.stderr : ''}\n${typeof err?.shortMessage === 'string' ? err.shortMessage : ''}\n${message.length < 400 ? message : ''}`;
+  if (/\b402\b|payment required/i.test(payment)) return { kind: 'quota', reason: `hit its usage limit${tail ? ` (${tail})` : ''}` };
   if (/max(imum)?[ _-]?turns/i.test(text)) return { kind: 'max-turns', reason: `stopped at its turn limit${tail ? ` (${tail})` : ''}` };
   // Only what a CLI prints about its own login counts, so a model's text about logins never drops the provider.
   // stdout can hold model text, so it counts only for Claude Code's own login lines, and only when stdout is that short
@@ -95,6 +99,25 @@ export function failoverModel(provider: string, seat: SeatName, defaults: Record
 export function failoverModels(provider: string, seat: SeatName, defaults: Record<string, string>): string[] {
   if (provider === 'claude-code') return seat === 'chief_engineer' ? ['opus', 'sonnet'] : ['sonnet', 'opus'];
   return [defaults[provider] || ''];
+}
+
+/**
+ * The id a failover may actually pass to a CLI. `latest` is not an id. Prefer the id resolved for
+ * that provider at the start of the command, then the concrete id already on one of its seats.
+ * When neither is known, return null so the word `latest` is never sent.
+ */
+export function failoverId(config: { council?: { resolved_models?: Record<string, string> }; seats: Record<string, { provider: string; model: string }> }, provider: string, model: string): string | null {
+  if (!isLatestRequest(model)) return model;
+  const known = config.council?.resolved_models?.[provider];
+  if (known && !isLatestRequest(known)) return known;
+  for (const assigned of Object.values(config.seats)) {
+    if (assigned && assigned.provider === provider && assigned.model && !isLatestRequest(assigned.model)) return assigned.model;
+  }
+  return null;
+}
+
+export function failoverCandidate(seats: Record<string, { provider: string; model: string }>, provider: string, model: string): string | null {
+  return failoverId({ seats }, provider, model);
 }
 
 function recordPath(sessions: SessionManager, sessionId: string): string {
@@ -143,7 +166,13 @@ function nextProvider(config: CouncilConfig, seat: SeatName, record: SeatsRecord
     try { adapter = getAdapter(provider); } catch { continue; }
     if (needsNoTools && adapter.canDisableTools === false) continue;
     // The seat's own provider is retried only on a model it knows by name, never on an empty default.
-    const model = failoverModels(provider, seat, defaults).find(m => (provider !== current || m) && !isDropped(record, provider, m));
+    // `latest` is replaced by the id already resolved for that provider, or skipped.
+    const model = failoverModels(provider, seat, defaults)
+      .flatMap(candidate => {
+        const resolved = failoverId(config, provider, candidate);
+        return resolved === null ? [] : [resolved];
+      })
+      .find(m => (provider !== current || m) && !isDropped(record, provider, m));
     if (model !== undefined) return { provider, model };
   }
   return null;

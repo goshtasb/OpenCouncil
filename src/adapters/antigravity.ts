@@ -3,14 +3,19 @@ import { AgentAdapter, AgentRunOptions, requireOutput, withPreamble } from './ba
 import { AcpAdapter, AcpConfigOption, AcpPermissionAsk, AcpStartError, allowsResearchAsk } from './acp.js';
 import { isReadOnlyCommand } from './readonly-command.js';
 
-/** The model `council init` writes for an Antigravity seat. `agy models` lists what the installed CLI offers. */
-export const ANTIGRAVITY_DEFAULT_MODEL = 'gemini-4-argon-high';
+/**
+ * The concrete id a retired Antigravity pin is retried on once.
+ * Seat config uses `latest`, which is resolved before a run. This constant is only the retry
+ * target for `gemini-3.1-pro-high` and `gemini-4-argon-high`, whose rejection text is display
+ * names rather than ids, so it cannot be resolved from that text.
+ */
+export const ANTIGRAVITY_DEFAULT_MODEL = 'gemini-4-neon-high';
 
 /**
  * Model ids earlier releases wrote into config.yml that current `agy` builds no longer offer.
  * A seat still set to one of these is retried once on the default instead of failing the session.
  */
-export const RETIRED_ANTIGRAVITY_MODELS = new Set(['gemini-3.1-pro-high']);
+export const RETIRED_ANTIGRAVITY_MODELS = new Set(['gemini-3.1-pro-high', 'gemini-4-argon-high']);
 
 /** Thrown when `agy` rejects the configured model. The message names the model and the fix, not agy's raw dump. */
 export class AntigravityModelError extends Error {
@@ -47,8 +52,8 @@ const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/
 
 /**
  * Maps a seat's model to the config options `agy acp` takes. The CLI names a model with its thinking
- * level ("gemini-4-argon-high", or the display name "Gemini 4 Argon (High)"); over ACP agy offers the
- * model ("gemini-4-argon") and the level ("thought_level": "high") as two options. Names are compared
+ * level ("gemini-4-neon-high", or a display name such as "Gemini 4 Neon (High)"); over ACP agy offers the
+ * model ("gemini-4-neon") and the level ("thought_level": "high") as two options. Names are compared
  * ignoring case and punctuation, so "Claude Opus 5.5 (High)" finds "claude-opus-5-5". Throws an
  * AntigravityModelError, listing what agy offers, for a model it does not offer.
  */

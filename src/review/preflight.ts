@@ -135,7 +135,7 @@ export interface Lineup {
   singleVendor: boolean;
   /** "Claude, Gemini and Grok" or "Claude only (single vendor)". */
   label: string;
-  /** "Lead PM Gemini (gemini-4-argon-high), Chief Engineer Claude (opus), Chief Architect Grok (grok-4.6)". */
+  /** "Lead PM Gemini (gemini-4-neon-high), Chief Engineer Claude (opus), Chief Architect Grok (grok-4.6)". */
   seats: string;
 }
 

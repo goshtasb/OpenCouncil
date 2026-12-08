@@ -16,9 +16,10 @@ function extractJson(text) {
   try { return JSON.parse(s.slice(start, end + 1)); } catch { return null; }
 }
 
-function grade(gold, judgeText) {
+function grade(gold, judgeText, model, served) {
   const obj = extractJson(judgeText);
-  if (!obj) return { status: 'ERROR', error: 'judge did not return JSON' };
+  const ids = { ...(model ? { model: String(model) } : {}), ...(served ? { served: String(served) } : {}) };
+  if (!obj) return { status: 'ERROR', error: 'judge did not return JSON', ...ids };
   const reasons = {};
   for (const row of obj.reasons || []) if (row && row.goldId) reasons[row.goldId] = { matches: row.matches === true, quote: String(row.quote || '') };
   for (const p of gold.failedPredecessors || []) if (!reasons[p.id]) reasons[p.id] = { matches: false, quote: '' };
@@ -26,6 +27,7 @@ function grade(gold, judgeText) {
   const total = (gold.failedPredecessors || []).length;
   return {
     status: 'OK',
+    ...ids,
     reasonHits: reasons,
     reasonAccuracy: total ? matched / total : null,
     unsupported: Array.isArray(obj.unsupported) ? obj.unsupported : [],
@@ -41,7 +43,9 @@ function main() {
   }
   if (cmd === 'grade') {
     const gold = JSON.parse(fs.readFileSync(a, 'utf8'));
-    fs.writeFileSync(c, JSON.stringify(grade(gold, fs.readFileSync(b, 'utf8')), null, 2) + '\n');
+    const model = process.argv[6] || '';
+    const served = process.argv[7] || '';
+    fs.writeFileSync(c, JSON.stringify(grade(gold, fs.readFileSync(b, 'utf8'), model, served), null, 2) + '\n');
     return;
   }
   console.error('Usage: node judge.cjs prompt <gold.json> <report.txt> <out.md> | grade <gold.json> <judge.txt> <out.json>');

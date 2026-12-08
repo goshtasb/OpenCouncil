@@ -4,9 +4,9 @@ import * as path from 'path';
 import chalk from 'chalk';
 import { spawn, spawnSync } from 'child_process';
 import { REVIEW_DEBATE_ROUNDS, REVIEW_MAX_ROUNDS, REVIEW_MIN_ROUNDS, REVIEW_ROUNDS, ReviewResult, reviewConfig, runReview } from '../review/quick-review.js';
-import { describeLineup, formatChecks, lineupLines, preflight, readyProviders } from '../review/preflight.js';
-import { findConfigFile, loadConfig } from '../config.js';
-import { ProviderId } from '../setup.js';
+import { describeLineup, lineupLines } from '../review/preflight.js';
+import { findConfigFile } from '../config.js';
+import { confirmSeats, formatConfirmFailure, formatSeatTable, rememberResolvedModels, resolveUnseatedFailover, seatSpecsForRepo, stampResolvedModels } from '../seats/confirm.js';
 import { nothingFoundText, rulingNote } from '../replay/markdown-replay.js';
 import { resolveRepoRoot } from '../utils/paths.js';
 import { logger } from '../utils/logger.js';
@@ -39,14 +39,6 @@ function createGist(mdPath: string): string | null {
   return (r.stdout || '').trim().split('\n').pop() || null;
 }
 
-/** The models a project's .council/config.yml sets, per provider, so the setup check asks the ones the review will use. */
-function configuredModels(repo: string): Partial<Record<ProviderId, string>> | undefined {
-  if (!findConfigFile(repo)) return undefined;
-  const models: Partial<Record<ProviderId, string>> = {};
-  for (const seat of Object.values(loadConfig(repo).seats)) if (seat.model && !models[seat.provider as ProviderId]) models[seat.provider as ProviderId] = seat.model;
-  return models;
-}
-
 /** The one bold line under a review: the verdict, how long it took, and what it rests on. */
 export function outcomeLine(result: Pick<ReviewResult, 'verdict' | 'rounds'>, took: string, singleVendor: boolean): string {
   const rounds = `${result.rounds} round${result.rounds === 1 ? '' : 's'}`;
@@ -60,7 +52,7 @@ export function registerReviewCommands(program: Command, ctx: CliContext): void 
     .option('--base <ref>', 'Review the commits ahead of this ref instead of uncommitted changes (default: uncommitted, else ahead of origin/main)')
     .option('--debate', `Full debate: the Lead PM answers the objections and the seats argue for ${REVIEW_DEBATE_ROUNDS} rounds instead of 1 (slower, uses more of each plan)`)
     .option('--rounds <n>', `Round budget, ${REVIEW_MIN_ROUNDS} to ${REVIEW_MAX_ROUNDS} (default ${REVIEW_ROUNDS}, or ${REVIEW_DEBATE_ROUNDS} with --debate)`, (v: string) => (/^\d+$/.test(v) ? Number(v) : NaN))
-    .option('--no-check', 'Skip the setup check and treat every installed AI CLI as signed in')
+    .option('--no-check', 'Accepted for old commands. The model check still runs, and a review does not start until every seat\'s model is confirmed')
     .option('-o, --out <dir>', 'Also copy review.html and review.md into this directory')
     .option('--gist', 'Also put review.md in a secret GitHub gist (uses your gh CLI) and print its link')
     .option('--comment <file>', 'Also write the review as one pull request comment (Markdown, under GitHub\'s size limit) to this file')
@@ -79,17 +71,18 @@ export function registerReviewCommands(program: Command, ctx: CliContext): void 
       }
       const task = taskWords.join(' ').trim() || undefined;
       const rounds = options.rounds === undefined ? (options.debate ? REVIEW_DEBATE_ROUNDS : REVIEW_ROUNDS) : options.rounds;
-      let checks = null;
-      if (options.check) {
-        logger.info('Setup check: asking each AI CLI for a one-word reply...');
-        checks = await preflight({ models: configuredModels(repo) });
-        formatChecks(checks).forEach(line => console.log(line));
-      }
-      // With --no-check every installed CLI counts as ready, so config seats on a missing CLI still move up front.
-      const ready = new Set<string>(readyProviders(checks || await preflight({ ping: false })));
+      logger.info('Model check: confirming each seat\'s CLI version and exact model...');
+      const seatChecks = await confirmSeats(await seatSpecsForRepo(repo));
+      const seatTable = formatSeatTable(seatChecks);
+      console.log(seatTable);
+      if (seatChecks.some(row => row.status !== 'confirmed')) throw new Error(formatConfirmFailure(seatChecks, findConfigFile(repo)));
+      const ready = new Set<string>(seatChecks.map(row => row.provider));
       const { config, gates, notes } = await reviewConfig(repo, rounds, ready);
+      stampResolvedModels(config.seats, seatChecks);
+      rememberResolvedModels(config, seatChecks);
+      await resolveUnseatedFailover(config);
       const lineup = describeLineup(config.seats);
-      lineupLines({ seats: config.seats }, checks || undefined).forEach((line, i) => (i === 0 ? logger.info(`Seats: ${line}`) : logger.warn(line)));
+      lineupLines({ seats: config.seats }).forEach((line, i) => (i === 0 ? logger.info(`Seats: ${line}`) : logger.warn(line)));
       notes.forEach(n => logger.warn(n));
       const logins = describeSeatLogins(config.seats);
       logger.info(`Logins: ${logins.lines.join('; ')}`);
@@ -107,6 +100,8 @@ export function registerReviewCommands(program: Command, ctx: CliContext): void 
           }
         }
       });
+      const checked = `## Seat check\n\n${seatTable}\n\n`;
+      fs.writeFileSync(result.mdPath, checked + fs.readFileSync(result.mdPath, 'utf8'));
       let html = result.htmlPath;
       let md = result.mdPath;
       if (options.out) {

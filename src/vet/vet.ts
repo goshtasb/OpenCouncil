@@ -69,6 +69,15 @@ export interface VetOptions {
   timeoutSeconds?: number;
   random?: () => number;
   onProgress?: (line: string) => void;
+  /**
+   * Continue when a researcher gives no usable report. Off by default: a missing seat stops the run.
+   * When set, vet.md says the verdict was merged without every seat.
+   */
+  allowMissingSeats?: boolean;
+  /** Seats dropped before research, already named. Listed in vet.md when allowMissingSeats is set. */
+  dropped?: string[];
+  /** Markdown seat table from the model check. Written at the top of vet.md and into vet.json. */
+  seatTable?: string;
 }
 
 function errorText(err: any): string {
@@ -97,7 +106,8 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
   const id = `${stamp()}-${slug(text)}`;
   const dir = options.outDir || path.join(councilHome(), 'vet', id);
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'opencouncil-vet-'));
-  const gaps: string[] = [];
+  const gaps: string[] = [...(options.dropped || [])];
+  const allowMissingSeats = options.allowMissingSeats === true;
   let calls = 0;
   const run = async (seat: VetSeat, prompt: string): Promise<string> => {
     calls++;
@@ -123,8 +133,13 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
     }));
     for (const r of results) if (r.error) gaps.push(`${r.name} gave no usable report: ${r.error}`);
     const answered = results.filter(r => r.report && r.text);
+    const missing = results.filter(r => !r.report);
+    if (missing.length && !allowMissingSeats) {
+      writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps, allowMissingSeats, seatTable: options.seatTable || '' });
+      throw new Error(`A seat gave no usable report, so this vet stops. All three models have to take part.\n${missing.map(r => `  - ${r.name}: ${r.error}`).join('\n')}\nPass --allow-missing-seats to merge without that seat.`);
+    }
     if (!answered.length) throw new Error(`No researcher returned a verdict.\n${gaps.map(g => `  - ${g}`).join('\n')}`);
-    if (answered.length === 1) gaps.push(`Only ${answered[0].name} returned a verdict, so the merge rests on one report.`);
+    if (answered.length < results.length) gaps.push(`The merge is missing ${missing.map(r => r.name).join(', ')}.`);
 
     const order = shuffledOrder(answered.length, options.random);
     order.forEach((idx, i) => { answered[idx].label = criticLabel(i); });
@@ -135,17 +150,17 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
     try {
       merged = (await run(merger, synthesisPrompt(text, labeled))).trim();
     } catch (err) {
-      writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps: [...gaps, `${seatName(merger)} could not merge: ${errorText(err)}`] });
+      writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps: [...gaps, `${seatName(merger)} could not merge: ${errorText(err)}`], allowMissingSeats, seatTable: options.seatTable || '' });
       throw new Error(`${seatName(merger)} could not merge the reports: ${errorText(err)}. The reports are in ${dir}.`);
     }
     const report = parseVetReport(merged);
     if (!report) {
       gaps.push('The merged reply had no verdict in the required JSON. It is saved as written.');
-      writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report: null, calls, seconds: secondsSince(started), gaps });
+      writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report: null, calls, seconds: secondsSince(started), gaps, allowMissingSeats, seatTable: options.seatTable || '' });
       throw new Error(`The merged reply had no verdict in the required JSON. The raw reply is in ${dir}.`);
     }
     const seconds = secondsSince(started);
-    const mdPath = writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report, calls, seconds, gaps });
+    const mdPath = writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report, calls, seconds, gaps, allowMissingSeats, seatTable: options.seatTable || '' });
     return { id, dir, mdPath, researchers: results, merger, merged, report, calls, seconds, gaps };
   } finally {
     try { fs.rmSync(cwd, { recursive: true, force: true }); } catch { /* ignore */ }
@@ -159,16 +174,28 @@ function secondsSince(t: number): number {
 interface Saved {
   id: string; idea: string; researchers: ResearcherResult[]; merger: VetSeat;
   merged: string; report: VetReport | null; calls: number; seconds: number; gaps: string[];
+  allowMissingSeats: boolean;
+  seatTable: string;
 }
 
 function writeFiles(dir: string, r: Saved): string {
   fs.mkdirSync(dir, { recursive: true });
   const mdPath = path.join(dir, 'vet.md');
   const body = r.report ? renderVetMarkdown(r.report) : `# Idea verdict\n\nThe merger did not return the required JSON.\n\n${r.merged}\n`;
+  const degraded = r.allowMissingSeats
+    ? '**Degraded run.** `--allow-missing-seats` was set, so this verdict was merged without requiring every seat. Every seat that ran had its model confirmed.\n\n'
+    : '';
+  const seatTable = r.seatTable ? `## Seat check\n\n${r.seatTable}\n\n` : '';
   const gaps = r.gaps.length ? `**Gaps:**\n${r.gaps.map(g => `- ${g}`).join('\n')}\n\n` : '';
-  fs.writeFileSync(mdPath, `${body}${gaps}`, 'utf8');
+  fs.writeFileSync(mdPath, `${degraded}${seatTable}${body}${gaps}`, 'utf8');
+  for (const researcher of r.researchers) {
+    if (!researcher.report || !researcher.label) continue;
+    fs.writeFileSync(path.join(dir, `brief-${researcher.label}.md`), renderVetMarkdown(researcher.report), 'utf8');
+  }
   fs.writeFileSync(path.join(dir, 'vet.json'), JSON.stringify({
     id: r.id, idea: r.idea, merger: r.merger, calls: r.calls, seconds: r.seconds, gaps: r.gaps,
+    allowMissingSeats: r.allowMissingSeats,
+    seatTable: r.seatTable,
     report: r.report,
     researchers: r.researchers.map(x => ({ seat: x.seat, name: x.name, label: x.label, error: x.error, report: x.report, text: x.text })),
     merged: r.merged

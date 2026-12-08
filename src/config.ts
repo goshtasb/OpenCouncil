@@ -2,7 +2,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import yaml from 'js-yaml';
 import { CouncilConfig } from './types.js';
-import { ANTIGRAVITY_DEFAULT_MODEL } from './adapters/antigravity.js';
 
 export const DEFAULT_CONFIG: CouncilConfig = {
   version: 1,
@@ -27,17 +26,17 @@ export const DEFAULT_CONFIG: CouncilConfig = {
   seats: {
     lead_pm: {
       provider: 'antigravity',
-      model: ANTIGRAVITY_DEFAULT_MODEL,
+      model: 'latest',
       persona: '.council/personas/lead-pm.md'
     },
     chief_engineer: {
       provider: 'claude-code',
-      model: 'opus',
+      model: 'latest',
       persona: '.council/personas/chief-engineer.md'
     },
     chief_architect: {
       provider: 'grok-cli',
-      model: 'grok-4.6',
+      model: 'latest',
       persona: '.council/personas/chief-architect.md'
     }
   },

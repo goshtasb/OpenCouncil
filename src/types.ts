@@ -116,6 +116,8 @@ export interface CouncilConfig {
     seat_failover?: boolean;
     /** Providers that may take over a failed seat, in order of preference. */
     failover_providers?: string[];
+    /** Concrete ids `latest` resolved to in this process. Not stored in config.yml. */
+    resolved_models?: Record<string, string>;
     /** When the round budget runs out with objections still open, the Chief Architect rules on them before the run stops. `council review`'s quick mode turns it on. */
     final_arbitration?: boolean;
   };
