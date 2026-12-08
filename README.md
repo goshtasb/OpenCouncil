@@ -17,7 +17,7 @@ council polish --file idea.md --rebuttal
 ```
 
 [Vet an idea](#-vet-an-idea) •
-[Polish an idea](#-polish-an-idea) •
+[Polish a spec](#-polish-a-spec) •
 [Benchmarks](#-benchmarks) •
 [Why ideas, not code](#-why-ideas-not-code) •
 [The code council](#-the-code-council) •
@@ -26,7 +26,7 @@ council polish --file idea.md --rebuttal
 
 </div>
 
-Open Council is an idea council. `council vet` researches an idea on the live web — who already does this, who tried it and failed, and why — and returns a go, no-go, or conditional verdict. `council polish` critiques a spec and hands back a stronger draft, without voting. Claude, Gemini and Grok all take part. The [code council](#-the-code-council) (review a diff, build a change) is still here. On the measurements so far it [lost to one Claude agent](#-why-ideas-not-code).
+Open Council is an idea council. `council vet` is the primary use. Claude, Gemini and Grok each research an idea on the live web — who already does this, who tried it and failed, and why — and one seat merges the three reports into a go, no-go, or conditional verdict. There is no vote. `council polish` is secondary: it critiques a spec and hands back a stronger draft, with no web search and no vote. The [code council](#-the-code-council) (review a diff, build a change) is still here. On the measurements so far it [lost to one Claude agent](#-why-ideas-not-code).
 
 ## 🔍 Vet an idea
 
@@ -53,9 +53,15 @@ That is 4 calls on your own CLI subscriptions: three research calls and one merg
 
 ### Seats
 
-Claude (Claude Code), Gemini (Antigravity's `agy`) and Grok each research the idea. Every seat's model is `latest` unless you pin an id. At the start of a command, `latest` becomes one concrete id for that CLI, and the table shows `latest -> <id>`. A pinned id is used as written. Resolution prefers a default or latest marker the CLI prints. Otherwise it takes the highest version in the flagship family, skipping `fast`, `mini`, `lite`, and `low`. Gemini effort ids use the `-high` suffix of the newest family, not `-xhigh` (so one family listed as `gemini-4-neon-high` and `gemini-4-neon-xhigh` resolves to `gemini-4-neon-high`). Claude uses the newest Opus, which is the alias `opus` when `claude models` only prints names, and the probe then serves the concrete id (today `claude-opus-5-5`). Grok's bare `Default` line is probed with no `-m`; if that probe names nothing, the highest listed id wins (`grok-4.7` on a list of `grok-4.7`, `grok-4.7-build-fast`, `grok-4.6`, `grok-4.5`). Antigravity latest uses only `gemini-<version>-<family>-<effort>` ids, so an orchestrator id or a Claude id in `agy models` is not a Gemini family. A default the CLI marks wins: a marked effort id is used as written, and a marked `gemini-<version>-<family>` becomes that family's listed `-high`. A marked id that is neither stops the check and asks for a pin. With no marker, families at the same version are ordered by the first changelog line that is exactly `Added Gemini <version> <Family>` (the family name is the last word, so a feature line does not count). `agy changelog` on the Mac is newest-first, and that listing resolves to `gemini-4-neon-high`. If the changelog cannot be read or names none of those families, the check stops and asks you to pin an id. `council doctor` does not hand a failed seat to another provider. The product rule is that all three take part, and that a command does not start until each seat's exact model is confirmed. `council doctor` does only that check. It resolves `latest`, checks that the CLI lists the resolved id (`agy models` or `grok models`; `claude models` only when it prints model ids), and sends a one-word probe. A listing that is a sentence is ignored, and the probe identifies the model. The probe has to succeed, and the model the provider served has to be the configured id (a Claude alias such as `opus` may resolve to the concrete id the CLI reports). For the Grok seat only, a served id that is exactly `<configured>-build` confirms the configured id, and the table shows both. Any other mismatch still fails. A missing CLI, a model that is not offered, a served id that differs, or a 402 stops the command and names the seat. The same check runs before `council vet`, `council polish`, `council review`, `council build`, `council deliberate`, `council ask`, `council tiebreak`, `council architect-review`, `council signoff`, and `council run`. A failover provider that holds no seat is resolved then too, and it takes the seat on that id. There is no silent switch to another model. `--allow-missing-seats` can drop a seat from `council vet` or `council polish` after that check, and `vet.md` says so. It does not let an unconfirmed seat run. The default merger is Claude.
+Claude (Claude Code), Gemini (Antigravity's `agy`) and Grok each research the idea. There is no vote. One seat, Claude by default, merges the three briefs and writes the verdict. Each seat's model is `latest` unless you pin an id. At the start of the command, `latest` becomes one concrete id, and the table shows `latest -> <id>`. A pinned id is used as written. The check confirms the CLI will serve that id. It does not measure whether the verdict is right. Run `council doctor` to see which seats confirm before you vet an idea.
 
-**Planned.** The verdict is one seat's merge today, so a run started on this build matches the pre-registered idea-approval benchmark. It will become a majority vote of all three seats. Claude, Gemini and Grok will still all take part.
+Resolution prefers a default or latest marker the CLI prints. Otherwise it takes the highest version in the flagship family, skipping an id that has `fast`, `mini`, `lite`, or `low` as its own hyphen-segment.
+
+- **Claude.** The newest Opus. When `claude models` prints names and no concrete Opus id, that is the alias `opus`, and the one-word probe then reports the id the CLI served.
+- **Gemini.** Only `gemini-<version>-<family>-<effort>` ids count, so an orchestrator id or a Claude id in `agy models` is not a Gemini family. Effort ids use the `-high` suffix of the newest family, not `-xhigh`. A marked effort id is used as written. A marked `gemini-<version>-<family>` becomes that family's listed `-high`. A marked id that is neither stops the check and asks for a pin. With no marker, families at the same version are ordered by the first `agy changelog` line that is exactly `Added Gemini <version> <Family>` (the family name is the last word, so a feature line does not count). The changelog is read newest-first. If it cannot be read, or it names none of those families, the check stops and asks you to pin an id.
+- **Grok.** A bare `Default` line is probed with no `-m`. If that probe names a listed id, that id is used. Otherwise the highest listed `grok` id wins. A served id that is exactly `<configured>-build` still confirms the configured id, and the table shows both. Any other mismatch fails.
+
+`council doctor` resolves `latest`, checks that the CLI lists the resolved id (`agy models` or `grok models`; `claude models` only when it prints model ids), sends the probe, and prints the seat table. It does not start a vet, and it does not hand a failed seat to another provider. A missing CLI, a model the CLI does not offer, a served id that differs, or a 402 stops `council vet` and names the seat. The same check runs before `council polish` and before the code-council commands that call a seat. On those code-council commands, a failover provider that holds no seat is resolved too, so a later handoff does not send the word `latest`. `--allow-missing-seats` can drop a researcher from `council vet`, or a critic from `council polish`, after that check, and the write-up says so. A seat that still runs has to have passed the check. The merger has to pass it. The default merger is Claude (`claude-code=latest`).
 
 ### Set it up
 
@@ -89,14 +95,14 @@ Without `npm install -g .`, use `node bin/council.js vet …` from the clone.
 | `"<idea>"` | The idea as words after `vet` |
 | `-f, --file <path>` | Read the idea from a file (or pipe it on stdin). Up to 20,000 characters |
 | `--researchers <list>` | Who researches, each `provider[=model]`. Default `claude-code,antigravity,grok-cli` |
-| `--merger <seat>` | Who merges the three reports, `provider[=model]`. Default Claude (`claude-code=opus`) |
+| `--merger <seat>` | Who merges the three reports, `provider[=model]`. Default Claude (`claude-code=latest`), which resolves to the newest Opus before the merge |
 | `--preflight` | Confirm each seat's CLI version and exact model, print the seat table, then stop. No idea is researched |
 | `--allow-missing-seats` | Continue when a seat fails the model check or gives no usable report. `vet.md` says so. A seat that runs still has to pass the model check. Off by default |
 | `-o, --out <dir>` | Write `vet.md`, each research brief, and `vet.json` here instead of `~/.council/vet/<id>/` |
 
-## ✨ Polish an idea
+## ✨ Polish a spec
 
-`council polish` runs a raw idea (a pitch, a plan, a product spec, a paragraph from a chat) past Claude, Gemini and Grok and hands back one polished version. It needs no repository and sends nothing but the idea.
+`council polish` is the secondary command. `council vet` is the one that researches an idea and returns a verdict. Polish runs a raw spec (a pitch, a plan, a product spec, a paragraph from a chat) past Claude, Gemini and Grok and hands back one stronger draft. It does not search the web and it does not vote. It needs no repository and sends nothing but the text.
 
 1. **Blind pass:** each AI critiques and extends the idea on its own, without seeing the others: the strongest version of it, its weakest points, what to add, and the questions to answer before building. They have no tools and no web, only your text, and they mark facts about the world `[unverified]` (one call each).
 2. **One merge:** one model merges the critiques, which it sees only as Critic A, B and C in shuffled order. It keeps a strong point even if only one critic made it, and where the critics disagree it keeps both sides visible instead of voting them away (one call).
@@ -104,7 +110,7 @@ Without `npm install -g .`, use `node bin/council.js vet …` from the clone.
 
 That is 4 calls, or 7 with `--rebuttal`, on your own CLI subscriptions. There are no debate rounds, tie-breaks or sign-offs, because repeated rounds pull models toward agreeing with each other rather than toward better answers. The write-up lands in `~/.council/polish/<id>/polish.md` with four sections: **Polished idea**, **What changed**, **Disagreements** and **Open questions for you**, then the rebuttals, which AI was which letter, and each critique as written.
 
-Install is the same as [vet](#set-it-up). A critic whose CLI is missing sits out and the run goes on with the rest; the merger's CLI has to be installed.
+Install is the same as [vet](#set-it-up). By default a critic that fails the model check stops the run. `--allow-missing-seats` continues without that critic, and the write-up lists the gap. The merger still has to pass the model check.
 
 ### Run it
 
@@ -123,7 +129,8 @@ Without `npm install -g .`, use `node bin/council.js polish …` from the clone.
 | `-f, --file <path>` | Read the idea from a file (or pipe it on stdin). Up to 20,000 characters |
 | `--rebuttal` | Give each critic one reply to the merged version (one more call per critic) |
 | `--critics <list>` | Who critiques, each `provider[=model]`. Default `claude-code,antigravity,grok-cli`, for example `--critics claude-code,grok-cli=grok-4.6` |
-| `--merger <seat>` | Who merges, `provider[=model]`. Default Claude (`claude-code=opus`) |
+| `--merger <seat>` | Who merges, `provider[=model]`. Default Claude (`claude-code=latest`), which resolves to the newest Opus before the merge |
+| `--allow-missing-seats` | Continue when a critic fails the model check or gives no critique. The merger still has to pass the model check. Off by default |
 | `-o, --out <dir>` | Write `polish.md` and `polish.json` here instead of `~/.council/polish/<id>/` |
 
 ## 📉 Why ideas, not code
@@ -162,7 +169,7 @@ In both benchmarks the pre-registered Gemini model ran out of quota partway and 
 
 The run files are in [benchmarks/runs](benchmarks/runs/).
 
-Code has a ground truth: a bug is there or it isn't, and a test passes or fails. One strong agent that reads every file gets most of the way, and the extra seats mostly added text, rounds and cost. An idea has no test suite. There one model fails differently: it fills the gaps with confident, agreeable prose and skips the objection a skeptic would raise. A second and third independent opinion is what you want, and disagreement is the useful output, not a problem to settle. So `polish` keeps the three seats and drops the debate. The owner stopped using the council for code and now uses it only for polish (critiquing ideas). Polish has no benchmark, and it isn't in the 0.4.0 npm release (install from source).
+Code has a ground truth: a bug is there or it isn't, and a test passes or fails. One strong agent that reads every file gets most of the way, and the extra seats mostly added text, rounds and cost. An idea has no test suite. The owner stopped using the council for code. The primary use now is `council vet`: Claude, Gemini and Grok each research the idea on the live web, and one seat merges the three briefs into a go, no-go, or conditional verdict. `council polish` is secondary. It critiques a spec, with no web search and no vote, and hands back one draft. Neither command has a scored result in this repository, and neither is in the 0.4.0 npm release (install from source).
 
 ## 🧪 Does polish work?
 
@@ -178,7 +185,7 @@ It also handed back a bad idea. The merged version added a feature that doesn't 
 - **Every critic gets the same prompt.** You can't assign roles such as one for, one against and one judge. A debate written into the idea gets flattened by the fixed sections and the merge.
 - **The merger rewrites the pitch.** Good for polish, not for a ruling on specific questions.
 - **Claude critiques and merges by default**, so it may favor its own points even blind. `--merger` picks another model.
-- **Seats fail.** An expired login or an exhausted quota drops a critic, and the run goes on with the rest. The write-up lists who actually ran under **Gaps**. If the merge itself fails, the critiques are still saved.
+- **Seats can fail.** By default an expired login or an exhausted quota stops the run before any critique. With `--allow-missing-seats`, that critic is dropped and the run goes on with the rest. The write-up lists who actually ran under **Gaps**. If the merge itself fails, the critiques are still saved.
 - **Facts are unverified.** Market sizes and legal claims from the critics are guesses until you check them.
 - **It runs on your quota.** 4 to 7 calls per run on your own plans; nothing is billed to anyone else.
 
@@ -188,13 +195,13 @@ The code results are in [Why ideas, not code](#-why-ideas-not-code). The council
 
 Run files: [benchmarks/runs](benchmarks/runs/).
 
-Polish (critiquing ideas) has no benchmark. It isn't in the 0.4.0 npm release (install from source).
+Polish (spec critique) has no benchmark. It isn't in the 0.4.0 npm release (install from source).
 
-**Idea approval** ([pre-registration](benchmarks/idea-approval-2026-12/README.md)). `council vet` against one Opus 5.5 call on twelve ideas, scored on false approvals and on naming companies that tried the idea and failed. The Dec 7 run was invalid: the Gemini and Grok seats failed. A rerun is pending. No scores are in this repository.
+**Idea vetting** ([pre-registration](benchmarks/idea-approval-2026-12/README.md)). `council vet` against one Opus 5.5 call on twelve ideas, scored on false approvals and on naming companies that tried the idea and failed. The Dec 7 run was invalid: the Gemini and Grok seats failed. A rerun is pending. No scores are in this repository.
 
 ## 🧰 The code council
 
-Everything below is the original code council. It still works and is still on npm (`open-council-cli` 0.4.0). The owner stopped using it for code and now uses it only for polish (critiquing ideas). Read [Why ideas, not code](#-why-ideas-not-code) first: on the measurements so far, one Claude agent working alone found more and shipped better code, faster and for less.
+Everything below is the original code council. It still works and is still on npm (`open-council-cli` 0.4.0). The owner stopped using it for code. The primary use now is [`council vet`](#-vet-an-idea). Read [Why ideas, not code](#-why-ideas-not-code) first: on the measurements so far, one Claude agent working alone found more and shipped better code, faster and for less.
 
 ![The pixel office during a council: the Lead PM drafts, the Chief Engineer reviews, the Chief Architect rules, the seats take turns until sign-off, the human approves, the Chief Engineer implements](docs/office.gif)
 
@@ -250,9 +257,9 @@ With no `.council/config.yml`, the seats are the ones the installed CLIs can hol
 3. Three seats review it. The **Lead PM** writes down what the change claims to do. The **Chief Engineer** checks every claim against your code and objects with `file:line`. The **Chief Architect** rules on each objection: it stands (a defect that should block), it is minor (right, but it should not block), it needs a measurement, or it is overruled. With `--debate`, the Lead revises and the seats go back and forth, and the Architect rules again at the end. The seats read your project from a temporary checkout that is removed when the review ends.
 4. It prints the verdict, the strongest objections and a line you can paste anywhere. The verdict is **PASS** when nothing that blocks is left (minor notes may be), and **CHANGES REQUESTED** when an objection stands, needs a measurement, or was never ruled on. Blocking objections come first; minor notes are listed after them and say they don't block. It also writes two files: `review.html`, one self-contained page, and `review.md`, ready for a gist or a pull request comment. The page opens in your browser when you run it in a terminal.
 
-If a seat fails halfway (a usage limit, a lost login, a turn limit, an error), it moves to another model or AI for the rest of the review: Claude's opus falls back to sonnet first, and a lost login drops that AI. A seat only moves to an AI already on the Seats line. With a `.council/config.yml`, that means one its seats name; list others under `council.failover_providers` to allow them. If none is left for the Chief Architect, the review still finishes without its rulings. Either way the review keeps going and lists the gap under **Gaps in this review**, instead of failing the whole run.
+After the models are confirmed, if a seat fails halfway (a usage limit, a lost login, a turn limit, an error), it moves to another model or AI for the rest of the review: Claude's opus falls back to sonnet first, and a lost login drops that AI. A seat only moves to an AI already on the Seats line. With a `.council/config.yml`, that means one its seats name; list others under `council.failover_providers` to allow them. If none is left for the Chief Architect, the review still finishes without its rulings. Either way the review keeps going and lists the gap under **Gaps in this review**, instead of failing the whole run.
 
-The seats are whichever AI CLIs you have. Claude Code alone is enough: every seat then runs on it, with a different model, persona and tool access per seat. The test and lint commands are read from your `package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `setup.py` or `requirements.txt` so the seats know how the project is checked; a review never runs them.
+The seats are whichever AI CLIs you have. Claude Code alone is enough: every seat then runs on it, on `latest` (the newest Opus), and the seats differ by persona and tool access. The test and lint commands are read from your `package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `setup.py` or `requirements.txt` so the seats know how the project is checked; a review never runs them.
 
 | Option | What it does |
 | :--- | :--- |
@@ -260,7 +267,7 @@ The seats are whichever AI CLIs you have. Claude Code alone is enough: every sea
 | `--base <ref>` | Review the commits ahead of `<ref>` instead of uncommitted changes |
 | `--debate` | Run the full debate: two rounds, with revisions and a sign-off, instead of the one quick round |
 | `--rounds <n>` | Round budget, 1 to 4 (default 1, or 2 with `--debate`). Round 1 carries most of the code objections |
-| `--no-check` | Skip the setup check and treat every installed AI CLI as ready |
+| `--no-check` | Accepted for old commands. The model check still runs, and a review does not start until every seat's model is confirmed |
 | `--gist` | Also put `review.md` in a secret GitHub gist with your `gh` CLI and print the link |
 | `-o, --out <dir>` | Also copy `review.html` and `review.md` into `<dir>` |
 | `--no-open` | Don't open the page in a browser |
@@ -479,7 +486,7 @@ After approval Claude implemented it in an isolated clone, the harness ran the p
 
 Then CI failed the PR. The branch compiled, `main` compiled, the merge did not. The harness had verified the branch in isolation while GitHub verifies the merge. So it now merges your base branch *before* running its gates, and the feature the council wrote (`council gates`) shipped in [v0.1.0](https://github.com/goshtasb/OpenCouncil/releases/tag/v0.1.0) alongside the fix.
 
-That was the original bet: **the disagreement is the product.** A single agent that agrees with you produces plausible code; three agents with different jobs, one of which cannot write code at all, should produce a specification someone can actually approve. The [benchmarks](#-why-ideas-not-code) say it didn't pay off for code. It holds up better for ideas, which is why `council polish` exists. The owner stopped using it for code and now uses it only for polish (critiquing ideas). Polish has no benchmark, and it isn't in the 0.4.0 npm release (install from source).
+That was the original bet: **the disagreement is the product.** A single agent that agrees with you produces plausible code; three agents with different jobs, one of which cannot write code at all, should produce a specification someone can actually approve. The [benchmarks](#-why-ideas-not-code) say it didn't pay off for code. The owner stopped using it for code. The primary use now is `council vet`: a go, no-go, or conditional verdict after live-web research. `council polish` is the spec critique, and it does not vote. Neither has a scored result in this repository, and neither is in the 0.4.0 npm release (install from source).
 
 ![A real Open Council session: Gemini drafts a PRD, Claude objects four times, Grok rules and signs off, the operator approves, the gates pass, a pull request opens](docs/demo.svg)
 
@@ -500,14 +507,14 @@ A council that went wrong is just as useful here. Post yours in [Discussions →
 
 - `council review` has one measured run at 3 rounds: 6 minutes, with the useful objections all in round 1 (2 min 44 s). That is why the default is now one quick round. The quick round's own time is not yet measured; the Lead PM reading the repository is likely the slowest part. The measured median for a review is 17.0 minutes, from the November code-review benchmark in [Why ideas, not code](#-why-ideas-not-code). The "about four minutes" line is shorter than that median.
 - `council build` is new and unmeasured: no real run yet. On the five-task full-loop benchmark the debate flow (the full council) passed every hidden test in 6 of 11 scored runs, and in 6 of 14 when the 3 council crashes count as misses, against 16 of 20 for one Claude agent, which had no crashes. The measured median was 67.8 minutes against 1.1. `council build` is the answer to that result, and its own comparison is pre-registered in `benchmarks/risk-tests-2026-11`.
-- A review with only Claude installed is a single-vendor review: the seats differ by model, persona and tool access, not by company. The review labels it that way.
+- A review with only Claude installed is a single-vendor review: every seat is `latest`, which resolves to the newest Opus, so the seats differ by persona and tool access, not by company or by model. The review labels it that way.
 - A full council's measured median on the Nov 15-16, 2026 full-loop benchmark is **67.8 minutes**, and it spends real subscription quota. That median is in [Why ideas, not code](#-why-ideas-not-code). The older lines, roughly 10–40 minutes here and 5 to 40 under Install, are shorter than that median. The quick profile is bounded at 4 rounds. The 67.8-minute figure is the full-loop benchmark, which pre-registered the full profile; the quick profile's typical time is not yet measured on enough runs to quote.
 - Live runs so far are single digits. Before v0.2.0, **one in five stalled** without producing anything. v0.2.0 writes the last draft and the open objections on a stall, arbitrates early when objections stop dropping, and retries a seat that returns nothing once. Whether that moves the stall rate is not yet known; the numbers will be updated here as runs accumulate.
-- Solo mode (every seat on Claude Code) is new in v0.2.0: the seats are told apart by persona, model and tool access, not by vendor. Two live runs so far, on one small task: one stalled on review churn (which changed the review rule), one signed off in a round and shipped a PR. That is not a rate.
+- Solo mode (every seat on Claude Code) shipped in v0.2.0. Each seat is now `latest`, which resolves to the newest Opus, so the seats differ by persona and tool access, not by vendor. Two live runs so far, on one small task: one stalled on review churn (which changed the review rule), one signed off in a round and shipped a PR. That is not a rate.
 - macOS and Linux only; gates run through a POSIX shell. CI covers Node 18/20/22 on Ubuntu and Node 22 on macOS.
 - `gemini-cli` is unusable on current individual Gemini sign-ins; use the Antigravity CLI (`agy`) for Gemini seats, or give `gemini-cli` a `GEMINI_API_KEY`. Antigravity can't use an API key, so with a key set and `gemini-cli` installed the Lead PM seat moves to `gemini-cli`.
 - The Ollama adapter is implemented but **experimental**: it has never completed a live council ([#2](https://github.com/goshtasb/OpenCouncil/issues/2)).
-- Neither Antigravity nor `gemini-cli` can be stripped of tools, so neither may hold the zero-tool Architect seat. `init` never assigns them there and `doctor` warns if you do.
+- Neither Antigravity nor `gemini-cli` can be stripped of tools, so neither may hold the zero-tool Architect seat. `init` never assigns them there. A later handoff skips a provider that cannot turn its tools off.
 
 Found one of these the hard way? [Tell us](https://github.com/goshtasb/OpenCouncil/issues/new/choose). A council that went wrong is the most useful bug report this project can get.
 
@@ -520,7 +527,8 @@ Open Council runs on your machine. The Claude Code plugin adds one skill, `/open
 - Your task and the code the seats read go to the AI CLIs you assigned to the seats: Claude Code, plus any other provider CLI from [Providers](#-providers) you set up. Each CLI sends it to its own provider under your own account. In solo mode only Claude Code is used. An Ollama seat talks to your local Ollama.
 - `council review` writes nothing to your repository and runs nothing in it. The seats see the diff (minus untracked files that look like secrets) and read the project from a temporary checkout that is removed afterwards. Its files go to `~/.council`.
 - In the full council, nothing is written to your repository before you approve the PRD. After that it commits in an isolated clone, pushes a branch and opens a pull request on your repository's remote with `gh`.
-- `council polish` sends only the idea, to the critics' and the merger's CLIs. They run with no tools in an empty temporary folder, so they read nothing else. Its write-up goes to `~/.council/polish/`.
+- `council vet` sends the idea to Claude, Gemini and Grok. Each seat may search and fetch the live web, and may not read local files or write. The merger sees the three briefs as Researcher A, B and C, and may search again when the reports disagree. The report goes to `~/.council/vet/`.
+- `council polish` sends only the spec, to the critics' and the merger's CLIs. They run with no tools in an empty temporary folder, so they read nothing else. Its write-up goes to `~/.council/polish/`.
 - Session records stay on your machine under `~/.council`. The CLI has no telemetry and calls no server of its own. `council office` serves its dashboard on 127.0.0.1 only.
 
 ## 💡 How it works
@@ -529,9 +537,9 @@ One decision reaches you: approve the PRD, or don't. Nothing is written before t
 
 | Seat | Runs as (full council) | Runs as (solo mode) | Job | Cannot |
 | :--- | :--- | :--- | :--- | :--- |
-| **Lead PM** (*Synapse*) | Gemini via Antigravity | Claude Code, `sonnet` | Researches the repo, writes and revises the Brief + PRD, signs off last | Edit code |
-| **Chief Engineer** | Claude Code, `opus` | Claude Code, `opus` | Verifies every claim against the code, objects with `file:line`, implements after approval | Ratify what it cannot test |
-| **Chief Architect** | Grok | Claude Code, `sonnet`, all tools off | Breaks deadlocks, rules on undefined rules, audits against 12 standards | See your repository at all |
+| **Lead PM** (*Synapse*) | Gemini via Antigravity, `latest` | Claude Code, `latest` (newest Opus) | Researches the repo, writes and revises the Brief + PRD, signs off last | Edit code |
+| **Chief Engineer** | Claude Code, `latest` (newest Opus) | Claude Code, `latest` (newest Opus) | Verifies every claim against the code, objects with `file:line`, implements after approval | Ratify what it cannot test |
+| **Chief Architect** | Grok, `latest` | Claude Code, `latest` (newest Opus), all tools off | Breaks deadlocks, rules on undefined rules, audits against 12 standards | See your repository at all |
 | **You** | Human | Human | Approve the finished PRD | Be interrupted for anything else |
 
 A document reaches you only when all three have signed off **the byte-identical file**: the Engineer with zero objections, the Architect with zero concerns, the Lead last. `finalize` and `approve` both re-check that against its SHA-256. After your approval the Chief Engineer works in a throwaway clone, the harness merges your base branch, runs your verification gates, and pushes only if they pass. Anything that fails is reported as `BLOCKED`, never as done.
@@ -610,7 +618,7 @@ npm install -g https://github.com/goshtasb/OpenCouncil/releases/download/v0.4.0/
 git clone https://github.com/goshtasb/OpenCouncil && cd OpenCouncil && npm ci && npm run build   # from source; see CONTRIBUTING.md
 ```
 
-The npm package and the release tarball are 0.4.0, which has the code council but not `council polish`. For `polish`, install from source as in [Set it up](#set-it-up).
+The npm package and the release tarball are 0.4.0, which has the code council but not `council vet` or `council polish`. For those, install from source as in [Set it up](#set-it-up).
 
 ## 🏛️ Architecture
 
