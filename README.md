@@ -4,6 +4,8 @@
 
 ### Claude, Gemini and Grok look at an idea before you build it.
 
+Open Council was built to write and review code. It lost both of its own pre-registered tests in November 2026, those results are published, the owner now uses it to vet ideas, and `council vet` is not yet benchmarked.
+
 [![CI](https://github.com/goshtasb/OpenCouncil/actions/workflows/ci.yml/badge.svg)](https://github.com/goshtasb/OpenCouncil/actions)
 [![npm](https://img.shields.io/npm/v/open-council-cli.svg)](https://www.npmjs.com/package/open-council-cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
@@ -18,15 +20,15 @@ council polish --file idea.md --rebuttal
 
 [Vet an idea](#-vet-an-idea) •
 [Polish a spec](#-polish-a-spec) •
-[Benchmarks](#-benchmarks) •
-[Why ideas, not code](#-why-ideas-not-code) •
+[History: the first version](#-history-the-first-version-code-mode-nov-2026) •
+[`council vet` evaluation](#-council-vet-evaluation) •
 [The code council](#-the-code-council) •
 [Roadmap](ROADMAP.md) •
 [Contributing](CONTRIBUTING.md)
 
 </div>
 
-Open Council is an idea council. `council vet` is the primary use. Claude, Gemini and Grok each research an idea on the live web — who already does this, who tried it and failed, and why — and one seat merges the three reports into a go, no-go, or conditional verdict. There is no vote. `council polish` is secondary: it critiques a spec and hands back a stronger draft, with no web search and no vote. The [code council](#-the-code-council) (review a diff, build a change) is still here. On the measurements so far it [lost to one Claude agent](#-why-ideas-not-code).
+`council vet` is the primary use. Claude, Gemini and Grok each research an idea on the live web — who already does this, who tried it and failed, and why — and one seat merges the three reports into a go, no-go, or conditional verdict. There is no vote. `council polish` is secondary: it critiques a spec and hands back a stronger draft, with no web search and no vote. The [code council](#-the-code-council) still runs. It is retired as the recommended use. Its November 2026 results are [history](#-history-the-first-version-code-mode-nov-2026), and they say nothing about `council vet`.
 
 ## 🔍 Vet an idea
 
@@ -133,11 +135,15 @@ Without `npm install -g .`, use `node bin/council.js polish …` from the clone.
 | `--allow-missing-seats` | Continue when a critic fails the model check. The merger still has to pass. Off by default. A missing critique after a passed check is a gap either way, and the merge continues when at least one critic answered |
 | `-o, --out <dir>` | Write `polish.md` and `polish.json` here instead of `~/.council/polish/<id>/` |
 
-## 📉 Why ideas, not code
+## 📉 History: the first version (code mode, Nov 2026)
 
-The code council was tested head to head against one Claude agent working alone, in two benchmarks whose question, tasks and scoring were [pre-registered](benchmarks/) in this repository before any run counted. Both ran in November 2026 on `open-council-cli` 0.3.2 and 0.4.0, with Gemini as Lead PM, Claude as Chief Engineer and Grok as Chief Architect.
+These figures measure the first version of Open Council: code mode, plan then build then verify, and pull-request review. They were run in November 2026 with the models of that time. Code mode is retired as the owner's recommended use. These results say nothing about `council vet`.
 
-**Code review:** 10 real pull requests from Martian's open code-review benchmark, each with known issues ([pre-registration](benchmarks/mixed-council-2026-11/README.md)).
+The code council was tested head to head against one Claude agent working alone, in two benchmarks whose question, tasks and scoring were [pre-registered](benchmarks/) in this repository before any run counted.
+
+Models, as the run files record them. Lead PM `gemini-3.8-flash-high`. The pre-registered Lead PM was `gemini-4-argon-high`; it ran out of quota, and one kept review run still used it. Chief Engineer `opus`, which the call logs record as `claude-opus-5-5`. Chief Architect `grok-4.7`. The single agent was Claude Code `opus`, recorded as `claude-opus-5-5`. The review was scored by the Claude `opus` judge. The pre-registered Gemini cross-check, `gemini-4-argon-high`, did not answer. The review test used `open-council-cli` 0.3.2 on Nov 14-15. The full loop used 0.4.0 on Nov 15-16.
+
+**Code review, first version, November 2026.** 10 real pull requests from Martian's open code-review benchmark, each with known issues ([pre-registration](benchmarks/mixed-council-2026-11/README.md)). These numbers say nothing about `council vet`.
 
 | | Council | One Claude agent |
 | :--- | :--- | :--- |
@@ -147,7 +153,7 @@ The code council was tested head to head against one Claude agent working alone,
 
 The council's reviews were about nine times longer (median 48,618 vs 5,287 characters) and raised more problems, but a smaller share of them were real: 13% vs 21%. There was no known issue the council found more often than the single agent. Across 18 judged runs, a Claude model judged. 42 runs weren't scored. The sign test is p = 0.125. The evidence points toward the single agent, but it isn't statistically significant.
 
-**Full loop** (Nov 15-16, 2026): 5 small repos, hidden acceptance tests, plan > build > verify. Each task had a trap that needed reading files the task didn't mention ([pre-registration](benchmarks/full-loop-2026-11/README.md)). Usage limits cut the planned 15 council runs and 50 single runs short.
+**Full loop, first version, Nov 15-16, 2026.** 5 small repos, hidden acceptance tests, plan > build > verify. Each task had a trap that needed reading files the task didn't mention ([pre-registration](benchmarks/full-loop-2026-11/README.md)). Usage limits cut the planned 15 council runs and 50 single runs short. These numbers say nothing about `council vet`.
 
 **Scored runs.** Crashes are left out of this table.
 
@@ -165,11 +171,15 @@ Median time was 67.8 min vs 1.1 min. Cost was $6.44 vs $0.34, counting Claude ca
 
 The council's code failed 7 hidden tests, and its own final plan had named all 7. It named the risk, then deferred it, ruled it out of scope or got it wrong. Getting to agreement cost it what it had already spotted.
 
-In both benchmarks the pre-registered Gemini model ran out of quota partway and a smaller Gemini model took the Lead PM seat; the results list that as a deviation.
+In both benchmarks the pre-registered Lead PM, `gemini-4-argon-high`, ran out of quota partway and `gemini-3.8-flash-high` took the seat; the results list that as a deviation. One kept review run still used `gemini-4-argon-high`.
 
 The run files are in [benchmarks/runs](benchmarks/runs/).
 
-Code has a ground truth: a bug is there or it isn't, and a test passes or fails. One strong agent that reads every file gets most of the way, and the extra seats mostly added text, rounds and cost. An idea has no test suite. The owner stopped using the council for code. The primary use now is `council vet`: Claude, Gemini and Grok each research the idea on the live web, and one seat merges the three briefs into a go, no-go, or conditional verdict. `council polish` is secondary. It critiques a spec, with no web search and no vote, and hands back one draft. Neither command has a scored result in this repository, and neither is in the 0.4.0 npm release (install from source).
+Code has a ground truth: a bug is there or it isn't, and a test passes or fails. One strong agent that reads every file gets most of the way, and the extra seats mostly added text, rounds and cost. Code mode is retired as the owner's recommended use. The owner now uses `council vet`. The figures above say nothing about it. `council vet` is not yet benchmarked. `council polish` is the spec critique, and it has no benchmark either. Neither command is in the 0.4.0 npm release (install from source).
+
+## 🔬 council vet evaluation
+
+`council vet` has no published scores. The Dec 7 idea-approval run was invalid: the Gemini and Grok seats failed. Patches are in progress. A rerun is pending. The results will be published here, with the run files. The pre-registration is [`benchmarks/idea-approval-2026-12`](benchmarks/idea-approval-2026-12/README.md).
 
 ## 🧪 Does polish work?
 
@@ -191,17 +201,15 @@ It also handed back a bad idea. The merged version added a feature that doesn't 
 
 ## 📊 Benchmarks
 
-The code results are in [Why ideas, not code](#-why-ideas-not-code). The council lost both tests.
+**History.** The code results are the first version, code mode, November 2026, in [History: the first version](#-history-the-first-version-code-mode-nov-2026). The council lost both tests. Those results say nothing about `council vet`. Run files: [benchmarks/runs](benchmarks/runs/).
 
-Run files: [benchmarks/runs](benchmarks/runs/).
+**`council vet`.** No scores. See [`council vet` evaluation](#-council-vet-evaluation).
 
 Polish (spec critique) has no benchmark. It isn't in the 0.4.0 npm release (install from source).
 
-**Idea vetting** ([pre-registration](benchmarks/idea-approval-2026-12/README.md)). `council vet` against one Opus 5.5 call on twelve ideas, scored on false approvals and on naming companies that tried the idea and failed. The Dec 7 run was invalid: the Gemini and Grok seats failed. A rerun is pending. No scores are in this repository.
-
 ## 🧰 The code council
 
-Everything below is the original code council. It still works and is still on npm (`open-council-cli` 0.4.0). The owner stopped using it for code. The primary use now is [`council vet`](#-vet-an-idea). Read [Why ideas, not code](#-why-ideas-not-code) first: on the measurements so far, one Claude agent working alone found more and shipped better code, faster and for less.
+Everything below is the original code council, the first version. It still runs and is still on npm (`open-council-cli` 0.4.0). Code mode is retired as the recommended use. The November 2026 results are in [History: the first version](#-history-the-first-version-code-mode-nov-2026). They say nothing about `council vet`. The recommended use is [`council vet`](#-vet-an-idea).
 
 ![The pixel office during a council: the Lead PM drafts, the Chief Engineer reviews, the Chief Architect rules, the seats take turns until sign-off, the human approves, the Chief Engineer implements](docs/office.gif)
 
@@ -326,7 +334,7 @@ jobs:
 
 The `outcome` output is `PASS`, `CHANGES_REQUESTED`, `NO_VERDICT` (no seat reviewed the change) or `SKIPPED`.
 
-It skips, with a notice and a green check, pull requests from forks (GitHub gives them no secrets), drafts, and runs with no login. The seats run in Claude Code's read-only plan mode on the runner, and the full replay is kept as the `open-council-review` artifact and in the run summary. A review's measured median is 17.0 minutes of your plan or your key, from the November code-review benchmark in [Why ideas, not code](#-why-ideas-not-code). The "about four minutes" line was shorter than that median.
+It skips, with a notice and a green check, pull requests from forks (GitHub gives them no secrets), drafts, and runs with no login. The seats run in Claude Code's read-only plan mode on the runner, and the full replay is kept as the `open-council-review` artifact and in the run summary. A review's measured median is 17.0 minutes of your plan or your key. That median is the first version, code mode, the November 2026 code-review benchmark in [History: the first version](#-history-the-first-version-code-mode-nov-2026). It says nothing about `council vet`. The "about four minutes" line was shorter than that median.
 
 ## ⚡ Install in one line
 
@@ -352,7 +360,7 @@ npx skills add goshtasb/OpenCouncil
 
 Node 18+, macOS or Linux. More options under [Other install methods](#-other-install-methods).
 
-**What it costs you:** a paid Claude Code plan is enough (solo mode), or your own API key. A review's measured median is 17.0 minutes, from the November code-review benchmark. A full council's measured median is 67.8 minutes, from the Nov 15-16, 2026 full-loop benchmark. Both are in [Why ideas, not code](#-why-ideas-not-code). The older lines, about four minutes and 5 to 40, are shorter than those medians. Both use your plan's quota or your key. See [Honest limits](#-honest-limits) before your first run.
+**What it costs you:** a paid Claude Code plan is enough (solo mode), or your own API key. A review's measured median is 17.0 minutes. A full council's measured median is 67.8 minutes. Both are the first version, code mode, November 2026, in [History: the first version](#-history-the-first-version-code-mode-nov-2026). They say nothing about `council vet`. The older lines, about four minutes and 5 to 40, are shorter than those medians. Both use your plan's quota or your key. See [Honest limits](#-honest-limits) before your first run.
 
 ## 🧪 Build it, then test every risk the council names (new)
 
@@ -486,7 +494,7 @@ After approval Claude implemented it in an isolated clone, the harness ran the p
 
 Then CI failed the PR. The branch compiled, `main` compiled, the merge did not. The harness had verified the branch in isolation while GitHub verifies the merge. So it now merges your base branch *before* running its gates, and the feature the council wrote (`council gates`) shipped in [v0.1.0](https://github.com/goshtasb/OpenCouncil/releases/tag/v0.1.0) alongside the fix.
 
-That was the original bet: **the disagreement is the product.** A single agent that agrees with you produces plausible code; three agents with different jobs, one of which cannot write code at all, should produce a specification someone can actually approve. The [benchmarks](#-why-ideas-not-code) say it didn't pay off for code. The owner stopped using it for code. The primary use now is `council vet`: a go, no-go, or conditional verdict after live-web research. `council polish` is the spec critique, and it does not vote. Neither has a scored result in this repository, and neither is in the 0.4.0 npm release (install from source).
+That was the original bet: **the disagreement is the product.** A single agent that agrees with you produces plausible code; three agents with different jobs, one of which cannot write code at all, should produce a specification someone can actually approve. The [history](#-history-the-first-version-code-mode-nov-2026) says the first version lost both pre-registered code tests. Those results say nothing about `council vet`. Code mode is retired as the recommended use. The owner now uses `council vet`: a go, no-go, or conditional verdict after live-web research. `council vet` is not yet benchmarked. `council polish` is the spec critique, and it does not vote. Neither is in the 0.4.0 npm release (install from source).
 
 ![A real Open Council session: Gemini drafts a PRD, Claude objects four times, Grok rules and signs off, the operator approves, the gates pass, a pull request opens](docs/demo.svg)
 
@@ -505,10 +513,10 @@ A council that went wrong is just as useful here. Post yours in [Discussions →
 
 ## 🚧 Honest limits
 
-- `council review` has one measured run at 3 rounds: 6 minutes, with the useful objections all in round 1 (2 min 44 s). That is why the default is now one quick round. The quick round's own time is not yet measured; the Lead PM reading the repository is likely the slowest part. The measured median for a review is 17.0 minutes, from the November code-review benchmark in [Why ideas, not code](#-why-ideas-not-code). The "about four minutes" line is shorter than that median.
-- `council build` is new and unmeasured: no real run yet. On the five-task full-loop benchmark the debate flow (the full council) passed every hidden test in 6 of 11 scored runs, and in 6 of 14 when the 3 council crashes count as misses, against 16 of 20 for one Claude agent, which had no crashes. The measured median was 67.8 minutes against 1.1. `council build` is the answer to that result, and its own comparison is pre-registered in `benchmarks/risk-tests-2026-11`.
+- `council review` has one measured code-mode run at 3 rounds: 6 minutes, with the useful objections all in round 1 (2 min 44 s). That is why the default is now one quick round. The quick round's own time is not yet measured; the Lead PM reading the repository is likely the slowest part. The measured median for a review is 17.0 minutes. That median is the first version, code mode, the November 2026 code-review benchmark in [History: the first version](#-history-the-first-version-code-mode-nov-2026). It says nothing about `council vet`. The "about four minutes" line is shorter than that median.
+- `council build` is new and unmeasured: no real run yet. On the five-task full-loop benchmark, first version, code mode, November 2026, the debate flow passed every hidden test in 6 of 11 scored runs, and in 6 of 14 when the 3 council crashes count as misses, against 16 of 20 for one Claude agent, which had no crashes. The measured median was 67.8 minutes against 1.1. Those figures say nothing about `council vet`. `council build` is the answer to that result, and its own comparison is pre-registered in `benchmarks/risk-tests-2026-11`.
 - A review with only Claude installed is a single-vendor review: every seat is `latest`, which resolves to the newest Opus, so the seats differ by persona and tool access, not by company or by model. The review labels it that way.
-- A full council's measured median on the Nov 15-16, 2026 full-loop benchmark is **67.8 minutes**, and it spends real subscription quota. That median is in [Why ideas, not code](#-why-ideas-not-code). The older lines, roughly 10–40 minutes here and 5 to 40 under Install, are shorter than that median. The quick profile is bounded at 4 rounds. The 67.8-minute figure is the full-loop benchmark, which pre-registered the full profile; the quick profile's typical time is not yet measured on enough runs to quote.
+- A full council's measured median on the Nov 15-16, 2026 full-loop benchmark is **67.8 minutes**, and it spends real subscription quota. That median is the first version, code mode, in [History: the first version](#-history-the-first-version-code-mode-nov-2026). It says nothing about `council vet`. The older lines, roughly 10–40 minutes here and 5 to 40 under Install, are shorter than that median. The quick profile is bounded at 4 rounds. The 67.8-minute figure is the full-loop benchmark, which pre-registered the full profile; the quick profile's typical time is not yet measured on enough runs to quote.
 - Live runs so far are single digits. Before v0.2.0, **one in five stalled** without producing anything. v0.2.0 writes the last draft and the open objections on a stall, arbitrates early when objections stop dropping, and retries a seat that returns nothing once. Whether that moves the stall rate is not yet known; the numbers will be updated here as runs accumulate.
 - Solo mode (every seat on Claude Code) shipped in v0.2.0. Each seat is now `latest`, which resolves to the newest Opus, so the seats differ by persona and tool access, not by vendor. Two live runs so far, on one small task: one stalled on review churn (which changed the review rule), one signed off in a round and shipped a PR. That is not a rate.
 - macOS and Linux only; gates run through a POSIX shell. CI covers Node 18/20/22 on Ubuntu and Node 22 on macOS.
