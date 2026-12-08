@@ -379,12 +379,27 @@ test('council doctor with no project config checks every seat CLI and says who a
   const { env } = fakeClaudeOnPath();
   const r = spawnSync(process.execPath, [bin, 'doctor'], { cwd: makeRepo(), env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /built-in defaults/);
+  assert.match(r.stdout, /installed CLIs can hold/);
+  assert.match(r.stdout, /harness state, not seat config/);
+  assert.doesNotMatch(r.stdout, /built-in defaults/);
   assert.match(r.stdout, /\| Seat \| CLI version \| Configured model \| Confirmed model \| Status \|/);
   assert.match(r.stdout, /opus/);
   assert.match(r.stdout, /confirmed/);
   assert.match(r.stdout, /A review here would seat Claude only \(single vendor\): Lead PM sonnet, Chief Engineer opus, Chief Architect sonnet\./);
   assert.match(r.stdout, /antigravity\.google\/cli\/install\.sh/);
+});
+
+test('council doctor names the config it read, and a failed seat points at init --force', () => {
+  const { env } = fakeClaudeOnPath();
+  const repo = makeRepo();
+  fs.mkdirSync(path.join(repo, '.council'));
+  const config = path.join(repo, '.council', 'config.yml');
+  fs.writeFileSync(config, 'seats:\n  lead_pm:\n    provider: "antigravity"\n    model: "gemini-4-neon"\n  chief_engineer:\n    provider: "claude-code"\n    model: "opus"\n  chief_architect:\n    provider: "grok-cli"\n    model: "grok-4.6"\n');
+  const r = spawnSync(process.execPath, [bin, 'doctor'], { cwd: repo, env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, new RegExp(`Seats read from ${config.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  assert.match(r.stdout, /council init --force/);
+  assert.match(r.stdout, /does not offer|not installed/);
 });
 
 test('npx open-council-cli review with only Claude signed in: a labelled single-vendor review, one call per seat', () => {

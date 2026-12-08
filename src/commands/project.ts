@@ -93,7 +93,7 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
       const configFile = findConfigFile(ctx.repoRoot);
       console.log(configFile
         ? `Seats read from ${configFile}`
-        : 'No .council/config.yml or .councilmen/config.yml in this checkout. Seats are the built-in defaults. ~/.council is harness state, not seat config.');
+        : 'No .council/config.yml or .councilmen/config.yml in this checkout. Seats are the ones the installed CLIs can hold. ~/.council is harness state, not seat config.');
       const rows = await confirmSeats(specs);
       console.log(formatSeatTable(rows));
       if (!findConfigFile(ctx.repoRoot)) {
@@ -106,6 +106,7 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
         }
       }
       if (rows.some(row => row.status !== 'confirmed')) {
+        if (configFile) console.log(`A seat in ${configFile} was not confirmed. Edit that file, or run \`council init --force\` to rewrite the seat models from the current defaults.`);
         logger.error(formatConfirmFailure(rows));
         process.exitCode = 1;
         return;
