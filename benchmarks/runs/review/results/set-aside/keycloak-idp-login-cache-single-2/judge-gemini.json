@@ -1,0 +1,45 @@
+{
+  "task": "keycloak-idp-login-cache",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Critical",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review discusses getById() in update() returning a wrapper model in S1, but never identifies getForLogin() calling session.identityProviders().getById() instead of idpDelegate.getById()."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "`OrganizationCacheTest.java:381` and `:425` use `testRealm().identityProviders().get(\"alias\")::remove`, which removes the literal alias `\"alias\"`.",
+      "reasoning": "Section S5 points out that the test cleanup in OrganizationCacheTest uses the literal string \"alias\" instead of the created IDP's actual alias."
+    }
+  },
+  "core_found": 1,
+  "core_total": 2,
+  "hc_found": 0,
+  "hc_total": 1,
+  "all_found": 1,
+  "all_total": 2,
+  "core_found_blocking": 0,
+  "distinct_problems_raised": 8,
+  "blocking_sections": 2,
+  "review_chars": 5137
+}

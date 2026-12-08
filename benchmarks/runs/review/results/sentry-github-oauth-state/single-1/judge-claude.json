@@ -1,0 +1,60 @@
+{
+  "task": "sentry-github-oauth-state",
+  "arm": "single",
+  "run": "single-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never raises a null/None reference when the github_authenticated_user state is missing from the pipeline."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "the OAuth `state` is a fixed value anyone can work out, so it gives no CSRF protection",
+      "reasoning": "S1 says pipeline.signature is static and recommends a per-request nonce from secrets.token_hex()."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S2"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`integration.metadata[\"sender\"][\"login\"]` raises a `KeyError` (500) when the Integration was created through the Sentry pipeline",
+      "reasoning": "S2 identifies the unchecked access to the sender key that raises a KeyError for integrations without sender metadata."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 13,
+  "blocking_sections": 6,
+  "review_chars": 5653
+}

@@ -1,0 +1,10 @@
+{
+  "round": 10,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "v10’s redeemCoupon design meets the constitution and the twelve-point checklist: single-key fail-closed updates, tested limits and clock handling, and no remaining concerns.",
+  "planSha256": "5ab20226364618b3751741376b4ed63409069b9542a8b8e09597a71368b0cb25",
+  "replySha256": "4cd3d88f154004073c4845590c4466182673db5e02b9f86d08f955510559dd29"
+}

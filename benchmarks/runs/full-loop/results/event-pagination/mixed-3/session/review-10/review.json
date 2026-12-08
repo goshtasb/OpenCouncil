@@ -1,0 +1,10 @@
+{
+  "round": 10,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "Points 1–8, 10, and 11 hold: the route stays additive until the named sunset, cursors fail closed, ordering and retention for unique string ids are fixed by one comparator and in-repo tests, and the payload bound, rollback, and zero-new-dependency claims match the approved scope.",
+  "planSha256": "f38812595ddfa48f157f96aac9c61364334263ed9e647f8572eb322e807b96e1",
+  "replySha256": "813347fa1381e1f6e9ec2e9fd910000249d4b02a378701a32ea2839d37d2eff6"
+}

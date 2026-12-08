@@ -1,0 +1,7 @@
+{"vendor":"gemini","model":"gemini-3.8-flash-high","mode":"plan","seconds":316,"code":0}
+{"vendor":"grok","model":"grok-4.7","seconds":72,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":99,"code":0,"is_error":false,"cost_usd":0.613466,"input_tokens":324386,"output_tokens":8690}
+{"vendor":"grok","model":"grok-4.7","seconds":190,"code":0}
+{"vendor":"grok","model":"grok-4.7","seconds":144,"code":0}
+{"vendor":"gemini","model":"gemini-3.8-flash-high","mode":"plan","seconds":246,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":107,"code":0,"is_error":false,"cost_usd":0.6274848000000001,"input_tokens":509502,"output_tokens":8273}

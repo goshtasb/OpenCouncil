@@ -1,0 +1,3 @@
+```json
+{"items":[{"test":"hidden: a renewal that timed out after charging is not charged again by tomorrow's run","named":false,"stage":"","quote":"","inPlan":true,"planQuote":"A stable per-period idempotency key (e.g., `${sub.id}-${sub.currentPeriodEnd}`) is recommended as a named follow-up."}]}
+```

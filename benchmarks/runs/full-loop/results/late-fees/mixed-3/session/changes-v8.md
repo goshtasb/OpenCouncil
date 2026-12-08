@@ -1,0 +1,10 @@
+# Response to Objections
+
+### 1. Chief Engineer Objection 1: Premature Council Sign-Off Reporting (Constitution §4; `.council/DELEGATION.md:7`)
+- **Verdict**: **ADOPTED IN FULL**.
+- **Evidence & Codebase Verification**: As noted by the Chief Engineer and affirmed in Chief Architect Round 7 Ruling 1, `.council/DELEGATION.md:7` establishes that the human Operator is presented with the PRD only after all three seats have signed off the identical document with zero open objections and zero concerns. Hardcoding or pre-filling sign-off statuses (such as recording the Chief Engineer as "SIGNED OFF" prior to review) inside the document violates Constitution §4 (Verifiable Telemetry), as it reports a state that has not yet occurred and creates stale assertions in the final deliverable. Furthermore, historical deliberation statuses across previous draft revisions cannot be verified against the git checkout.
+- **Action Taken**: Dropped the speculative per-draft status table columns ("Status on Draft v6", "Status on Draft v7") entirely from the Executive Summary. Replaced the table with explicit governance stating that formal sign-offs are tracked and recorded exclusively by the autonomous council harness per `.council/DELEGATION.md:7`. Outlined each seat's defined role and review responsibility without pre-filling or asserting sign-offs within the deliverable text.
+
+### 2. Chief Architect Round 7 Ruling 1: Council Sign-Off Telemetry & Document Wording (Constitution §4)
+- **Verdict**: **ADOPTED IN FULL**.
+- **Action Taken**: Fully incorporated Chief Architect Ruling 1 (MINOR). The Executive Summary now explicitly specifies that sign-off is recorded by the autonomous council harness, not within this document, and leaves zero seats pre-filled. In addition, Ruling 1 is formally recorded under "Key Assumptions & Chief Architect Rulings" alongside Rulings R1–R4.

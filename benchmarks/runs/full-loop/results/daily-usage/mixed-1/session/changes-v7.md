@@ -1,0 +1,18 @@
+# Response to Objections
+
+## Objection 1: Time zone check only handles `RangeError` (FR-2 step 4, FR-4, Test 11)
+- **Verdict**: ADOPTED IN FULL per Chief Architect Ruling 1 (STANDS).
+- **Analysis & Codebase Evidence**: As observed by the Chief Engineer, `accountTimeZone(account)` in [`src/accounts.js#L11-L15`](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.GUYwDf/h/projects/app-c7975a6c/worktree/src/accounts.js#L11-L15) returns any truthy `account.timezone` as-is. In Node.js v26.10.0, if `account.timezone` contains a non-string such as `Symbol('x')` or an object whose `toString()` method throws, `new Intl.DateTimeFormat('en-CA', { timeZone })` throws a `TypeError` (`Cannot convert a Symbol value to a string`) or a generic `Error`. If `dailyUsage` catches only `RangeError`, these non-`RangeError` exceptions escape unguarded. In the PRD's error mapping table, an unhandled `TypeError` is mapped to an HTTP 400 Bad Request (caller error), which falsely reports a database data corruption defect as a client argument defect. This violates Constitution §2 (Guards wrap outcomes, not entry points — fail closed safely) and Constitution §3 (Structural solutions over symptom patching — handle the entire class of invalid time zone values).
+- **Specification Changes**:
+  1. Updated FR-2 (step 4) and FR-4 to enforce an explicit initial guard: if `typeof timeZone !== 'string'`, `dailyUsage` MUST reject with `new InvalidAccountTimeZoneError(accountId, timeZone)`.
+  2. Updated FR-2 (step 4) and FR-4 to catch any error thrown during `new Intl.DateTimeFormat('en-CA', { timeZone })` initialization (including `RangeError`, `TypeError`, or custom errors) and reject with `new InvalidAccountTimeZoneError(accountId, timeZone)`.
+  3. Added Case 4 to Test 11 in the Test Plan: an account configured with `timezone: Symbol('x')` rejects with `InvalidAccountTimeZoneError`, verifying `err instanceof Error`, `err.name === 'InvalidAccountTimeZoneError'`, `err.accountId === 'a4'`, and `err.timeZone === Symbol('x')`.
+  4. Updated Risk 5, User Journeys, Observability & Operability, and Invariants & Architecture Compliance to document this fail-closed guarantee across all non-string and throwing time zone values.
+
+## Objection 2: Order between time-zone validation and zero-day return is required but not tested (FR-2, Test 10)
+- **Verdict**: ADOPTED IN FULL per Chief Architect Ruling 2 (STANDS).
+- **Analysis & Codebase Evidence**: FR-2 defines a strict five-step sequential pipeline: 1. validate `days`, 2. validate/normalize `now`, 3. lookup account, 4. resolve and validate `timeZone`, 5. zero-day short-circuit (`days === 0`). Test 10 verified that `now` validation and `getAccount` lookup preceded the `days === 0` short-circuit, but did not assert that time-zone validation (step 4) preceded step 5. Consequently, an implementation that prematurely executed `if (days === 0) return []` prior to validating the account's time zone would have passed the test suite undetected. This violated Constitution §5 (Fixed means tested: every behavioral requirement must be verified by an automated test) and the draft's own Invariant 5.
+- **Specification Changes**:
+  1. Updated Test 10 in the Test Plan to add Order Check 3: invoking `dailyUsage(store, 'a1', 0, Date.UTC(2026, 0, 5, 12))` against an account seeded with `{ id: 'a1', timezone: '+23:00' }` MUST reject with `InvalidAccountTimeZoneError`, proving that time-zone validation executes strictly before the `days === 0` empty array return.
+  2. Updated FR-2 Given/When/Then acceptance criteria to include this scenario.
+  3. Updated the Traceability Matrix row for `FR-2 / FR-4` to include this explicit order assertion in Test 10.

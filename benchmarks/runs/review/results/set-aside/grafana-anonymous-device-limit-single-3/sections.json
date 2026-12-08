@@ -1,0 +1,114 @@
+[
+  {
+    "id": "S1",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 596
+  },
+  {
+    "id": "S2",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 572
+  },
+  {
+    "id": "S3",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 487
+  },
+  {
+    "id": "S4",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 452
+  },
+  {
+    "id": "S5",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 626
+  },
+  {
+    "id": "S6",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 494
+  },
+  {
+    "id": "S7",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 715
+  },
+  {
+    "id": "S8",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 237
+  },
+  {
+    "id": "S9",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 295
+  },
+  {
+    "id": "S10",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 494
+  },
+  {
+    "id": "S11",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 236
+  },
+  {
+    "id": "S12",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 286
+  },
+  {
+    "id": "S13",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 216
+  },
+  {
+    "id": "S14",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 311
+  }
+]

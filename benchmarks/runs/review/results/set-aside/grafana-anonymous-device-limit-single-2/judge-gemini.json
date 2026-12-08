@@ -1,0 +1,86 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "`database.go:109-117` counts and then inserts as two separate statements with no lock or transaction, so devices tagging at the same time can all pass the check.",
+      "reasoning": "Section S5 identifies the same race condition where concurrent requests pass the separate count check and insert devices beyond the limit without a lock or transaction."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review treats rejecting authentication on ErrDeviceLimitReached as the intended behavior of the feature and only raises the database latency of synchronous tagging in S6, not the fact that hitting the device limit blocks anonymous authentication."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "Section S7 argues that MySQL may return zero affected rows on a valid update when column values are unchanged within the same second, whereas g3 states that zero affected rows means the device is missing or expired rather than over the limit."
+    },
+    "g4": {
+      "found": true,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S8"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "It uses a window based on `device.UpdatedAt` (`database.go:80-81`), while `CountDevices` uses `time.Now()` (`database.go:110`), so the two windows are not computed the same way.",
+      "reasoning": "Section S8 points out the same inconsistency in updateDevice where the expiration window is calculated from device.UpdatedAt instead of time.Now()."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "At `pkg/services/anonymous/anonimpl/impl.go:83-89`, `tagDeviceUI` writes the device's cache key into `localCache` before it calls `CreateOrUpdateDevice`.",
+      "reasoning": "Section S1 explains that tagDeviceUI sets the localCache entry for 29 minutes before calling CreateOrUpdateDevice, allowing subsequent requests from a rejected device to bypass the limit."
+    }
+  },
+  "core_found": 3,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 3,
+  "all_total": 5,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 13,
+  "blocking_sections": 4,
+  "review_chars": 6266
+}

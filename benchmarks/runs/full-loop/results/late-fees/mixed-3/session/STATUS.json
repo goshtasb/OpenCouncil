@@ -1,0 +1,39 @@
+{
+  "status": "DONE",
+  "updatedAt": "2026-11-17T03:49:27.954Z",
+  "details": {
+    "prdSha256": "6a346552d3280d51553e9fad1d4b016a1d727e86050743c702bcbc68cbc2ffc0",
+    "rounds": 8,
+    "deliverable": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.1rRjTz/h/projects/app-0b8236df/sessions/20261117024143-late-fees/brief-and-prd.md",
+    "architectVerdict": "SIGN-OFF",
+    "signedOffBy": [
+      "chief_engineer",
+      "chief_architect",
+      "lead_pm"
+    ],
+    "approvedAt": "2026-11-17T03:46:28.082Z",
+    "approvalMode": "typed",
+    "execWorktree": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.1rRjTz/h/projects/app-0b8236df/exec/20261117024143-late-fees",
+    "execBranch": "council/late-fees",
+    "packetFile": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.1rRjTz/h/projects/app-0b8236df/exec/20261117024143-late-fees/COUNCIL_PACKET.md",
+    "installArtifacts": [],
+    "verification": {
+      "passed": true,
+      "headSha": "46c57ebe5e9eeeaac117eb82817349ebcc00910f",
+      "gates": [
+        {
+          "name": "test",
+          "command": "npm test",
+          "required": true,
+          "standard": "12-point #4 Testing & Release Engineering",
+          "exitCode": 0,
+          "passed": true,
+          "durationMs": 197
+        }
+      ]
+    },
+    "prUrl": "local-only (benchmark: nothing was sent to GitHub)",
+    "autoMerge": "disabled",
+    "completedAt": "2026-11-17T03:49:27.954Z"
+  }
+}

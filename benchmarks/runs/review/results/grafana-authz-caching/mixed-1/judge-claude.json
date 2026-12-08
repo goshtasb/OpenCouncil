@@ -1,0 +1,82 @@
+{
+  "task": "grafana-authz-caching",
+  "arm": "mixed",
+  "run": "mixed-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1",
+        "S4",
+        "S16",
+        "S17",
+        "S19"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "A warm `permCache` that does not grant still calls `getIdentityPermissions` and runs SQL, while a cached allow returns immediately, so this change refreshes only denials",
+      "reasoning": "The review flags the same asymmetry in `Check`: cached grants return immediately while cached non-grants fall through to the database. It frames this mainly as a database-load problem rather than a stale-grant security problem."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S16",
+        "S17",
+        "S18"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "seeds `permCache` with `{\"dashboards:uid:dash1\": false}`. The comment says this \"allows access\", but it does not.",
+      "reasoning": "The review explicitly says the test comment claims the cached permissions allow access while the map stores false, which means deny."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Medium",
+      "category": "data",
+      "core": true,
+      "sections": [
+        "S1",
+        "S5",
+        "S16",
+        "S17",
+        "S20"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "The key at `cache.go:30-32` joins `name` and `parent` with `_`. Grafana UIDs allow `_`",
+      "reasoning": "The review identifies that underscore concatenation in `userPermDenialCacheKey` produces colliding keys, which leads to false denials."
+    }
+  },
+  "core_found": 3,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 3,
+  "all_total": 3,
+  "core_found_blocking": 3,
+  "distinct_problems_raised": 8,
+  "blocking_sections": 10,
+  "review_chars": 39661
+}

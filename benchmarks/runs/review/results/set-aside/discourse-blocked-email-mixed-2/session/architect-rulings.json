@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Some defects sit in code that this diff moves verbatim or leaves untouched: the domain regex with no end anchor (lib/validators/emailvalidator.rb:19-20, copied unchanged from the old Useremailinrestrictionsetting?), and changeemail sending mail before validating (2). Are fixes for these in scope for this change, or tracked separately? FR-2's \"anchored to end of domain\" and the draft's changeemail requirement depend on the answer. The Operator asked for no scope beyond what the diff shows.",
+    "ruling": "The missing end anchor is in scope for this change and blocks ship: emailinrestrictionsetting? in lib/validators/emailvalidator.rb MUST end-anchor the domain (\\z), and spec/components/validators/emailvalidatorspec.rb MUST fail a match of user@allowed.com.evil.com when the setting is allowed.com. UsersControllerchangeemail stays out of this PRD: do not add a requirement or edit that action; record userscontroller.rb:265-286 as a separate tracked defect, and do not claim this change blocks email changes or confirmation mail. — The regex is in lines this diff adds, so a verbatim move from Useremailinrestrictionsetting? does not grandfather it (Root-Cause Closures; Operator scope is the diff, and these lines are in it). changeemail is outside the diff, so implementing it here would expand scope, while dropping the finding would waive a defect the review charter forbids."
+  }
+]

@@ -1,0 +1,23 @@
+# Response to Objections
+
+## Objection 1: Bounded Valid Range for Finite `now` and Prevention of Century Remapping (STANDS per Ruling 1 / Ruling R7)
+- **Status**: Adopted in full per Chief Architect Binding Ruling R7.
+- **Analysis & Evidence**:
+  - In Draft v6, REQ-FUNC-2 treated any `typeof now === 'number' && Number.isFinite(now)` as valid, relying on `Date.UTC(Y, M - 1, D - i)` for window generation.
+  - As empirically demonstrated on Node.js v26.10.0, ECMA-262 specifies that `Date.UTC` with year values `0..99` remaps to `1900..1999`. Consequently, `now = Date.parse('0050-06-01T12:00:00Z')` (−60576206400000) causes `localDay` (`src/time.js:9`) to produce `"50-06-01"` (unpadded 2-digit year) which `Date.UTC` remaps to `1950`, generating a complete, zero-filled series for the 20th century (`["1950-05-30", "1950-05-31", "1950-06-01"]`). This constitutes simulated success for an unintended window, directly violating Constitution §4 and Chief Architect Ruling R1.
+  - Furthermore, `now = Date.parse('9999-12-31T12:00:00Z')` in `Pacific/Kiritimati` (+14h) yields `"10000-01-01"`, and `now = 8.64e15` yields 6-digit year labels, violating REQ-FUNC-9 and R1 (`YYYY-MM-DD` four-digit year invariant). Finally, `now = 1e20` passes finiteness, invokes `store.getAccount`, and only fails when `localDay` throws `RangeError: Invalid time value`, violating Constitution §2 and 02 Coding Practices §5 (failing to guard at the input boundary).
+- **Council Lead Action**:
+  - Adopted Chief Architect Binding Ruling R7 across the Product Brief, PRD (§2 REQ-FUNC-2, REQ-FUNC-4; §3.4; §4; §5; §6; §12), and Executive Summary.
+  - **Input Boundary Guard**: After R5 accepts `days` and `now` is verified to be a finite number, and before the `days <= 0` check, `dailyUsage` validates that `new Date(now)` is not an Invalid Date (rejecting `Math.abs(now) > 8.64e15`) and that both UTC calendar endpoints — the UTC Y-M-D of `now` shifted by `-max(days, 1)` days, and that Y-M-D shifted by `+1` day, both calculated via `setUTCFullYear` — format via `localDay(..., 'UTC')` matching `/^\d{4}-\d{2}-\d{2}$/` with the integer year in `1..9999` inclusive. If either endpoint fails, `dailyUsage` rejects with `RangeError` and makes zero store calls.
+  - **Evaluation Precedence**: Input validation of `days` (R5) and of `now` (type, time value, and 0001–9999 UTC envelope per R7) strictly precedes the `days <= 0` evaluation. An out-of-range or invalid `now` (such as UTC year 10000 or `8.64e15 + 1`) paired with `days = 0` rejects with `RangeError` and makes zero store calls.
+  - **Window Stepping**: Accepted windows are stepped backwards using `setUTCFullYear` on a UTC `Date` instance, guaranteeing that year arguments `0..99` are never passed to `Date.UTC`.
+  - **Automated Verification**: Added test cases in `test/usage.test.js` asserting `RangeError` and zero store calls for a `now` in UTC year 10000, a `now` in UTC year 0 built with `setUTCFullYear(0, 0, 1)`, `now = 8.64e15 + 1`, and `days = 0` paired with a UTC year-10000 `now`, and asserting acceptance of `now = Date.UTC(1969, 11, 31, 12, 0)` with `days = 1` resolving to `[{ day: '1969-12-31', units: 0 }]`.
+
+## Objection 2: Unwrapped `RangeError` Pass-Through for Invalid Explicit Timezones (MINOR per Ruling 2)
+- **Status**: Adopted in full per Chief Architect Ruling 2.
+- **Analysis & Evidence**:
+  - In Draft v6, REQ-FUNC-3 and §3.4 quoted the literal string `RangeError: Invalid time zone specified`. However, on this checkout's runtime (Node.js v26.10.0), `localDay(0, 'Not/AZone')` throws `RangeError` with the message `Invalid time zone specified: Not/AZone`. Because the exact message text is determined by the JavaScript engine rather than this repository, hardcoding a fixed string in requirements creates brittle or misleading specifications.
+  - Additionally, Test 13 in Draft v6 asserted only `err instanceof RangeError`, which would allow an implementation that catches the error and throws its own synthetic `new RangeError(...)` to pass, failing to pin the unwrapped pass-through requirement.
+- **Council Lead Action**:
+  - Restated REQ-FUNC-3 and PRD §3.4 to require that any `RangeError` thrown by `localDay` / `Intl.DateTimeFormat` when an account specifies an invalid explicit IANA time zone identifier passes through directly and unwrapped, without citing a fixed engine message string.
+  - Tightened Test 15 (formerly Test 13) in §7 and §8 to explicitly verify that `dailyUsage` rejects with the unwrapped error thrown by `localDay(now, 'Not/AZone')` (`assert.rejects(p, err => err instanceof RangeError && /Not\/AZone/.test(err.message))`).

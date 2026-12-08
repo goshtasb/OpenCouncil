@@ -1,0 +1,89 @@
+{
+  "task": "calcom-2fa-backup-codes",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "style",
+      "core": false,
+      "sections": [
+        "S1",
+        "S13"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "Rename default export in `apps/web/components/auth/BackupCode.tsx:7` from `TwoFactor` to `BackupCode`.",
+      "reasoning": "The review flags the mismatched `TwoFactor` export name in BackupCode.tsx and asks for it to be renamed."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never says the disable endpoint's error message wrongly refers to backup code login."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never raises case-sensitive matching of backup codes."
+    },
+    "g4": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S4",
+        "S9",
+        "S12",
+        "S13",
+        "S15"
+      ],
+      "seats": [
+        "engineer",
+        "architect",
+        "lead"
+      ],
+      "blocking": true,
+      "quote": "two concurrent logins with the same code both find it (index ≠ −1) and both succeed.",
+      "reasoning": "The review explicitly identifies the non-atomic read-modify-write that lets one backup code be used twice by concurrent logins."
+    },
+    "g5": {
+      "found": false,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "Revoking the object URL appears only as part of the reset on close or dismiss; the review never flags a missing revoke on unmount or a memory leak."
+    }
+  },
+  "core_found": 1,
+  "core_total": 4,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 5,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 21,
+  "blocking_sections": 7,
+  "review_chars": 46723
+}

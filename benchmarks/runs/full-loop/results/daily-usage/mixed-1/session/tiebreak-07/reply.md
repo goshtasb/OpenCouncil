@@ -1,0 +1,2 @@
+RULING 1: STANDS — ECMA-262 gives each `Symbol('x')` a distinct identity, so FR-4's last Then and Test 11 Case 4 (`err.timeZone === Symbol('x')`) fail a correct implementation and the suite cannot go green (Constitution §5; ISO/IEC/IEEE 29148 verifiability, checklist point 6). Both sites MUST bind one value (`const badZone = Symbol('x')`), seed `{ timezone: badZone }`, and assert `err.timeZone === badZone`.
+SUMMARY: The Symbol timezone check is unverifiable as written and must compare one bound Symbol so a correct fail-closed implementation can pass.

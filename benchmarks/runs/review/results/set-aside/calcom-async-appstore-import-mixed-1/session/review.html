@@ -1,0 +1,1142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115013833-review-pr</code>, quick profile, base commit <code>b188954</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 1 · packages/app-store/vital/lib/reschedule.ts:125-129</header><div class="md"><p><strong>The draft says the reschedule deletions became fire-and-forget because of this diff. They were already fire-and-forget on main. The real regression is narrower and different.</strong></p><p>On main (<code>git show 9d7b693:packages/app-store/vital/lib/reschedule.ts:125-129</code>), the <code>forEach</code> callback was synchronous. It returned <code>calendar?.deleteEvent(...)</code>, which nobody used, so the <code>try/catch</code> at <code>:124-139</code> never caught a delete rejection there either.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 1 · handleCancelBooking.ts:458-470</header><div class="md"><p><strong>The draft&#39;s FR-5 claim that this diff breaks recurring cancellation (<code>handleCancelBooking.ts:458-470</code>) is incorrect; that defect is pre-existing.</strong></p><p>On main (<code>9d7b693</code> <code>handleCancelBooking.ts:458-470</code>), the code was already <code>.forEach(async (credential) =&gt; { … const deletedEvent = await calendar?.deleteEvent(...); apiDeletes.push(deletedEvent); })</code>.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 3, round 1 · tests/config/singleton.ts:7</header><div class="md"><p><strong>No test covers any changed path, and the T-1…T-5 plan has nothing to stand on yet.</strong></p><p>The only test touching these modules is <code>apps/web/test/lib/getSchedule.test.ts</code>. It goes through <code>tests/config/singleton.ts:7</code> (<code>jest.mock(&quot;@calcom/core/CalendarManager&quot;)</code>), which auto-mocks the whole module, so none of the new <code>await</code> paths run.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 4, round 1 · packages/app-store/index.ts:3-30</header><div class="md"><p><strong>Lazy loading is unverified; the <code>import()</code> calls in <code>packages/app-store/index.ts:3-30</code> run eagerly.</strong></p><p>Every <code>import(&quot;./x&quot;)</code> in the object literal is evaluated when <code>@calcom/app-store</code> is first imported. That happens at module load of <code>getCalendar.ts:5</code>, <code>videoClient.ts:4</code>, <code>handleCancelBooking.ts:5</code>, <code>bookings.tsx:6</code>, <code>deletePayment.ts:3</code> and <code>handlePayment.ts:3</code>.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 5, round 1 · videoClient.ts:21-36</header><div class="md"><p><strong>NFR-2 and the latency guardrail (&quot;≤ 5 ms p95&quot;) have no measurement path.</strong></p><p><code>getVideoAdapters</code> (<code>videoClient.ts:21-36</code>) has no timing instrumentation.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;The draft says the reschedule deletions became fire-and-forget because of this diff. They were already fire-and-forget on main. The real regression is narrower and different&quot; (packages/app-store/vital/lib/reschedule.ts:125-129). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (12): packages/app-store/_utils/getCalendar.ts, packages/app-store/index.ts, packages/app-store/vital/lib/reschedule.ts, packages/app-store/wipemycalother/lib/reschedule.ts, packages/core/CalendarManager.ts, packages/core/EventManager.ts, packages/core/videoClient.ts, packages/features/bookings/lib/handleCancelBooking.ts, packages/features/bookings/lib/handleNewBooking.ts, packages/lib/payment/deletePayment.ts, packages/lib/payment/handlePayment.ts, packages/trpc/server/routers/viewer/bookings.tsx</p>
+<pre><code class="lang-diff">diff --git a/packages/app-store/_utils/getCalendar.ts b/packages/app-store/_utils/getCalendar.ts
+index 8a32948..10c60ed 100644
+--- a/packages/app-store/_utils/getCalendar.ts
++++ b/packages/app-store/_utils/getCalendar.ts
+@@ -6,13 +6,13 @@ import appStore from &quot;..&quot;;
+ 
+ const log = logger.getChildLogger({ prefix: [&quot;CalendarManager&quot;] });
+ 
+-export const getCalendar = (credential: CredentialPayload | null): Calendar | null =&gt; {
++export const getCalendar = async (credential: CredentialPayload | null): Promise&lt;Calendar | null&gt; =&gt; {
+   if (!credential || !credential.key) return null;
+   let { type: calendarType } = credential;
+   if (calendarType?.endsWith(&quot;_other_calendar&quot;)) {
+     calendarType = calendarType.split(&quot;_other_calendar&quot;)[0];
+   }
+-  const calendarApp = appStore[calendarType.split(&quot;_&quot;).join(&quot;&quot;) as keyof typeof appStore];
++  const calendarApp = await appStore[calendarType.split(&quot;_&quot;).join(&quot;&quot;) as keyof typeof appStore];
+   if (!(calendarApp &amp;&amp; &quot;lib&quot; in calendarApp &amp;&amp; &quot;CalendarService&quot; in calendarApp.lib)) {
+     log.warn(`calendar of type ${calendarType} is not implemented`);
+     return null;
+diff --git a/packages/app-store/index.ts b/packages/app-store/index.ts
+index 2aacc67..e232b9f 100644
+--- a/packages/app-store/index.ts
++++ b/packages/app-store/index.ts
+@@ -1,63 +1,33 @@
+-// import * as example from &quot;./_example&quot;;
+-import * as applecalendar from &quot;./applecalendar&quot;;
+-import * as caldavcalendar from &quot;./caldavcalendar&quot;;
+-import * as closecom from &quot;./closecom&quot;;
+-import * as dailyvideo from &quot;./dailyvideo&quot;;
+-import * as exchange2013calendar from &quot;./exchange2013calendar&quot;;
+-import * as exchange2016calendar from &quot;./exchange2016calendar&quot;;
+-import * as exchangecalendar from &quot;./exchangecalendar&quot;;
+-import * as facetime from &quot;./facetime&quot;;
+-import * as giphy from &quot;./giphy&quot;;
+-import * as googlecalendar from &quot;./googlecalendar&quot;;
+-import * as googlevideo from &quot;./googlevideo&quot;;
+-import * as hubspot from &quot;./hubspot&quot;;
+-import * as huddle01video from &quot;./huddle01video&quot;;
+-import * as jitsivideo from &quot;./jitsivideo&quot;;
+-import * as larkcalendar from &quot;./larkcalendar&quot;;
+-import * as office365calendar from &quot;./office365calendar&quot;;
+-import * as office365video from &quot;./office365video&quot;;
+-import * as plausible from &quot;./plausible&quot;;
+-import * as salesforce from &quot;./salesforce&quot;;
+-import * as sendgrid from &quot;./sendgrid&quot;;
+-import * as stripepayment from &quot;./stripepayment&quot;;
+-import * as sylapsvideo from &quot;./sylapsvideo&quot;;
+-import * as tandemvideo from &quot;./tandemvideo&quot;;
+-import * as vital from &quot;./vital&quot;;
+-import * as wipemycalother from &quot;./wipemycalother&quot;;
+-import * as zapier from &quot;./zapier&quot;;
+-import * as zohocrm from &quot;./zohocrm&quot;;
+-import * as zoomvideo from &quot;./zoomvideo&quot;;
+-
+ const appStore = {
+-  //   example,
+-  applecalendar,
+-  caldavcalendar,
+-  closecom,
+-  dailyvideo,
+-  googlecalendar,
+-  googlevideo,
+-  hubspot,
+-  huddle01video,
+-  jitsivideo,
+-  sylapsvideo,
+-  larkcalendar,
+-  office365calendar,
+-  office365video,
+-  plausible,
+-  salesforce,
+-  zohocrm,
+-  sendgrid,
+-  stripepayment,
+-  tandemvideo,
+-  vital,
+-  zoomvideo,
+-  wipemycalother,
+-  giphy,
+-  zapier,
+-  exchange2013calendar,
+-  exchange2016calendar,
+-  exchangecalendar,
+-  facetime,
++  // example: import(&quot;./example&quot;),
++  applecalendar: import(&quot;./applecalendar&quot;),
++  caldavcalendar: import(&quot;./caldavcalendar&quot;),
++  closecom: import(&quot;./closecom&quot;),
++  dailyvideo: import(&quot;./dailyvideo&quot;),
++  googlecalendar: import(&quot;./googlecalendar&quot;),
++  googlevideo: import(&quot;./googlevideo&quot;),
++  hubspot: import(&quot;./hubspot&quot;),
++  huddle01video: import(&quot;./huddle01video&quot;),
++  jitsivideo: import(&quot;./jitsivideo&quot;),
++  larkcalendar: import(&quot;./larkcalendar&quot;),
++  office365calendar: import(&quot;./office365calendar&quot;),
++  office365video: import(&quot;./office365video&quot;),
++  plausible: import(&quot;./plausible&quot;),
++  salesforce: import(&quot;./salesforce&quot;),
++  zohocrm: import(&quot;./zohocrm&quot;),
++  sendgrid: import(&quot;./sendgrid&quot;),
++  stripepayment: import(&quot;./stripepayment&quot;),
++  tandemvideo: import(&quot;./tandemvideo&quot;),
++  vital: import(&quot;./vital&quot;),
++  zoomvideo: import(&quot;./zoomvideo&quot;),
++  wipemycalother: import(&quot;./wipemycalother&quot;),
++  giphy: import(&quot;./giphy&quot;),
++  zapier: import(&quot;./zapier&quot;),
++  exchange2013calendar: import(&quot;./exchange2013calendar&quot;),
++  exchange2016calendar: import(&quot;./exchange2016calendar&quot;),
++  exchangecalendar: import(&quot;./exchangecalendar&quot;),
++  facetime: import(&quot;./facetime&quot;),
++  sylapsvideo: import(&quot;./sylapsvideo&quot;),
+ };
+ 
+ export default appStore;
+diff --git a/packages/app-store/vital/lib/reschedule.ts b/packages/app-store/vital/lib/reschedule.ts
+index d216a98..07733c5 100644
+--- a/packages/app-store/vital/lib/reschedule.ts
++++ b/packages/app-store/vital/lib/reschedule.ts
+@@ -122,10 +122,10 @@ const Reschedule = async (bookingUid: string, cancellationReason: string) =&gt; {
+       (ref) =&gt; !!credentialsMap.get(ref.type)
+     );
+     try {
+-      bookingRefsFiltered.forEach((bookingRef) =&gt; {
++      bookingRefsFiltered.forEach(async (bookingRef) =&gt; {
+         if (bookingRef.uid) {
+           if (bookingRef.type.endsWith(&quot;_calendar&quot;)) {
+-            const calendar = getCalendar(credentialsMap.get(bookingRef.type));
++            const calendar = await getCalendar(credentialsMap.get(bookingRef.type));
+             return calendar?.deleteEvent(bookingRef.uid, builder.calendarEvent);
+           } else if (bookingRef.type.endsWith(&quot;_video&quot;)) {
+             return deleteMeeting(credentialsMap.get(bookingRef.type), bookingRef.uid);
+diff --git a/packages/app-store/wipemycalother/lib/reschedule.ts b/packages/app-store/wipemycalother/lib/reschedule.ts
+index 5e73509..bf62fdc 100644
+--- a/packages/app-store/wipemycalother/lib/reschedule.ts
++++ b/packages/app-store/wipemycalother/lib/reschedule.ts
+@@ -122,10 +122,10 @@ const Reschedule = async (bookingUid: string, cancellationReason: string) =&gt; {
+       (ref) =&gt; !!credentialsMap.get(ref.type)
+     );
+     try {
+-      bookingRefsFiltered.forEach((bookingRef) =&gt; {
++      bookingRefsFiltered.forEach(async (bookingRef) =&gt; {
+         if (bookingRef.uid) {
+           if (bookingRef.type.endsWith(&quot;_calendar&quot;)) {
+-            const calendar = getCalendar(credentialsMap.get(bookingRef.type));
++            const calendar = await getCalendar(credentialsMap.get(bookingRef.type));
+             return calendar?.deleteEvent(bookingRef.uid, builder.calendarEvent);
+           } else if (bookingRef.type.endsWith(&quot;_video&quot;)) {
+             return deleteMeeting(credentialsMap.get(bookingRef.type), bookingRef.uid);
+diff --git a/packages/core/CalendarManager.ts b/packages/core/CalendarManager.ts
+index 4d5bf31..9a5c312 100644
+--- a/packages/core/CalendarManager.ts
++++ b/packages/core/CalendarManager.ts
+@@ -28,6 +28,7 @@ export const getCalendarCredentials = (credentials: Array&lt;CredentialPayload&gt;) =&gt;
+         const calendar = getCalendar(credential);
+         return app.variant === &quot;calendar&quot; ? [{ integration: app, credential, calendar }] : [];
+       });
++
+       return credentials.length ? credentials : [];
+     });
+ 
+@@ -43,8 +44,8 @@ export const getConnectedCalendars = async (
+   const connectedCalendars = await Promise.all(
+     calendarCredentials.map(async (item) =&gt; {
+       try {
+-        const { calendar, integration, credential } = item;
+-
++        const { integration, credential } = item;
++        const calendar = await item.calendar;
+         // Don&#39;t leak credentials to the client
+         const credentialId = credential.id;
+         if (!calendar) {
+@@ -138,7 +139,7 @@ export const getCachedResults = async (
+   selectedCalendars: SelectedCalendar[]
+ ): Promise&lt;EventBusyDate[][]&gt; =&gt; {
+   const calendarCredentials = withCredentials.filter((credential) =&gt; credential.type.endsWith(&quot;_calendar&quot;));
+-  const calendars = calendarCredentials.map((credential) =&gt; getCalendar(credential));
++  const calendars = await Promise.all(calendarCredentials.map((credential) =&gt; getCalendar(credential)));
+   performance.mark(&quot;getBusyCalendarTimesStart&quot;);
+   const results = calendars.map(async (c, i) =&gt; {
+     /** Filter out nulls */
+@@ -229,7 +230,7 @@ export const createEvent = async (
+   calEvent: CalendarEvent
+ ): Promise&lt;EventResult&lt;NewCalendarEventType&gt;&gt; =&gt; {
+   const uid: string = getUid(calEvent);
+-  const calendar = getCalendar(credential);
++  const calendar = await getCalendar(credential);
+   let success = true;
+   let calError: string | undefined = undefined;
+ 
+@@ -280,7 +281,7 @@ export const updateEvent = async (
+   externalCalendarId: string | null
+ ): Promise&lt;EventResult&lt;NewCalendarEventType&gt;&gt; =&gt; {
+   const uid = getUid(calEvent);
+-  const calendar = getCalendar(credential);
++  const calendar = await getCalendar(credential);
+   let success = false;
+   let calError: string | undefined = undefined;
+   let calWarnings: string[] | undefined = [];
+@@ -326,12 +327,12 @@ export const updateEvent = async (
+   };
+ };
+ 
+-export const deleteEvent = (
++export const deleteEvent = async (
+   credential: CredentialPayload,
+   uid: string,
+   event: CalendarEvent
+ ): Promise&lt;unknown&gt; =&gt; {
+-  const calendar = getCalendar(credential);
++  const calendar = await getCalendar(credential);
+   if (calendar) {
+     return calendar.deleteEvent(uid, event);
+   }
+diff --git a/packages/core/EventManager.ts b/packages/core/EventManager.ts
+index d8bc62d..4b3b356 100644
+--- a/packages/core/EventManager.ts
++++ b/packages/core/EventManager.ts
+@@ -485,8 +485,7 @@ export default class EventManager {
+               id: oldCalendarEvent.credentialId,
+             },
+           });
+-          const calendar = getCalendar(calendarCredential);
+-
++          const calendar = await getCalendar(calendarCredential);
+           await calendar?.deleteEvent(oldCalendarEvent.uid, event, oldCalendarEvent.externalCalendarId);
+         }
+       }
+diff --git a/packages/core/videoClient.ts b/packages/core/videoClient.ts
+index ff5308b..06887ce 100644
+--- a/packages/core/videoClient.ts
++++ b/packages/core/videoClient.ts
+@@ -18,21 +18,25 @@ const log = logger.getChildLogger({ prefix: [&quot;[lib] videoClient&quot;] });
+ const translator = short();
+ 
+ // factory
+-const getVideoAdapters = (withCredentials: CredentialPayload[]): VideoApiAdapter[] =&gt;
+-  withCredentials.reduce&lt;VideoApiAdapter[]&gt;((acc, cred) =&gt; {
++const getVideoAdapters = async (withCredentials: CredentialPayload[]): Promise&lt;VideoApiAdapter[]&gt; =&gt; {
++  const videoAdapters: VideoApiAdapter[] = [];
++
++  for (const cred of withCredentials) {
+     const appName = cred.type.split(&quot;_&quot;).join(&quot;&quot;); // Transform `zoom_video` to `zoomvideo`;
+-    const app = appStore[appName as keyof typeof appStore];
++    const app = await appStore[appName as keyof typeof appStore];
++
+     if (app &amp;&amp; &quot;lib&quot; in app &amp;&amp; &quot;VideoApiAdapter&quot; in app.lib) {
+       const makeVideoApiAdapter = app.lib.VideoApiAdapter as VideoApiAdapterFactory;
+       const videoAdapter = makeVideoApiAdapter(cred);
+-      acc.push(videoAdapter);
+-      return acc;
++      videoAdapters.push(videoAdapter);
+     }
+-    return acc;
+-  }, []);
++  }
++
++  return videoAdapters;
++};
+ 
+-const getBusyVideoTimes = (withCredentials: CredentialPayload[]) =&gt;
+-  Promise.all(getVideoAdapters(withCredentials).map((c) =&gt; c?.getAvailability())).then((results) =&gt;
++const getBusyVideoTimes = async (withCredentials: CredentialPayload[]) =&gt;
++  Promise.all((await getVideoAdapters(withCredentials)).map((c) =&gt; c?.getAvailability())).then((results) =&gt;
+     results.reduce((acc, availability) =&gt; acc.concat(availability), [] as (EventBusyDate | undefined)[])
+   );
+ 
+@@ -45,7 +49,7 @@ const createMeeting = async (credential: CredentialWithAppName, calEvent: Calend
+     );
+   }
+ 
+-  const videoAdapters = getVideoAdapters([credential]);
++  const videoAdapters = await getVideoAdapters([credential]);
+   const [firstVideoAdapter] = videoAdapters;
+   let createdMeeting;
+   let returnObject: {
+@@ -104,7 +108,7 @@ const updateMeeting = async (
+ 
+   let success = true;
+ 
+-  const [firstVideoAdapter] = getVideoAdapters([credential]);
++  const [firstVideoAdapter] = await getVideoAdapters([credential]);
+   const updatedMeeting =
+     credential &amp;&amp; bookingRef
+       ? await firstVideoAdapter?.updateMeeting(bookingRef, calEvent).catch(async (e) =&gt; {
+@@ -135,9 +139,9 @@ const updateMeeting = async (
+   };
+ };
+ 
+-const deleteMeeting = (credential: CredentialPayload, uid: string): Promise&lt;unknown&gt; =&gt; {
++const deleteMeeting = async (credential: CredentialPayload, uid: string): Promise&lt;unknown&gt; =&gt; {
+   if (credential) {
+-    const videoAdapter = getVideoAdapters([credential])[0];
++    const videoAdapter = (await getVideoAdapters([credential]))[0];
+     // There are certain video apps with no video adapter defined. e.g. riverby,whereby
+     if (videoAdapter) {
+       return videoAdapter.deleteMeeting(uid);
+@@ -155,7 +159,7 @@ const createMeetingWithCalVideo = async (calEvent: CalendarEvent) =&gt; {
+   } catch (e) {
+     return;
+   }
+-  const [videoAdapter] = getVideoAdapters([
++  const [videoAdapter] = await getVideoAdapters([
+     {
+       id: 0,
+       appId: &quot;daily-video&quot;,
+@@ -178,7 +182,7 @@ const getRecordingsOfCalVideoByRoomName = async (
+     console.error(&quot;Error: Cal video provider is not installed.&quot;);
+     return;
+   }
+-  const [videoAdapter] = getVideoAdapters([
++  const [videoAdapter] = await getVideoAdapters([
+     {
+       id: 0,
+       appId: &quot;daily-video&quot;,
+@@ -199,7 +203,7 @@ const getDownloadLinkOfCalVideoByRecordingId = async (recordingId: string) =&gt; {
+     console.error(&quot;Error: Cal video provider is not installed.&quot;);
+     return;
+   }
+-  const [videoAdapter] = getVideoAdapters([
++  const [videoAdapter] = await getVideoAdapters([
+     {
+       id: 0,
+       appId: &quot;daily-video&quot;,
+diff --git a/packages/features/bookings/lib/handleCancelBooking.ts b/packages/features/bookings/lib/handleCancelBooking.ts
+index 679d8bd..dd87a16 100644
+--- a/packages/features/bookings/lib/handleCancelBooking.ts
++++ b/packages/features/bookings/lib/handleCancelBooking.ts
+@@ -240,7 +240,7 @@ async function handler(req: CustomRequest) {
+               integrationsToDelete.push(deleteMeeting(credential, reference.uid));
+             }
+             if (reference.type.includes(&quot;_calendar&quot;)) {
+-              const calendar = getCalendar(credential);
++              const calendar = await getCalendar(credential);
+               if (calendar) {
+                 integrationsToDelete.push(
+                   calendar?.deleteEvent(reference.uid, evt, reference.externalCalendarId)
+@@ -262,7 +262,7 @@ async function handler(req: CustomRequest) {
+               );
+             }
+             if (reference.type.includes(&quot;_calendar&quot;)) {
+-              const calendar = getCalendar(credential);
++              const calendar = await getCalendar(credential);
+               if (calendar) {
+                 integrationsToDelete.push(
+                   calendar?.updateEvent(reference.uid, updatedEvt, reference.externalCalendarId)
+@@ -449,7 +449,7 @@ async function handler(req: CustomRequest) {
+         (credential) =&gt; credential.id === credentialId
+       );
+       if (calendarCredential) {
+-        const calendar = getCalendar(calendarCredential);
++        const calendar = await getCalendar(calendarCredential);
+         if (
+           bookingToDelete.eventType?.recurringEvent &amp;&amp;
+           bookingToDelete.recurringEventId &amp;&amp;
+@@ -458,7 +458,7 @@ async function handler(req: CustomRequest) {
+           bookingToDelete.user.credentials
+             .filter((credential) =&gt; credential.type.endsWith(&quot;_calendar&quot;))
+             .forEach(async (credential) =&gt; {
+-              const calendar = getCalendar(credential);
++              const calendar = await getCalendar(credential);
+               for (const updBooking of updatedBookings) {
+                 const bookingRef = updBooking.references.find((ref) =&gt; ref.type.includes(&quot;_calendar&quot;));
+                 if (bookingRef) {
+@@ -474,12 +474,13 @@ async function handler(req: CustomRequest) {
+       }
+     } else {
+       // For bookings made before the refactor we go through the old behaviour of running through each calendar credential
+-      bookingToDelete.user.credentials
+-        .filter((credential) =&gt; credential.type.endsWith(&quot;_calendar&quot;))
+-        .forEach((credential) =&gt; {
+-          const calendar = getCalendar(credential);
+-          apiDeletes.push(calendar?.deleteEvent(uid, evt, externalCalendarId) as Promise&lt;unknown&gt;);
+-        });
++      const calendarCredentials = bookingToDelete.user.credentials.filter((credential) =&gt;
++        credential.type.endsWith(&quot;_calendar&quot;)
++      );
++      for (const credential of calendarCredentials) {
++        const calendar = await getCalendar(credential);
++        apiDeletes.push(calendar?.deleteEvent(uid, evt, externalCalendarId) as Promise&lt;unknown&gt;);
++      }
+     }
+   }
+ 
+@@ -585,7 +586,7 @@ async function handler(req: CustomRequest) {
+     }
+ 
+     // Posible to refactor TODO:
+-    const paymentApp = appStore[paymentAppCredential?.app?.dirName as keyof typeof appStore];
++    const paymentApp = await appStore[paymentAppCredential?.app?.dirName as keyof typeof appStore];
+     if (!(paymentApp &amp;&amp; &quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib)) {
+       console.warn(`payment App service of type ${paymentApp} is not implemented`);
+       return null;
+diff --git a/packages/features/bookings/lib/handleNewBooking.ts b/packages/features/bookings/lib/handleNewBooking.ts
+index 9776737..9fe941e 100644
+--- a/packages/features/bookings/lib/handleNewBooking.ts
++++ b/packages/features/bookings/lib/handleNewBooking.ts
+@@ -885,7 +885,7 @@ async function handler(
+               integrationsToDelete.push(deleteMeeting(credential, reference.uid));
+             }
+             if (reference.type.includes(&quot;_calendar&quot;) &amp;&amp; originalBookingEvt) {
+-              const calendar = getCalendar(credential);
++              const calendar = await getCalendar(credential);
+               if (calendar) {
+                 integrationsToDelete.push(
+                   calendar?.deleteEvent(reference.uid, originalBookingEvt, reference.externalCalendarId)
+diff --git a/packages/lib/payment/deletePayment.ts b/packages/lib/payment/deletePayment.ts
+index b4e1fb4..9afa9b3 100644
+--- a/packages/lib/payment/deletePayment.ts
++++ b/packages/lib/payment/deletePayment.ts
+@@ -13,7 +13,7 @@ const deletePayment = async (
+     } | null;
+   }
+ ): Promise&lt;boolean&gt; =&gt; {
+-  const paymentApp = appStore[paymentAppCredentials?.app?.dirName as keyof typeof appStore];
++  const paymentApp = await appStore[paymentAppCredentials?.app?.dirName as keyof typeof appStore];
+   if (!(paymentApp &amp;&amp; &quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib)) {
+     console.warn(`payment App service of type ${paymentApp} is not implemented`);
+     return false;
+diff --git a/packages/lib/payment/handlePayment.ts b/packages/lib/payment/handlePayment.ts
+index dcded8e..ff65249 100644
+--- a/packages/lib/payment/handlePayment.ts
++++ b/packages/lib/payment/handlePayment.ts
+@@ -23,7 +23,7 @@ const handlePayment = async (
+     uid: string;
+   }
+ ) =&gt; {
+-  const paymentApp = appStore[paymentAppCredentials?.app?.dirName as keyof typeof appStore];
++  const paymentApp = await appStore[paymentAppCredentials?.app?.dirName as keyof typeof appStore];
+   if (!(paymentApp &amp;&amp; &quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib)) {
+     console.warn(`payment App service of type ${paymentApp} is not implemented`);
+     return null;
+diff --git a/packages/trpc/server/routers/viewer/bookings.tsx b/packages/trpc/server/routers/viewer/bookings.tsx
+index 8292e1b..e4c34cd 100644
+--- a/packages/trpc/server/routers/viewer/bookings.tsx
++++ b/packages/trpc/server/routers/viewer/bookings.tsx
+@@ -550,10 +550,10 @@ export const bookingsRouter = router({
+         const bookingRefsFiltered: BookingReference[] = bookingToReschedule.references.filter(
+           (ref) =&gt; !!credentialsMap.get(ref.type)
+         );
+-        bookingRefsFiltered.forEach((bookingRef) =&gt; {
++        bookingRefsFiltered.forEach(async (bookingRef) =&gt; {
+           if (bookingRef.uid) {
+             if (bookingRef.type.endsWith(&quot;_calendar&quot;)) {
+-              const calendar = getCalendar(credentialsMap.get(bookingRef.type));
++              const calendar = await getCalendar(credentialsMap.get(bookingRef.type));
+ 
+               return calendar?.deleteEvent(
+                 bookingRef.uid,
+@@ -964,7 +964,7 @@ export const bookingsRouter = router({
+             }
+ 
+             // Posible to refactor TODO:
+-            const paymentApp = appStore[paymentAppCredential?.app?.dirName as keyof typeof appStore];
++            const paymentApp = await appStore[paymentAppCredential?.app?.dirName as keyof typeof appStore];
+             if (!(paymentApp &amp;&amp; &quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib)) {
+               console.warn(`payment App service of type ${paymentApp} is not implemented`);
+               return null;</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit b188954d18b46aa107f071d67f428d321a347140</td></tr><tr><td>05:08</td><td>Saved plan-v1 (b1322464a56bff954a54997f7a724529a32588ab45e30716c4a0849fa16e8b8c)</td></tr><tr><td>06:30</td><td>Round 1 finished: RETHINK, objections: 6, converged: false</td></tr><tr><td>11:09</td><td>Tie-break completed with 6 rulings (expected 6).</td></tr><tr><td>13:55</td><td>Saved changes-v2 (d7463a4020aba3c53115311b043c8721ac89e1dde0b9e7f7a471eadfcf2eb3db)</td></tr><tr><td>13:55</td><td>Saved plan-v2 (f9e20371abbafeaa6f83eefb384530a2a098193fc1526012dee7c366cb68f08a)</td></tr><tr><td>15:03</td><td>Round 2 finished: SHIP WITH CHANGES, objections: 2, converged: false</td></tr><tr><td>15:03</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>15:03</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>Commit <code>b188954d18b46aa107f071d67f428d321a347140</code> (&quot;Async import of the appStore packages&quot;) replaces static namespace imports in <code>packages/app-store/index.ts</code> with dynamic <code>import()</code> promises and updates calendar, video, payment, and booking callers across 12 files to <code>await</code> app module resolution. <strong>Verdict: Do not ship as-is.</strong> The change introduces unawaited <code>async</code> <code>forEach</code> callbacks that break error handling and race completion in reschedule and recurring-cancellation flows, and its object-literal <code>import(&quot;./...&quot;)</code> values still execute eagerly at module load time rather than lazily on demand.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p><code>packages/app-store/index.ts:1-63</code> (at base <code>9d7b69303287b1005c15102f9f55fb1c68d653df</code>) statically imported all 28 app packages whenever <code>@calcom/app-store</code> was imported by calendar (<code>getCalendar.ts:5</code>), video (<code>videoClient.ts:4</code>), payment (<code>deletePayment.ts:3</code>, <code>handlePayment.ts:3</code>), or booking handlers (<code>handleCancelBooking.ts:5</code>, <code>bookings.tsx:6</code>). Converting <code>appStore</code> entries to async imports without awaiting all call sites causes race conditions, silent unhandled promise rejections, and incomplete third-party calendar/video deletions during booking cancellation and rescheduling.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ol><li>Async resolution of app modules in <code>packages/app-store/index.ts:1-33</code> (and converting eager <code>import(&quot;./...&quot;)</code> properties to on-demand thunks <code>() =&gt; import(&quot;./...&quot;)</code> or awaiting all resulting promises safely).</li><li>Async <code>getCalendar</code> in <code>packages/app-store/_utils/getCalendar.ts:9-23</code> and its callers in <code>packages/core/CalendarManager.ts</code>, <code>packages/core/EventManager.ts:488</code>, <code>packages/features/bookings/lib/handleNewBooking.ts:888</code>, <code>packages/features/bookings/lib/handleCancelBooking.ts</code>, <code>packages/app-store/vital/lib/reschedule.ts:128</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:128</code>, and <code>packages/trpc/server/routers/viewer/bookings.tsx:556</code>.</li><li>Async <code>getVideoAdapters</code>, <code>getBusyVideoTimes</code>, and <code>deleteMeeting</code> in <code>packages/core/videoClient.ts:21-217</code>.</li><li>Async payment module resolution in <code>packages/lib/payment/deletePayment.ts:16</code>, <code>packages/lib/payment/handlePayment.ts:26</code>, <code>packages/features/bookings/lib/handleCancelBooking.ts:589</code>, and <code>packages/trpc/server/routers/viewer/bookings.tsx:967</code>.</li></ol></li><li><strong>Out of Scope</strong>:<ul><li>Refactoring static sub-path imports outside <code>appStore</code> (e.g., <code>packages/core/videoClient.ts:5</code>, <code>packages/core/EventManager.ts:7</code>).</li><li>Splitting pre-existing &gt;250-line files (<code>handleNewBooking.ts</code>, <code>bookings.tsx</code>, <code>handleCancelBooking.ts</code>, <code>EventManager.ts</code>, <code>CalendarManager.ts</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Attendee/Organizer Booking &amp; Availability</strong>: When checking availability or creating/updating bookings (<code>CalendarManager.ts:135-328</code>, <code>EventManager.ts:94-294</code>, <code>videoClient.ts:38-140</code>), calendar and video adapters resolve asynchronously before API calls execute.</li><li><strong>Rescheduling &amp; Cancellation</strong>: When rescheduling (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>) or cancelling single/recurring bookings (<code>handleCancelBooking.ts:240-511</code>), all third-party calendar and video deletions complete and surface errors deterministically before the handler returns.</li><li><strong>Payment Processing &amp; Refunds</strong>: When charging, deleting, or refunding payments (<code>handlePayment.ts:26</code>, <code>deletePayment.ts:16</code>, <code>handleCancelBooking.ts:589</code>, <code>bookings.tsx:967</code>), the payment app&#39;s <code>PaymentService</code> resolves before instantiation.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 100% completion rate of external calendar/video <code>deleteEvent</code> and <code>deleteMeeting</code> calls prior to handler return in booking cancellation and reschedule flows (baseline: broken in 4 <code>forEach(async ...)</code> call sites → target: 100% awaited via <code>Promise.all</code>).</li><li><strong>Guardrail Metrics</strong>:<ul><li>Zero <code>UnhandledPromiseRejection</code> events from <code>appStore</code>, <code>getCalendar</code>, or <code>deleteMeeting</code> (target: 0).</li><li>Booking/availability p95 latency regression ≤ 5 ms (<code>CalendarManager.ts:169</code> <code>getBusyCalendarTimes</code> <code>performance.measure</code>).</li></ul></li><li><strong>Prioritization (WSJF)</strong>: High cost of delay (orphaned calendar/video events and uncaught promise rejections on production reschedule/cancel paths) divided by small fix size (replacing 4 <code>forEach(async ...)</code> loops and fixing <code>appStore</code> import resolution) yields highest priority before merge.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Risk 1 — Unawaited <code>forEach(async ...)</code> in reschedule &amp; recurring cancel</strong>: <code>Array.prototype.forEach</code> ignores returned promises in <code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>, and <code>handleCancelBooking.ts:460</code>. In <code>vital</code> and <code>wipemycalother</code>, the surrounding <code>try/catch</code> (<code>lines 124-139</code>) no longer catches rejections. In <code>handleCancelBooking.ts:460-470</code>, <code>await getCalendar(credential)</code> yields before <code>apiDeletes.push(deletedEvent)</code>, leaving <code>apiDeletes</code> empty when <code>Promise.all</code> runs at line 652. <strong>Mitigation</strong>: Replace <code>forEach(async ...)</code> with <code>await Promise.all(items.map(async ...))</code> or push promises into <code>apiDeletes</code> after <code>for...of</code> awaiting <code>getCalendar</code>.</li><li><strong>Risk 2 — Eager <code>import()</code> execution in <code>packages/app-store/index.ts:3-30</code></strong>: Defining <code>applecalendar: import(&quot;./applecalendar&quot;)</code> directly in the object literal triggers all 28 dynamic imports immediately when <code>@calcom/app-store</code> is imported. <strong>Mitigation</strong>: Either wrap entries as thunks <code>() =&gt; import(&quot;./...&quot;)</code> if lazy loading is intended, or ensure callers understand modules are eagerly initiated promises.</li><li><strong>Risk 3 — Unnecessary <code>getCalendar</code> call in <code>CalendarManager.ts:28</code></strong>: <code>getCalendar(credential)</code> is called before checking <code>app.variant === &quot;calendar&quot;</code> (<code>line 29</code>), spawning unused promises for non-calendar credentials. <strong>Mitigation</strong>: Check <code>app.variant === &quot;calendar&quot;</code> before calling <code>getCalendar(credential)</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li>Assumes <code>packages/app-store/index.ts</code> is the sole barrel used for runtime service lookup (<code>CalendarService</code>, <code>VideoApiAdapter</code>, <code>PaymentService</code>), confirmed via repository-wide search of <code>@calcom/app-store</code> imports.</li><li>No Chief Architect rulings required; all applicable standards are defined in <code>00-manifest.md</code> through <code>03-documentation.md</code>.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>9d7b69303287b1005c15102f9f55fb1c68d653df</code> (<code>main</code>)</li><li><strong>PR Commit</strong>: <code>b188954d18b46aa107f071d67f428d321a347140</code> (<code>pr</code>)</li><li><strong>Modified Files (12)</strong>:<ul><li><code>packages/app-store/index.ts:1-33</code></li><li><code>packages/app-store/_utils/getCalendar.ts:9-23</code></li><li><code>packages/app-store/vital/lib/reschedule.ts:125-134</code></li><li><code>packages/app-store/wipemycalother/lib/reschedule.ts:125-134</code></li><li><code>packages/core/CalendarManager.ts:23-56,135-145,228-235,277-286,330-341</code></li><li><code>packages/core/EventManager.ts:483-490</code></li><li><code>packages/core/videoClient.ts:21-41,52,111,142-152,162,185,206</code></li><li><code>packages/features/bookings/lib/handleCancelBooking.ts:240-272,448-484,589-596</code></li><li><code>packages/features/bookings/lib/handleNewBooking.ts:884-894</code></li><li><code>packages/lib/payment/deletePayment.ts:16-24</code></li><li><code>packages/lib/payment/handlePayment.ts:26-32</code></li><li><code>packages/trpc/server/routers/viewer/bookings.tsx:550-567,967-974</code></li></ul></li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Calendar Resolution)</strong>: <code>getCalendar</code> (<code>packages/app-store/_utils/getCalendar.ts:9-23</code>) MUST asynchronously resolve the target app from <code>appStore</code> and return <code>Promise&lt;Calendar | null&gt;</code>.<ul><li><em>Given</em> a valid <code>CredentialPayload</code> with <code>type: &quot;google_calendar&quot;</code>, <em>When</em> <code>await getCalendar(credential)</code> is called, <em>Then</em> it resolves <code>appStore[&quot;googlecalendar&quot;]</code> and returns a <code>new CalendarService(credential)</code> instance.</li></ul></li><li><strong>FR-2 (CalendarManager Async Propagation)</strong>: <code>getConnectedCalendars</code> (<code>CalendarManager.ts:48</code>), <code>getCachedResults</code> (<code>CalendarManager.ts:142</code>), <code>createEvent</code> (<code>CalendarManager.ts:233</code>), <code>updateEvent</code> (<code>CalendarManager.ts:284</code>), and <code>deleteEvent</code> (<code>CalendarManager.ts:330-335</code>) MUST await <code>getCalendar(credential)</code> before invoking calendar methods, and <code>getCalendarCredentials</code> (<code>CalendarManager.ts:28-29</code>) MUST NOT invoke <code>getCalendar</code> when <code>app.variant !== &quot;calendar&quot;</code>.<ul><li><em>Given</em> calendar credentials, <em>When</em> <code>getCachedResults</code>, <code>createEvent</code>, <code>updateEvent</code>, or <code>deleteEvent</code> executes, <em>Then</em> <code>getCalendar</code> resolves before <code>getAvailability</code>, <code>createEvent</code>, <code>updateEvent</code>, or <code>deleteEvent</code> is called on the service.</li></ul></li><li><strong>FR-3 (VideoClient Async Propagation)</strong>: <code>getVideoAdapters</code> (<code>packages/core/videoClient.ts:21-36</code>), <code>getBusyVideoTimes</code> (<code>line 38</code>), and <code>deleteMeeting</code> (<code>line 142</code>) MUST be <code>async</code> and awaited by <code>createMeeting</code> (<code>line 52</code>), <code>updateMeeting</code> (<code>line 111</code>), <code>createMeetingWithCalVideo</code> (<code>line 162</code>), <code>getRecordingsOfCalVideoByRoomName</code> (<code>line 185</code>), and <code>getDownloadLinkOfCalVideoByRecordingId</code> (<code>line 206</code>).<ul><li><em>Given</em> video credentials, <em>When</em> any exported function in <code>videoClient.ts</code> is called, <em>Then</em> <code>getVideoAdapters</code> resolves all matching <code>VideoApiAdapter</code> instances before adapter methods execute.</li></ul></li><li><strong>FR-4 (Awaited Reschedule Deletions)</strong>: <code>Reschedule</code> in <code>packages/app-store/vital/lib/reschedule.ts:125-134</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:125-134</code>, and <code>requestReschedule</code> in <code>packages/trpc/server/routers/viewer/bookings.tsx:553-567</code> MUST <code>await Promise.all(bookingRefsFiltered.map(async (bookingRef) =&gt; ...))</code> instead of using <code>bookingRefsFiltered.forEach(async ...)</code>.<ul><li><em>Given</em> a booking with <code>_calendar</code> and <code>_video</code> references being rescheduled, <em>When</em> <code>Reschedule</code> or <code>requestReschedule</code> runs, <em>Then</em> all <code>getCalendar</code>, <code>calendar.deleteEvent</code>, and <code>deleteMeeting</code> promises settle inside the <code>try/catch</code> block before reschedule emails are sent.</li></ul></li><li><strong>FR-5 (Awaited Recurring Cancellation Deletions)</strong>: <code>handleCancelBooking</code> (<code>packages/features/bookings/lib/handleCancelBooking.ts:458-470</code>) MUST replace <code>.forEach(async (credential) =&gt; ...)</code> with an awaited loop or <code>Promise.all</code> so all <code>calendar?.deleteEvent</code> promises are pushed into <code>apiDeletes</code> before <code>await Promise.all(prismaPromises.concat(apiDeletes))</code> (<code>line 652</code>) and <code>await Promise.all(apiDeletes)</code> (<code>line 617</code>).<ul><li><em>Given</em> a recurring booking cancelled with <code>allRemainingBookings: true</code>, <em>When</em> <code>handleCancelBooking</code> executes, <em>Then</em> <code>apiDeletes</code> contains every recurring instance&#39;s <code>deleteEvent</code> promise before <code>Promise.all</code> is awaited.</li></ul></li><li><strong>FR-6 (Payment App Resolution)</strong>: <code>deletePayment.ts:16</code>, <code>handlePayment.ts:26</code>, <code>handleCancelBooking.ts:589</code>, and <code>bookings.tsx:967</code> MUST <code>await appStore[...]</code> before checking <code>&quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib</code>.<ul><li><em>Given</em> a payment credential with <code>app.dirName: &quot;stripepayment&quot;</code>, <em>When</em> payment creation, deletion, or refund runs, <em>Then</em> <code>PaymentService</code> is resolved and instantiated.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Reliability)</strong>: 0 unhandled promise rejections across all <code>getCalendar</code>, <code>deleteMeeting</code>, and <code>appStore</code> call sites (100% of async loops awaited via <code>Promise.all</code> or <code>for...of</code>).</li><li><strong>NFR-2 (Performance)</strong>: <code>getVideoAdapters</code> (<code>packages/core/videoClient.ts:24-33</code>) SHOULD resolve credential imports concurrently via <code>Promise.all</code> rather than sequential <code>for...of</code> <code>await</code>, keeping adapter resolution overhead ≤ 5 ms p95.</li><li><strong>NFR-3 (Accessibility &amp; i18n)</strong>: N/A: Backend-only module-loading refactor with no UI or localization changes.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>All callers of <code>getCalendar</code>, <code>deleteEvent</code>, and <code>deleteMeeting</code> across <code>@calcom/core</code>, <code>@calcom/features</code>, <code>@calcom/app-store</code>, and <code>@calcom/trpc</code> must treat return values as <code>Promise</code> instances.</li><li>Public exports of <code>@calcom/core</code> (<code>packages/core/index.ts:1-4</code>) preserve function names while updating <code>deleteEvent</code>, <code>getBusyVideoTimes</code>, and <code>deleteMeeting</code> return signatures to <code>Promise</code>.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-00 (<code>00-manifest.md</code>) &amp; S-01 (<code>01-architecture.md</code> §2)</strong>: Cross-package imports of <code>@calcom/app-store</code> go through its public <code>packages/app-store/index.ts</code> entry point or <code>_utils/getCalendar.ts</code>.</li><li><strong>S-02 (<code>02-coding-practices.md</code> §1.1, §3, §5)</strong>:<ul><li><strong>Violation in diff (S-02 §5 Error Handling)</strong>: <code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>, and <code>handleCancelBooking.ts:460</code> use <code>forEach(async ...)</code>, causing errors at external integration boundaries to bypass <code>try/catch</code> and <code>Promise.all</code>.</li><li><strong>File-size review trigger (S-02 §3)</strong>: 5 touched files (<code>CalendarManager.ts</code> 341L, <code>EventManager.ts</code> 575L, <code>handleCancelBooking.ts</code> 687L, <code>handleNewBooking.ts</code> 2,124L, <code>bookings.tsx</code> 1,027L) exceed 250 lines pre-existingly; this diff does not add line bloat (82 insertions, 107 deletions).</li></ul></li><li><strong>S-03 (<code>03-documentation.md</code> §6)</strong>: <code>apps/docs/pages/developer/app-store.mdx:43,56</code> still instructs developers to statically import apps into <code>packages/app-store/index.ts</code> and should be updated if <code>packages/app-store/index.ts</code> format changes.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security &amp; Privacy</strong>: No PII schema or credential storage changes. <code>CalendarManager.ts:49-56</code> continues to strip credentials via <code>cleanIntegrationKeys</code> on connected calendars.</li><li><strong>Rollback</strong>: Single-commit revert of <code>b188954d18b46aa107f071d67f428d321a347140</code> (no database migrations).</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>T-1 (Unit — <code>getCalendar.test.ts</code>)</strong>: Verify <code>await getCalendar(credential)</code> resolves <code>CalendarService</code> for valid <code>_calendar</code> and <code>_other_calendar</code> credentials and returns <code>null</code> for missing/unimplemented types (<code>packages/app-store/_utils/getCalendar.ts:9-23</code>).</li><li><strong>T-2 (Unit — <code>videoClient.test.ts</code>)</strong>: Verify <code>getBusyVideoTimes</code>, <code>createMeeting</code>, <code>updateMeeting</code>, and <code>deleteMeeting</code> await <code>getVideoAdapters</code> and invoke adapter methods (<code>packages/core/videoClient.ts:21-152</code>).</li><li><strong>T-3 (Unit — <code>reschedule.test.ts</code>)</strong>: Verify <code>vital/lib/reschedule.ts:125-139</code>, <code>wipemycalother/lib/reschedule.ts:125-139</code>, and <code>bookings.tsx:553-567</code> await <code>deleteEvent</code> and <code>deleteMeeting</code> before sending emails and catch rejected promises without unhandled rejections.</li><li><strong>T-4 (Integration — <code>handleCancelBooking.test.ts</code>)</strong>: Verify cancelling a recurring booking with <code>allRemainingBookings: true</code> (<code>handleCancelBooking.ts:453-470,652</code>) awaits <code>getCalendar</code> and <code>calendar.deleteEvent</code> for every recurring booking before resolving.</li><li><strong>T-5 (Unit — <code>payment.test.ts</code>)</strong>: Verify <code>handlePayment</code> (<code>handlePayment.ts:26</code>) and <code>deletePayment</code> (<code>deletePayment.ts:16</code>) await <code>appStore[dirName]</code> and instantiate <code>PaymentService</code>.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1, FR-2</td><td>T-1</td></tr><tr><td>FR-3, NFR-2</td><td>T-2</td></tr><tr><td>FR-4, NFR-1</td><td>T-3</td></tr><tr><td>FR-5, NFR-1</td><td>T-4</td></tr><tr><td>FR-6</td><td>T-5</td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Existing child loggers (<code>CalendarManager</code> in <code>getCalendar.ts:7</code> and <code>CalendarManager.ts:21</code>, <code>[lib] videoClient</code> in <code>videoClient.ts:16</code>) and performance marks (<code>getBusyCalendarTimesStart</code>/<code>End</code> in <code>CalendarManager.ts:143,168</code>) remain active.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Standard deployment after fixing FR-4 and FR-5 defects and passing T-1 through T-5.</li><li><strong>Rollback</strong>: <code>git revert b188954d18b46aa107f071d67f428d321a347140</code> restores synchronous <code>appStore</code> imports with zero schema or state impact.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No <code>package.json</code> or <code>yarn.lock</code> changes in <code>b188954d18b46aa107f071d67f428d321a347140</code>.</p>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1 (Commit message: &quot;Async import of the appStore packages&quot; implies lazy/on-demand loading)</strong>: In <code>packages/app-store/index.ts:3-30</code>, <code>import(&quot;./...&quot;)</code> is evaluated eagerly when <code>appStore</code> is constructed, not lazily when a property is accessed. <em>Check before merge</em>: Inspect module load trace or wrap values in <code>() =&gt; import(&quot;./...&quot;)</code> if on-demand loading is required.</li><li><strong>Claim 2 (Code comments in <code>vital/lib/reschedule.ts:116</code>, <code>wipemycalother/lib/reschedule.ts:116</code>, <code>bookings.tsx:545</code>: &quot;This can set previous time as available, until virtual calendar is done&quot;)</strong>: Virtual calendar handling is not present in this checkout; calendar/video deletions in these functions must be awaited directly (<code>T-3</code>).</li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<p>Commit <code>b188954d18b46aa107f071d67f428d321a347140</code> converts <code>packages/app-store/index.ts</code> from static imports to <code>import()</code> promises and updates calendar, video, booking, and payment callers across 12 files to <code>await</code> app module resolution. <strong>It must not ship as-is</strong> for three reasons proved by codebase evidence:</p>
+<ol><li><strong>Unawaited <code>forEach(async ...)</code> in Reschedule Flows (<code>packages/app-store/vital/lib/reschedule.ts:125-134</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:125-134</code>, <code>packages/trpc/server/routers/viewer/bookings.tsx:553-567</code>)</strong>: Changing <code>forEach</code> callbacks to <code>async</code> causes <code>forEach</code> to fire-and-forget promises, bypassing the surrounding <code>try/catch</code> error handlers and allowing reschedule mutations to return before calendar/video deletions execute.</li><li><strong>Broken Recurring Booking Cancellation (<code>packages/features/bookings/lib/handleCancelBooking.ts:458-470</code>)</strong>: Putting <code>await getCalendar(credential)</code> inside <code>.forEach(async (credential) =&gt; ...)</code> yields before <code>apiDeletes.push(deletedEvent)</code> is reached, so <code>await Promise.all(prismaPromises.concat(apiDeletes))</code> (<code>line 652</code>) resolves before any recurring calendar events are deleted (and <code>await apiDeletes</code> at <code>line 617</code> awaits a raw array instead of <code>Promise.all(apiDeletes)</code>).</li><li><strong>Eager Dynamic Imports (<code>packages/app-store/index.ts:3-30</code>) &amp; Zero Test Coverage</strong>: Object-literal <code>import(&quot;./...&quot;)</code> expressions still execute all 28 imports immediately on module load, and no tests cover the modified async paths (<code>tests/config/singleton.ts:7</code> mocks <code>@calcom/core/CalendarManager</code>).</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 6 open objections <span class="verdict bad">RETHINK</span></header><div class="md"><p>VERDICT: RETHINK OPEN OBJECTIONS: 6</p>
+<ol><li><strong>The draft says the reschedule deletions became fire-and-forget because of this diff. They were already fire-and-forget on main. The real regression is narrower and different.</strong><ul><li>On main (<code>git show 9d7b693:packages/app-store/vital/lib/reschedule.ts:125-129</code>), the <code>forEach</code> callback was synchronous. It returned <code>calendar?.deleteEvent(...)</code>, which nobody used, so the <code>try/catch</code> at <code>:124-139</code> never caught a delete rejection there either.</li><li>What this diff changes (<code>vital/lib/reschedule.ts:125-128</code>, <code>wipemycalother/lib/reschedule.ts:125-128</code>, <code>packages/trpc/server/routers/viewer/bookings.tsx:553-556</code>): anything <code>getCalendar</code> throws synchronously is now an unhandled rejection instead of a caught exception. That includes <code>new CalendarService(credential)</code> failing on a malformed key.<ul><li>In the two <code>reschedule.ts</code> files, the surrounding <code>try/catch</code> (<code>logger.error(...)</code>) no longer sees it.</li><li>In <code>bookings.tsx</code> there is no <code>try</code>. On main, such a throw failed the <code>requestReschedule</code> mutation in front of the caller. Now the mutation succeeds and the rejection goes unhandled.</li></ul></li><li>The runtime is Node ≥18 (<code>package.json:119</code>, <code>.nvmrc</code> = <code>v18</code>). Whether the server process survives an unhandled rejection depends on Next.js / host handlers. I found no <code>unhandledRejection</code> handler under <code>apps/web</code> or <code>packages</code>, so I cannot verify it here.</li><li><strong>Required change:</strong> in all three sites, replace <code>forEach(async …)</code> with <code>await Promise.all(bookingRefsFiltered.map(async …))</code> inside the existing <code>try</code>. In <code>bookings.tsx</code>, add the same <code>try/catch</code> + <code>logger.error</code> pattern the other two use, or explicitly decide to let the mutation fail.</li><li>FR-4&#39;s wording is fine. The Problem Statement and Risk 1 must be corrected to &quot;pre-existing unawaited deletes, plus a new loss of sync-error handling&quot;. The PRD should not present this as a regression that the diff introduced in delete completion.</li></ul></li><li><strong>The draft&#39;s FR-5 claim that this diff breaks recurring cancellation (<code>handleCancelBooking.ts:458-470</code>) is incorrect; that defect is pre-existing.</strong><ul><li>On main (<code>9d7b693</code> <code>handleCancelBooking.ts:458-470</code>), the code was already <code>.forEach(async (credential) =&gt; { … const deletedEvent = await calendar?.deleteEvent(...); apiDeletes.push(deletedEvent); })</code>.</li><li>So <code>apiDeletes</code> was already missing these entries when <code>Promise.all(prismaPromises.concat(apiDeletes))</code> ran at <code>:652</code>.</li><li><code>await apiDeletes;</code> (<code>:616</code>, awaiting an array, not <code>Promise.all</code>) is also unchanged from main (<code>9d7b693:616</code>).</li><li>The new <code>await getCalendar</code> only adds microtask delay before each delete starts.</li><li><strong>Required change:</strong> if FR-5 stays in scope (I recommend it, since this diff already edits these lines), the fix must:<ul><li>start all deletes and push the promises (not their resolved values) before <code>:616</code>/<code>:652</code>;</li><li>change <code>:616</code> to <code>await Promise.all(apiDeletes)</code>;</li><li>be labelled in the PRD as a pre-existing defect fixed opportunistically.</li></ul></li><li>Per Fixed Means Tested, T-4 must fail on main and on b188954 before the fix.</li></ul></li><li><strong>No test covers any changed path, and the T-1…T-5 plan has nothing to stand on yet.</strong><ul><li>The only test touching these modules is <code>apps/web/test/lib/getSchedule.test.ts</code>. It goes through <code>tests/config/singleton.ts:7</code> (<code>jest.mock(&quot;@calcom/core/CalendarManager&quot;)</code>), which auto-mocks the whole module, so none of the new <code>await</code> paths run.</li><li>I found no test of <code>getCalendar</code>, <code>videoClient</code>, <code>handleCancelBooking</code>, the <code>reschedule</code> files, or <code>handlePayment</code>/<code>deletePayment</code>.</li><li><strong>Required change:</strong> T-1…T-5 must be written and green before merge, with these specifics:<ul><li>T-3 asserts on a rejection <em>from <code>getCalendar</code></em>, not only from <code>deleteEvent</code>, because that is the actual regression in objection 1.</li><li>Each test stubs <code>appStore</code> entries as resolved promises, so the tests also pin the new contract.</li></ul></li></ul></li><li><strong>Lazy loading is unverified; the <code>import()</code> calls in <code>packages/app-store/index.ts:3-30</code> run eagerly.</strong><ul><li>Every <code>import(&quot;./x&quot;)</code> in the object literal is evaluated when <code>@calcom/app-store</code> is first imported. That happens at module load of <code>getCalendar.ts:5</code>, <code>videoClient.ts:4</code>, <code>handleCancelBooking.ts:5</code>, <code>bookings.tsx:6</code>, <code>deletePayment.ts:3</code> and <code>handlePayment.ts:3</code>.</li><li>So all 28 app modules still load on the first import. Nothing in the checkout shows a cold-start or bundle benefit.</li><li>A new failure mode also appears: if any app module throws during evaluation, the rejection is unhandled until someone awaits that key. If nobody awaits it, it stays unhandled.</li><li><strong>Required change:</strong> the PRD must state the goal (lazy loading vs. code-splitting vs. something else) and pick one design:<ul><li>(a) thunks <code>key: () =&gt; import(&quot;./x&quot;)</code>, with every <code>await appStore[k]</code> becoming <code>await appStore[k]?.()</code>; or</li><li>(b) keep eager promises, drop any &quot;lazy/on-demand&quot; claim, and attach a <code>.catch</code> / log per entry.</li></ul></li><li>The draft&#39;s FR text currently allows either (&quot;or awaiting all resulting promises safely&quot;), which cannot be tested.</li><li>Whatever metric backs the goal (cold start, bundle size) needs a named measurement method, or it is not an NFR.</li></ul></li><li><strong>NFR-2 and the latency guardrail (&quot;≤ 5 ms p95&quot;) have no measurement path.</strong><ul><li><code>getVideoAdapters</code> (<code>videoClient.ts:21-36</code>) has no timing instrumentation.</li><li>The <code>performance.mark</code> calls in <code>CalendarManager.ts:143,168</code> time <code>getAvailability</code> over the network, not adapter resolution. A 5 ms change cannot be told apart from third-party API variance with that instrument, and there is no baseline.</li><li><strong>Required change:</strong> either drop the numeric targets, or specify a benchmark harness: stubbed adapters, N iterations, baseline recorded on 9d7b693, run in CI. Given objection 4, the sequential <code>await</code> inside <code>for…of</code> costs only microtasks once the promises have settled, so I recommend dropping NFR-2.</li></ul></li><li><strong>Toolchain checks were not run (contract item 2).</strong><ul><li>There is no <code>node_modules</code> in this worktree, so I could not run <code>tsc</code>, ESLint or Jest.</li><li>One spot needs checking in particular. <code>&quot;lib&quot; in calendarApp</code> / <code>&quot;PaymentService&quot; in paymentApp.lib</code> now narrows over <code>Awaited&lt;Promise&lt;typeof import(...)&gt;&gt;</code> unions. The cast <code>appStore[x as keyof typeof appStore]</code> on an <code>undefined</code> <code>dirName</code> is only safe because <code>await undefined</code> resolves.</li><li><strong>Required change:</strong> <code>yarn type-check</code>, <code>yarn lint</code> and the Jest suite must be green on the final commit, with the output attached to the PRD before approval.</li></ul></li></ol>
+<p><strong>Corrections to the draft</strong></p>
+<ul><li>&quot;Zero test coverage&quot; and the <code>singleton.ts:7</code> citation are correct.</li><li><code>getCalendarCredentials</code> consumers are fine: <code>packages/trpc/server/routers/viewer.tsx:367,442</code> and <code>apps/web/pages/api/availability/calendar.ts:83</code> only pass the result into <code>getConnectedCalendars</code>, which awaits <code>item.calendar</code> at <code>CalendarManager.ts:48</code> inside its <code>try</code>.</li><li><code>getBusyVideoTimes</code>&#39;s only caller (<code>packages/core/getBusyTimes.ts:137</code>) already awaits it.</li><li>I found no remaining synchronous use of <code>appStore[...]</code> or <code>getCalendar(...)</code> in <code>apps/</code> or <code>packages/</code>.</li></ul>
+<p><strong>Notes (not objections)</strong></p>
+<ul><li>Risk 3 (<code>CalendarManager.ts:28</code> calls <code>getCalendar</code> before the <code>variant</code> check) is wasteful but harmless. In that one case the promise is dropped, and a failure there would be an unhandled rejection. Moving the check is a cheap fix.</li><li>The S-03 §6 doc drift at <code>apps/docs/pages/developer/app-store.mdx:43,56</code> should be resolved in the same change once objection 4 settles the format.</li><li>The comment &quot;until virtual calendar is done&quot; (<code>vital/lib/reschedule.ts:116</code>, <code>bookings.tsx:545</code>) cannot be verified here and does not affect objection 1.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not run typecheck, lint or tests (no <code>node_modules</code> installed).</li><li>I did not trace Next.js/webpack chunking of <code>import()</code> or check runtime behaviour on unhandled rejections in the deployed server.</li><li>I did not read <code>EventManager.ts</code>, <code>handleNewBooking.ts</code> or the payment files beyond the changed hunks.</li><li>I did not check app packages&#39; module-evaluation side effects.</li><li>I did not check <code>apps/api</code> or other apps outside the <code>apps/</code> and <code>packages/</code> source search.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ol><li><strong>Objection 1 &amp; Ruling 1 (Adopted)</strong>: Agreed. On <code>main</code> (<code>9d7b693</code>), <code>bookingRefsFiltered.forEach(...)</code> in <code>packages/app-store/vital/lib/reschedule.ts:125-134</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:125-134</code>, and <code>packages/trpc/server/routers/viewer/bookings.tsx:553-567</code> already discarded the promises returned by <code>calendar?.deleteEvent</code> and <code>deleteMeeting</code>. The new regression introduced by <code>b188954</code> is that marking the <code>forEach</code> callbacks <code>async</code> converts synchronous exceptions inside <code>getCalendar(credential)</code> (such as <code>new CalendarService(credential)</code> failing on a malformed key) into unhandled rejections that bypass the surrounding <code>try/catch</code> (<code>logger.error</code>) in both <code>reschedule.ts</code> files and fail to reject the <code>requestReschedule</code> mutation in <code>bookings.tsx</code>. Problem Statement, Risk 1, and FR-4 are updated to state this accurately and require <code>await Promise.all(bookingRefsFiltered.map(async ...))</code> in all three sites, preserving <code>try</code>/<code>logger.error</code> in both <code>reschedule.ts</code> files while letting <code>requestReschedule</code> fail closed.</li><li><strong>Objection 2 &amp; Ruling 2 (Adopted)</strong>: Agreed. On <code>main</code> (<code>9d7b693</code>), <code>packages/features/bookings/lib/handleCancelBooking.ts:458-470</code> already used <code>.forEach(async (credential) =&gt; ...)</code> and <code>await apiDeletes</code> (<code>:616</code>, <code>:617</code> on <code>b188954</code>). Problem Statement, Risk 2, FR-5, and T-4 now explicitly label this as an opportunistic fix of a pre-existing defect while these lines are open: each <code>calendar?.deleteEvent(uid, evt, externalCalendarId)</code> promise (not its resolved value) must be pushed into <code>apiDeletes</code> before <code>:617</code>/<code>:652</code>, <code>:617</code> must be <code>await Promise.all(apiDeletes)</code>, and T-4 must fail on both <code>9d7b693</code> and <code>b188954</code> before the fix.</li><li><strong>Objection 3 &amp; Ruling 3 (Adopted)</strong>: Agreed. Because <code>tests/config/singleton.ts:7</code> auto-mocks <code>@calcom/core/CalendarManager</code> and no test exercises the modified paths, FRs and the Test Plan now mandate that T-1 through T-5 be implemented and green before merge, stubbing <code>appStore</code> entries as promises and asserting in T-3 that a rejection from <code>getCalendar</code> itself is caught in <code>reschedule.ts</code> and fails closed in <code>requestReschedule</code>.</li><li><strong>Objection 4 &amp; Ruling 4 (Adopted)</strong>: Agreed. The PRD locks option (b): <code>packages/app-store/index.ts:3-30</code> keeps eager <code>import(&quot;./...&quot;)</code> promises (preserving the <code>await appStore[k]</code> caller contract across the diff), drops any lazy/on-demand load claim, attaches a <code>.catch</code> error logger to each entry so unawaited keys cannot trigger <code>UnhandledPromiseRejection</code>, and updates <code>apps/docs/pages/developer/app-store.mdx:43,56</code> to match.</li><li><strong>Objection 5 &amp; Ruling 5 (Adopted)</strong>: Agreed. <code>performance.mark(&quot;getBusyCalendarTimesStart&quot;)</code> (<code>CalendarManager.ts:143,168</code>) measures network <code>getAvailability</code> after calendar resolution, and <code>getVideoAdapters</code> has no timing mark. NFR-2 and the 5 ms p95 guardrail metric are removed.</li><li><strong>Objection 6 &amp; Ruling 6 (Adopted)</strong>: Agreed. No <code>node_modules</code> exists in this worktree. Rollout and NFR-2 now require attached green output of <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> (including TypeScript narrowing of <code>&quot;lib&quot; in app</code> and <code>&quot;PaymentService&quot; in paymentApp.lib</code> over <code>Awaited</code> dynamic-import unions) on the final commit before merge approval.</li></ol></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>Commit <code>b188954d18b46aa107f071d67f428d321a347140</code> (&quot;Async import of the appStore packages&quot;) replaces static namespace imports in <code>packages/app-store/index.ts</code> with dynamic <code>import()</code> promises and updates calendar, video, payment, and booking callers across 12 files to <code>await</code> app module resolution. <strong>Verdict: Do not ship as-is.</strong> Converting <code>forEach</code> callbacks to <code>async</code> in three reschedule paths turns synchronous <code>getCalendar</code> errors into unhandled promise rejections, pre-existing unawaited deletes in reschedule and recurring-cancellation flows remain open on modified lines, eager <code>import()</code> entries in <code>appStore</code> lack rejection handlers, and zero tests or toolchain runs verify the changed code paths.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p><code>packages/app-store/index.ts:1-63</code> (on <code>main</code> <code>9d7b69303287b1005c15102f9f55fb1c68d653df</code>) statically imported all 28 app packages. Commit <code>b188954</code> converts <code>appStore</code> values to <code>import(&quot;./...&quot;)</code> promises (<code>packages/app-store/index.ts:3-30</code>) and makes <code>getCalendar</code> (<code>packages/app-store/_utils/getCalendar.ts:9</code>), <code>getVideoAdapters</code>, <code>getBusyVideoTimes</code>, and <code>deleteMeeting</code> (<code>packages/core/videoClient.ts:21,38,142</code>) asynchronous. However:</p>
+<ol><li>In <code>packages/app-store/vital/lib/reschedule.ts:125-134</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:125-134</code>, and <code>packages/trpc/server/routers/viewer/bookings.tsx:553-567</code>, <code>deleteEvent</code>/<code>deleteMeeting</code> promises inside <code>forEach</code> were already unawaited on <code>main</code>, and making the callback <code>async</code> causes synchronous <code>getCalendar</code> throws (e.g., <code>new CalendarService(credential)</code> failing on a bad key) to become unhandled rejections that bypass <code>try/catch</code> in <code>reschedule.ts</code> and let <code>requestReschedule</code> succeed instead of failing closed.</li><li>In <code>packages/features/bookings/lib/handleCancelBooking.ts:458-470</code>, recurring cancellation already used an unawaited <code>.forEach(async ...)</code> and bare <code>await apiDeletes</code> (<code>:617</code>) on <code>main</code>; editing line 461 without fixing the loop leaves recurring <code>deleteEvent</code> calls unawaited when <code>Promise.all</code> runs (<code>:652</code>).</li><li>In <code>packages/app-store/index.ts:3-30</code>, all 28 <code>import(&quot;./...&quot;)</code> calls still start eagerly on module load; if an unawaited app module rejects during evaluation, the rejection is unhandled.</li></ol>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ol><li>Keep eager <code>import(&quot;./...&quot;)</code> promises in <code>packages/app-store/index.ts:3-30</code> with a <code>.catch</code> logger per entry and update <code>apps/docs/pages/developer/app-store.mdx:43,56</code> to match.</li><li>Async <code>getCalendar</code> (<code>packages/app-store/_utils/getCalendar.ts:9-23</code>) and callers in <code>packages/core/CalendarManager.ts</code>, <code>packages/core/EventManager.ts:488</code>, <code>packages/features/bookings/lib/handleNewBooking.ts:888</code>, <code>packages/features/bookings/lib/handleCancelBooking.ts</code>, <code>packages/app-store/vital/lib/reschedule.ts:128</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:128</code>, and <code>packages/trpc/server/routers/viewer/bookings.tsx:556</code>.</li><li>Replace <code>forEach(async ...)</code> in reschedule (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>) and recurring cancel (<code>handleCancelBooking.ts:458-470,617</code>) so all deletes and rejections are awaited.</li><li>Async <code>getVideoAdapters</code>, <code>getBusyVideoTimes</code>, and <code>deleteMeeting</code> (<code>packages/core/videoClient.ts:21-217</code>) and <code>await appStore[...]</code> in payment handlers (<code>deletePayment.ts:16</code>, <code>handlePayment.ts:26</code>, <code>handleCancelBooking.ts:589</code>, <code>bookings.tsx:967</code>).</li></ol></li><li><strong>Out of Scope</strong>:<ul><li>Converting <code>appStore</code> to lazy thunks <code>() =&gt; import(&quot;./...&quot;)</code> or refactoring direct sub-path imports (<code>videoClient.ts:5</code>, <code>EventManager.ts:7</code>).</li><li>Splitting pre-existing &gt;250-line files (<code>CalendarManager.ts</code>, <code>EventManager.ts</code>, <code>handleCancelBooking.ts</code>, <code>handleNewBooking.ts</code>, <code>bookings.tsx</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Booking &amp; Availability</strong>: Calendar and video adapters resolve via <code>Promise</code> before availability, creation, or update calls (<code>CalendarManager.ts:48,142,233,284,335</code>, <code>EventManager.ts:488</code>, <code>videoClient.ts:38-206</code>).</li><li><strong>Rescheduling &amp; Cancellation</strong>: Reschedule (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>) and cancellation (<code>handleCancelBooking.ts:240-652</code>) await all calendar/video deletions and handle <code>getCalendar</code> failures deterministically.</li><li><strong>Payments</strong>: Payment handlers (<code>handlePayment.ts:26</code>, <code>deletePayment.ts:16</code>, <code>handleCancelBooking.ts:589</code>, <code>bookings.tsx:967</code>) await <code>appStore</code> resolution before instantiating <code>PaymentService</code>.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 100% of external calendar/video delete promises in touched reschedule and cancellation paths awaited prior to handler completion (baseline: 0% in 3 reschedule loops and 1 recurring-cancel loop on <code>9d7b693</code>/<code>b188954</code> → target: 100% verified by T-3 and T-4).</li><li><strong>Guardrail Metrics</strong>:<ul><li>Zero <code>UnhandledPromiseRejection</code> events from <code>appStore</code>, <code>getCalendar</code>, <code>deleteEvent</code>, or <code>deleteMeeting</code> in unit/integration tests T-1–T-5.</li><li>Zero errors in <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code>.</li></ul></li><li><strong>Prioritization (WSJF)</strong>: Highest priority before merge due to high cost of delay (unhandled rejections on Node ≥18 (<code>package.json:119</code>) and unawaited calendar/video deletes) divided by minimal fix effort across 5 files.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Risk 1 — Loss of sync-error handling &amp; unawaited deletes in reschedule (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>)</strong>: Pre-existing unawaited deletes plus new unhandled rejections when <code>getCalendar</code> throws. <strong>Mitigation</strong>: Use <code>await Promise.all(bookingRefsFiltered.map(async ...))</code>; keep <code>try</code>/<code>logger.error</code> in both <code>reschedule.ts</code> files and let <code>requestReschedule</code> (<code>bookings.tsx:553</code>) fail closed.</li><li><strong>Risk 2 — Pre-existing unawaited recurring cancellation (<code>handleCancelBooking.ts:458-470,617</code>)</strong>: <code>.forEach(async ...)</code> pushes resolved values after <code>Promise.all</code> (<code>:652</code>), and <code>:617</code> awaits an array directly. <strong>Mitigation</strong>: Await <code>getCalendar</code> per credential and push each <code>calendar?.deleteEvent(...)</code> promise into <code>apiDeletes</code> before <code>await Promise.all(apiDeletes)</code> (<code>:617</code>) and <code>await Promise.all(prismaPromises.concat(apiDeletes))</code> (<code>:652</code>).</li><li><strong>Risk 3 — Unawaited promises in <code>appStore</code> (<code>packages/app-store/index.ts:3-30</code>) and <code>getCalendarCredentials</code> (<code>CalendarManager.ts:28-29</code>)</strong>: Unawaited failing imports or non-calendar <code>getCalendar</code> calls cause unhandled rejections. <strong>Mitigation</strong>: Attach a <code>.catch</code> logger to each <code>appStore</code> promise and check <code>app.variant === &quot;calendar&quot;</code> before calling <code>getCalendar(credential)</code> in <code>CalendarManager.ts:28-29</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling 1</strong>: Rewrite reschedule loops with <code>await Promise.all(bookingRefsFiltered.map(async ...))</code>; <code>requestReschedule</code> fails closed while <code>vital</code>/<code>wipemycalother</code> log in <code>try/catch</code>.</li><li><strong>Ruling 2</strong>: Fix pre-existing recurring-cancel <code>.forEach(async ...)</code> and <code>await Promise.all(apiDeletes)</code> in <code>handleCancelBooking.ts:458-470,617</code>; T-4 must fail on <code>9d7b693</code> and <code>b188954</code> before the fix.</li><li><strong>Ruling 3</strong>: Implement T-1–T-5 stubbing <code>appStore</code> entries as promises; T-3 must test <code>getCalendar</code> rejection.</li><li><strong>Ruling 4</strong>: Lock eager <code>import(&quot;./...&quot;)</code> promises with <code>.catch</code> logging in <code>packages/app-store/index.ts:3-30</code>, drop lazy-load claims, and update <code>apps/docs/pages/developer/app-store.mdx:43,56</code>.</li><li><strong>Ruling 5</strong>: Drop unmeasured 5 ms latency NFR/guardrail.</li><li><strong>Ruling 6</strong>: Require green <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> output before approval.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>9d7b69303287b1005c15102f9f55fb1c68d653df</code> (<code>main</code>)</li><li><strong>PR Commit</strong>: <code>b188954d18b46aa107f071d67f428d321a347140</code> (<code>pr</code>)</li><li><strong>Modified Files (12)</strong>: <code>packages/app-store/index.ts:1-33</code>, <code>packages/app-store/_utils/getCalendar.ts:9-23</code>, <code>packages/app-store/vital/lib/reschedule.ts:125-134</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:125-134</code>, <code>packages/core/CalendarManager.ts:23-56,135-145,228-235,277-286,330-341</code>, <code>packages/core/EventManager.ts:483-490</code>, <code>packages/core/videoClient.ts:21-41,52,111,142-152,162,185,206</code>, <code>packages/features/bookings/lib/handleCancelBooking.ts:240-272,448-484,589-596</code>, <code>packages/features/bookings/lib/handleNewBooking.ts:884-894</code>, <code>packages/lib/payment/deletePayment.ts:16-24</code>, <code>packages/lib/payment/handlePayment.ts:26-32</code>, <code>packages/trpc/server/routers/viewer/bookings.tsx:550-567,967-974</code>.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (<code>appStore</code> Promise Map &amp; Docs)</strong>: <code>packages/app-store/index.ts:3-30</code> MUST export <code>appStore</code> with <code>import(&quot;./&lt;app&gt;&quot;)</code> promises that each attach a <code>.catch</code> error logger, and <code>apps/docs/pages/developer/app-store.mdx:43,56</code> MUST document adding <code>import(&quot;./&lt;app&gt;&quot;)</code> entries to <code>appStore</code>.<ul><li><em>Given</em> <code>@calcom/app-store</code> is imported, <em>When</em> an app entry rejects while unawaited, <em>Then</em> its <code>.catch</code> handler logs the error without an <code>UnhandledPromiseRejection</code>.</li></ul></li><li><strong>FR-2 (Calendar Resolution &amp; <code>CalendarManager</code>)</strong>: <code>getCalendar</code> (<code>packages/app-store/_utils/getCalendar.ts:9-23</code>) MUST <code>await appStore[...]</code> and return <code>Promise&lt;Calendar | null&gt;</code>. <code>CalendarManager.ts</code> callers (<code>:48,142,233,284,335</code>), <code>EventManager.ts:488</code>, and <code>handleNewBooking.ts:888</code> MUST <code>await getCalendar(credential)</code>, and <code>getCalendarCredentials</code> (<code>CalendarManager.ts:28-29</code>) MUST check <code>app.variant === &quot;calendar&quot;</code> before calling <code>getCalendar(credential)</code>.<ul><li><em>Given</em> a non-calendar credential in <code>getCalendarCredentials</code>, <em>When</em> it executes, <em>Then</em> <code>getCalendar</code> is not called.</li></ul></li><li><strong>FR-3 (<code>videoClient</code> Async Propagation)</strong>: <code>getVideoAdapters</code> (<code>packages/core/videoClient.ts:21-36</code>), <code>getBusyVideoTimes</code> (<code>:38</code>), and <code>deleteMeeting</code> (<code>:142</code>) MUST be <code>async</code> and awaited by all <code>videoClient.ts</code> callers (<code>:52,111,162,185,206</code>).<ul><li><em>Given</em> video credentials, <em>When</em> any exported <code>videoClient</code> function runs, <em>Then</em> <code>getVideoAdapters</code> resolves before adapter methods execute.</li></ul></li><li><strong>FR-4 (Awaited Reschedule Deletions &amp; Fail-Closed Error Handling)</strong>: <code>vital/lib/reschedule.ts:125-134</code>, <code>wipemycalother/lib/reschedule.ts:125-134</code>, and <code>bookings.tsx:553-567</code> MUST replace <code>bookingRefsFiltered.forEach(async ...)</code> with <code>await Promise.all(bookingRefsFiltered.map(async ...))</code>.<ul><li><em>Given</em> <code>getCalendar</code> or <code>deleteEvent</code>/<code>deleteMeeting</code> rejects during reschedule, <em>When</em> <code>vital</code>/<code>wipemycalother</code> <code>Reschedule</code> runs, <em>Then</em> the <code>try/catch</code> logs via <code>logger.error</code>; <em>When</em> <code>requestReschedule</code> (<code>bookings.tsx:553</code>) runs, <em>Then</em> the mutation rejects (fails closed) before sending reschedule emails.</li></ul></li><li><strong>FR-5 (Opportunistic Fix of Pre-Existing Recurring Cancel Defect)</strong>: <code>handleCancelBooking.ts:458-470</code> MUST await <code>getCalendar(credential)</code> for each <code>_calendar</code> credential, push every <code>calendar?.deleteEvent(uid, evt, externalCalendarId)</code> promise into <code>apiDeletes</code> before <code>:617</code> and <code>:652</code>, and replace <code>await apiDeletes</code> (<code>:617</code>) with <code>await Promise.all(apiDeletes)</code>.<ul><li><em>Given</em> a recurring booking cancelled with <code>allRemainingBookings: true</code>, <em>When</em> <code>handleCancelBooking</code> runs, <em>Then</em> all recurring <code>deleteEvent</code> promises settle before <code>:617</code>/<code>:652</code> complete.</li></ul></li><li><strong>FR-6 (Payment App Resolution)</strong>: <code>deletePayment.ts:16</code>, <code>handlePayment.ts:26</code>, <code>handleCancelBooking.ts:589</code>, and <code>bookings.tsx:967</code> MUST <code>await appStore[...]</code> before checking <code>&quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib</code>.<ul><li><em>Given</em> a valid payment credential, <em>When</em> payment handling, deletion, or refund runs, <em>Then</em> <code>PaymentService</code> resolves and executes.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Reliability)</strong>: 0 <code>UnhandledPromiseRejection</code> events across all <code>appStore</code>, <code>getCalendar</code>, and <code>deleteMeeting</code> paths on Node ≥18 (<code>package.json:119</code>).</li><li><strong>NFR-2 (Toolchain Verification Gate)</strong>: <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> MUST exit with code 0 on the final commit, with output attached prior to approval.</li><li><strong>NFR-3 (Performance, Accessibility &amp; i18n)</strong>: N/A: Backend async wiring with no UI/i18n surface and no lazy-load or latency claim.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>All callers of <code>getCalendar</code>, <code>deleteEvent</code>, <code>getBusyVideoTimes</code>, and <code>deleteMeeting</code> treat return values as <code>Promise</code> instances.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-01 (<code>01-architecture.md</code> §2)</strong>: Cross-package imports use <code>@calcom/app-store</code> public entry points.</li><li><strong>S-02 (<code>02-coding-practices.md</code> §3, §5, §6)</strong>: Fixes S-02 §5 boundary error-handling defects in <code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>, and <code>handleCancelBooking.ts:460,617</code>; satisfies S-02 §6 with unit/integration tests T-1–T-5. Pre-existing &gt;250-line files are not expanded.</li><li><strong>S-03 (<code>03-documentation.md</code> §6)</strong>: Updates <code>apps/docs/pages/developer/app-store.mdx:43,56</code> alongside <code>packages/app-store/index.ts</code>.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security, Privacy &amp; Rollback</strong>: Credential stripping in <code>CalendarManager.ts:49-56</code> (<code>cleanIntegrationKeys</code>) is preserved; single-commit <code>git revert</code> with no schema changes.</li></ul>
+<h5>Test Plan</h5>
+<p>All tests MUST stub <code>appStore</code> entries as promises and run green in Jest before merge:</p>
+<ul><li><strong>T-1 (<code>getCalendar.test.ts</code> — Unit)</strong>: Verifies <code>await getCalendar(credential)</code> resolves <code>CalendarService</code>, handles <code>_other_calendar</code>, and <code>getCalendarCredentials</code> skips non-calendar variants (<code>getCalendar.ts:9-23</code>, <code>CalendarManager.ts:28-29</code>).</li><li><strong>T-2 (<code>videoClient.test.ts</code> — Unit)</strong>: Verifies <code>getBusyVideoTimes</code>, <code>createMeeting</code>, <code>updateMeeting</code>, and <code>deleteMeeting</code> await <code>getVideoAdapters</code> (<code>videoClient.ts:21-152</code>).</li><li><strong>T-3 (<code>reschedule.test.ts</code> — Unit)</strong>: Asserts that a rejection from <code>getCalendar</code> itself (and from <code>deleteEvent</code>/<code>deleteMeeting</code>) is caught and logged by <code>logger.error</code> in <code>vital/lib/reschedule.ts:125-139</code> and <code>wipemycalother/lib/reschedule.ts:125-139</code>, and fails closed (rejects the mutation before <code>sendRequestRescheduleEmail</code>) in <code>bookings.tsx:553-572</code>.</li><li><strong>T-4 (<code>handleCancelBooking.test.ts</code> — Integration)</strong>: Verifies recurring cancellation (<code>allRemainingBookings: true</code>, <code>handleCancelBooking.ts:453-470,617,652</code>) awaits all <code>deleteEvent</code> promises before resolving. Must fail on <code>9d7b693</code> and <code>b188954</code> and pass after FR-5.</li><li><strong>T-5 (<code>payment.test.ts</code> — Unit)</strong>: Verifies <code>handlePayment</code> (<code>handlePayment.ts:26</code>) and <code>deletePayment</code> (<code>deletePayment.ts:16</code>) await <code>appStore[dirName]</code> and invoke <code>PaymentService</code>.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification</th></tr></thead><tbody><tr><td>FR-1, FR-2</td><td>T-1, <code>yarn type-check</code>, <code>yarn lint</code></td></tr><tr><td>FR-3</td><td>T-2</td></tr><tr><td>FR-4, NFR-1</td><td>T-3</td></tr><tr><td>FR-5, NFR-1</td><td>T-4</td></tr><tr><td>FR-6, NFR-2</td><td>T-5, <code>yarn type-check</code>, <code>yarn lint</code>, <code>yarn test</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Existing loggers (<code>CalendarManager</code> in <code>getCalendar.ts:7</code>, <code>[lib] videoClient</code> in <code>videoClient.ts:16</code>, <code>logger.error</code> in <code>vital/lib/reschedule.ts:137</code> and <code>wipemycalother/lib/reschedule.ts:137</code>) plus <code>.catch</code> logging on <code>packages/app-store/index.ts:3-30</code> surface integration and module-load failures.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Merge only after FR-1 through FR-6 and T-1 through T-5 are implemented and green output of <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> is attached.</li><li><strong>Rollback</strong>: <code>git revert</code> of the merge commit (stateless, zero migrations).</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No <code>package.json</code> or <code>yarn.lock</code> changes in <code>b188954d18b46aa107f071d67f428d321a347140</code>.</p>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1 (Comments in <code>vital/lib/reschedule.ts:116</code>, <code>wipemycalother/lib/reschedule.ts:116</code>, <code>bookings.tsx:545</code>: &quot;until virtual calendar is done&quot;)</strong>: Not present in this checkout; deletions are awaited directly via FR-4 and verified by T-3.</li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<p>Commit <code>b188954d18b46aa107f071d67f428d321a347140</code> converts <code>packages/app-store/index.ts</code> entries to <code>import(&quot;./...&quot;)</code> promises and updates 12 files to <code>await</code> app resolution. <strong>Withhold ship until four required changes are completed and verified:</strong></p>
+<ol><li><strong>Reschedule Error Handling &amp; Awaited Deletes (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>)</strong>: Replace <code>forEach(async ...)</code> with <code>await Promise.all(bookingRefsFiltered.map(async ...))</code> so <code>getCalendar</code> and delete rejections are caught by <code>try/catch</code> in <code>reschedule.ts</code> and fail closed in <code>requestReschedule</code>.</li><li><strong>Opportunistic Fix of Recurring Cancellation (<code>handleCancelBooking.ts:458-470,617</code>)</strong>: Push each recurring <code>calendar?.deleteEvent</code> promise into <code>apiDeletes</code> before <code>:617</code>/<code>:652</code> and replace <code>await apiDeletes</code> (<code>:617</code>) with <code>await Promise.all(apiDeletes)</code>.</li><li><strong>Safe Eager Promise Map &amp; Docs (<code>packages/app-store/index.ts:3-30</code>, <code>CalendarManager.ts:28-29</code>, <code>apps/docs/pages/developer/app-store.mdx:43,56</code>)</strong>: Attach <code>.catch</code> logging to each <code>appStore</code> promise, guard <code>getCalendar</code> behind <code>app.variant === &quot;calendar&quot;</code>, and update developer docs.</li><li><strong>Tests &amp; Toolchain Gate</strong>: Add unit/integration tests T-1–T-5 (stubbing <code>appStore</code> entries as promises) and attach green <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> output.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 2 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 2</p>
+<p>The draft follows Rulings 1–6. I checked it against the code at <code>b188954</code>. The reschedule loops, the payment sites and the <code>getCalendarCredentials</code> guard are described correctly. Two errors remain. Fixing the first changes what gets built and tested. The second is a false statement about this repository that would go into the approved PRD.</p>
+<ol><li><strong>FR-5, Risk 2 and Executive Summary item 2 tell the developer to pass the wrong event IDs in the recurring-cancel fix.</strong><ul><li><strong>What the draft says:</strong> push every <code>calendar?.deleteEvent(uid, evt, externalCalendarId)</code> promise.</li><li><strong>Why that is wrong:</strong> in this function, <code>uid</code> and <code>externalCalendarId</code> belong to the outer booking reference, taken from <code>bookingCalendarReference</code> at <code>packages/features/bookings/lib/handleCancelBooking.ts:444</code>.</li><li><strong>What the code actually does:</strong> the recurring loop at <code>:462-468</code> declares its own <code>uid</code> and <code>externalCalendarId</code> for each booking in the series (<code>const { uid, externalCalendarId } = bookingRef;</code> at <code>:465</code>, where <code>bookingRef = updBooking.references.find(...)</code> at <code>:463</code>).</li><li><strong>Effect if built as written:</strong> the first occurrence&#39;s event is deleted N times. The other occurrences in the series stay on the external calendar. That is a new defect on top of the original one.</li><li><strong>Required change:</strong><ul><li>Rewrite FR-5 to say: for each <code>_calendar</code> credential, <code>await getCalendar(credential)</code>. Then, for each <code>updBooking</code> with a <code>_calendar</code> reference, push <code>calendar?.deleteEvent(bookingRef.uid, evt, bookingRef.externalCalendarId)</code> into <code>apiDeletes</code>. This is the promise itself, not its awaited value.</li><li>Use a <code>for…of</code> loop instead of <code>.forEach(async …)</code>.</li><li>Keep <code>await Promise.all(apiDeletes)</code> at <code>:617</code>.</li><li>Make the same wording change in Risk 2 and Executive Summary item 2.</li><li>Extend T-4: with a series of at least 2 occurrences, assert that <code>deleteEvent</code> is called once per occurrence with that occurrence&#39;s <code>bookingRef.uid</code> and <code>externalCalendarId</code>, and that every call settles before <code>:652</code> resolves.</li></ul></li></ul></li><li><strong>The &quot;Unverified Claims&quot; section is factually wrong.</strong><ul><li><strong>What the draft says:</strong> Claim 1 says the comment &quot;until virtual calendar is done&quot; is &quot;Not present in this checkout&quot;.</li><li><strong>What is actually there:</strong> the comment <code>// This can set previous time as available, until virtual calendar is done</code> is at:<ul><li><code>packages/app-store/vital/lib/reschedule.ts:116</code></li><li><code>packages/app-store/wipemycalother/lib/reschedule.ts:116</code></li><li><code>packages/trpc/server/routers/viewer/bookings.tsx:545</code></li></ul></li><li><strong>Why it matters:</strong> S-03 Documentation §6 forbids docs that mislead.</li><li><strong>Required change:</strong> say the comment is present at those three lines. Say it describes a known limitation (deleting the external event frees the slot before the reschedule is done). It does not show that any deletion is handled elsewhere. FR-4 and T-3 make the deletions awaited no matter what the comment says.</li></ul></li></ol>
+<p>Checked and correct (no objection):</p>
+<ul><li><strong>Other callers:</strong> <code>getCalendarCredentials</code> is also called at <code>apps/web/pages/api/availability/calendar.ts:83</code> and <code>packages/trpc/server/routers/viewer.tsx:367,442</code>. Every one passes its result straight to <code>getConnectedCalendars</code>, which awaits <code>item.calendar</code> inside its own <code>try</code> (<code>CalendarManager.ts:48</code>). No other code reads <code>.calendar</code> from that result.</li><li><strong>Remaining sync calls:</strong> across <code>apps/</code> and <code>packages/</code>, <code>CalendarManager.ts:28</code> is the only call to <code>getCalendar(</code> or use of <code>appStore[</code> that is still not awaited. FR-2&#39;s <code>variant === &quot;calendar&quot;</code> guard fixes it.</li><li><strong><code>getBusyVideoTimes</code>:</strong> its only outside caller, <code>packages/core/getBusyTimes.ts:137</code>, already awaits it.</li><li><strong><code>requestReschedule</code>:</strong> <code>bookings.tsx:553-567</code> has no <code>try</code> around the loop, so the FR-4 fail-closed rule (the mutation rejects before <code>sendRequestRescheduleEmail</code> at <code>:570</code>) can be built as stated.</li><li><strong>The two <code>reschedule.ts</code> files:</strong> both wrap the loop in <code>try</code>/<code>logger.error</code> (<code>vital/lib/reschedule.ts:124-139</code>).</li><li><strong>Line references:</strong><ul><li>Docs lines <code>apps/docs/pages/developer/app-store.mdx:43,56</code> match.</li><li><code>package.json:119</code> is <code>&quot;node&quot;: &quot;&gt;=18.x&quot;</code>.</li><li>The bare <code>await apiDeletes</code> is at <code>handleCancelBooking.ts:617</code>.</li></ul></li></ul>
+<p>Notes (not objections):</p>
+<ul><li>With <code>.catch</code> added to each <code>appStore</code> entry, a module that fails to load resolves to <code>undefined</code>. Callers then hit the existing &quot;not implemented&quot; warn and return <code>null</code>. T-1 or T-5 should pin that fallback.</li></ul>
+<p>Not checked:</p>
+<ul><li>I did not run <code>yarn type-check</code>, <code>yarn lint</code> or <code>yarn test</code>. This worktree has no <code>node_modules</code>, so whether the <code>&quot;lib&quot; in app</code> / <code>&quot;PaymentService&quot; in paymentApp.lib</code> checks still type-check is unverified. That is still Ruling 6&#39;s gate.</li><li>I did not re-run a <code>9d7b693</code> vs <code>b188954</code> diff for this round; I relied on the Round 1 rulings.</li><li>I did not review <code>EventManager.ts</code> or <code>handleNewBooking.ts</code> beyond the lines this change touches.</li><li>I made no checks at runtime or in a bundler of when the dynamic imports actually load.</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115013833-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (12): packages/app-store/_utils/getCalendar.ts, packages/app-store/index.ts, packages/app-store/vital/lib/reschedule.ts, packages/app-store/wipemycalother/lib/reschedule.ts, packages/core/CalendarManager.ts, packages/core/EventManager.ts, packages/core/videoClient.ts, packages/features/bookings/lib/handleCancelBooking.ts, packages/features/bookings/lib/handleNewBooking.ts, packages/lib/payment/deletePayment.ts, packages/lib/payment/handlePayment.ts, packages/trpc/server/routers/viewer/bookings.tsx</p>
+<pre><code class="lang-diff">diff --git a/packages/app-store/_utils/getCalendar.ts b/packages/app-store/_utils/getCalendar.ts
+index 8a32948..10c60ed 100644
+--- a/packages/app-store/_utils/getCalendar.ts
++++ b/packages/app-store/_utils/getCalendar.ts
+@@ -6,13 +6,13 @@ import appStore from &quot;..&quot;;
+ 
+ const log = logger.getChildLogger({ prefix: [&quot;CalendarManager&quot;] });
+ 
+-export const getCalendar = (credential: CredentialPayload | null): Calendar | null =&gt; {
++export const getCalendar = async (credential: CredentialPayload | null): Promise&lt;Calendar | null&gt; =&gt; {
+   if (!credential || !credential.key) return null;
+   let { type: calendarType } = credential;
+   if (calendarType?.endsWith(&quot;_other_calendar&quot;)) {
+     calendarType = calendarType.split(&quot;_other_calendar&quot;)[0];
+   }
+-  const calendarApp = appStore[calendarType.split(&quot;_&quot;).join(&quot;&quot;) as keyof typeof appStore];
++  const calendarApp = await appStore[calendarType.split(&quot;_&quot;).join(&quot;&quot;) as keyof typeof appStore];
+   if (!(calendarApp &amp;&amp; &quot;lib&quot; in calendarApp &amp;&amp; &quot;CalendarService&quot; in calendarApp.lib)) {
+     log.warn(`calendar of type ${calendarType} is not implemented`);
+     return null;
+diff --git a/packages/app-store/index.ts b/packages/app-store/index.ts
+index 2aacc67..e232b9f 100644
+--- a/packages/app-store/index.ts
++++ b/packages/app-store/index.ts
+@@ -1,63 +1,33 @@
+-// import * as example from &quot;./_example&quot;;
+-import * as applecalendar from &quot;./applecalendar&quot;;
+-import * as caldavcalendar from &quot;./caldavcalendar&quot;;
+-import * as closecom from &quot;./closecom&quot;;
+-import * as dailyvideo from &quot;./dailyvideo&quot;;
+-import * as exchange2013calendar from &quot;./exchange2013calendar&quot;;
+-import * as exchange2016calendar from &quot;./exchange2016calendar&quot;;
+-import * as exchangecalendar from &quot;./exchangecalendar&quot;;
+-import * as facetime from &quot;./facetime&quot;;
+-import * as giphy from &quot;./giphy&quot;;
+-import * as googlecalendar from &quot;./googlecalendar&quot;;
+-import * as googlevideo from &quot;./googlevideo&quot;;
+-import * as hubspot from &quot;./hubspot&quot;;
+-import * as huddle01video from &quot;./huddle01video&quot;;
+-import * as jitsivideo from &quot;./jitsivideo&quot;;
+-import * as larkcalendar from &quot;./larkcalendar&quot;;
+-import * as office365calendar from &quot;./office365calendar&quot;;
+-import * as office365video from &quot;./office365video&quot;;
+-import * as plausible from &quot;./plausible&quot;;
+-import * as salesforce from &quot;./salesforce&quot;;
+-import * as sendgrid from &quot;./sendgrid&quot;;
+-import * as stripepayment from &quot;./stripepayment&quot;;
+-import * as sylapsvideo from &quot;./sylapsvideo&quot;;
+-import * as tandemvideo from &quot;./tandemvideo&quot;;
+-import * as vital from &quot;./vital&quot;;
+-import * as wipemycalother from &quot;./wipemycalother&quot;;
+-import * as zapier from &quot;./zapier&quot;;
+-import * as zohocrm from &quot;./zohocrm&quot;;
+-import * as zoomvideo from &quot;./zoomvideo&quot;;
+-
+ const appStore = {
+-  //   example,
+-  applecalendar,
+-  caldavcalendar,
+-  closecom,
+-  dailyvideo,
+-  googlecalendar,
+-  googlevideo,
+-  hubspot,
+-  huddle01video,
+-  jitsivideo,
+-  sylapsvideo,
+-  larkcalendar,
+-  office365calendar,
+-  office365video,
+-  plausible,
+-  salesforce,
+-  zohocrm,
+-  sendgrid,
+-  stripepayment,
+-  tandemvideo,
+-  vital,
+-  zoomvideo,
+-  wipemycalother,
+-  giphy,
+-  zapier,
+-  exchange2013calendar,
+-  exchange2016calendar,
+-  exchangecalendar,
+-  facetime,
++  // example: import(&quot;./example&quot;),
++  applecalendar: import(&quot;./applecalendar&quot;),
++  caldavcalendar: import(&quot;./caldavcalendar&quot;),
++  closecom: import(&quot;./closecom&quot;),
++  dailyvideo: import(&quot;./dailyvideo&quot;),
++  googlecalendar: import(&quot;./googlecalendar&quot;),
++  googlevideo: import(&quot;./googlevideo&quot;),
++  hubspot: import(&quot;./hubspot&quot;),
++  huddle01video: import(&quot;./huddle01video&quot;),
++  jitsivideo: import(&quot;./jitsivideo&quot;),
++  larkcalendar: import(&quot;./larkcalendar&quot;),
++  office365calendar: import(&quot;./office365calendar&quot;),
++  office365video: import(&quot;./office365video&quot;),
++  plausible: import(&quot;./plausible&quot;),
++  salesforce: import(&quot;./salesforce&quot;),
++  zohocrm: import(&quot;./zohocrm&quot;),
++  sendgrid: import(&quot;./sendgrid&quot;),
++  stripepayment: import(&quot;./stripepayment&quot;),
++  tandemvideo: import(&quot;./tandemvideo&quot;),
++  vital: import(&quot;./vital&quot;),
++  zoomvideo: import(&quot;./zoomvideo&quot;),
++  wipemycalother: import(&quot;./wipemycalother&quot;),
++  giphy: import(&quot;./giphy&quot;),
++  zapier: import(&quot;./zapier&quot;),
++  exchange2013calendar: import(&quot;./exchange2013calendar&quot;),
++  exchange2016calendar: import(&quot;./exchange2016calendar&quot;),
++  exchangecalendar: import(&quot;./exchangecalendar&quot;),
++  facetime: import(&quot;./facetime&quot;),
++  sylapsvideo: import(&quot;./sylapsvideo&quot;),
+ };
+ 
+ export default appStore;
+diff --git a/packages/app-store/vital/lib/reschedule.ts b/packages/app-store/vital/lib/reschedule.ts
+index d216a98..07733c5 100644
+--- a/packages/app-store/vital/lib/reschedule.ts
++++ b/packages/app-store/vital/lib/reschedule.ts
+@@ -122,10 +122,10 @@ const Reschedule = async (bookingUid: string, cancellationReason: string) =&gt; {
+       (ref) =&gt; !!credentialsMap.get(ref.type)
+     );
+     try {
+-      bookingRefsFiltered.forEach((bookingRef) =&gt; {
++      bookingRefsFiltered.forEach(async (bookingRef) =&gt; {
+         if (bookingRef.uid) {
+           if (bookingRef.type.endsWith(&quot;_calendar&quot;)) {
+-            const calendar = getCalendar(credentialsMap.get(bookingRef.type));
++            const calendar = await getCalendar(credentialsMap.get(bookingRef.type));
+             return calendar?.deleteEvent(bookingRef.uid, builder.calendarEvent);
+           } else if (bookingRef.type.endsWith(&quot;_video&quot;)) {
+             return deleteMeeting(credentialsMap.get(bookingRef.type), bookingRef.uid);
+diff --git a/packages/app-store/wipemycalother/lib/reschedule.ts b/packages/app-store/wipemycalother/lib/reschedule.ts
+index 5e73509..bf62fdc 100644
+--- a/packages/app-store/wipemycalother/lib/reschedule.ts
++++ b/packages/app-store/wipemycalother/lib/reschedule.ts
+@@ -122,10 +122,10 @@ const Reschedule = async (bookingUid: string, cancellationReason: string) =&gt; {
+       (ref) =&gt; !!credentialsMap.get(ref.type)
+     );
+     try {
+-      bookingRefsFiltered.forEach((bookingRef) =&gt; {
++      bookingRefsFiltered.forEach(async (bookingRef) =&gt; {
+         if (bookingRef.uid) {
+           if (bookingRef.type.endsWith(&quot;_calendar&quot;)) {
+-            const calendar = getCalendar(credentialsMap.get(bookingRef.type));
++            const calendar = await getCalendar(credentialsMap.get(bookingRef.type));
+             return calendar?.deleteEvent(bookingRef.uid, builder.calendarEvent);
+           } else if (bookingRef.type.endsWith(&quot;_video&quot;)) {
+             return deleteMeeting(credentialsMap.get(bookingRef.type), bookingRef.uid);
+diff --git a/packages/core/CalendarManager.ts b/packages/core/CalendarManager.ts
+index 4d5bf31..9a5c312 100644
+--- a/packages/core/CalendarManager.ts
++++ b/packages/core/CalendarManager.ts
+@@ -28,6 +28,7 @@ export const getCalendarCredentials = (credentials: Array&lt;CredentialPayload&gt;) =&gt;
+         const calendar = getCalendar(credential);
+         return app.variant === &quot;calendar&quot; ? [{ integration: app, credential, calendar }] : [];
+       });
++
+       return credentials.length ? credentials : [];
+     });
+ 
+@@ -43,8 +44,8 @@ export const getConnectedCalendars = async (
+   const connectedCalendars = await Promise.all(
+     calendarCredentials.map(async (item) =&gt; {
+       try {
+-        const { calendar, integration, credential } = item;
+-
++        const { integration, credential } = item;
++        const calendar = await item.calendar;
+         // Don&#39;t leak credentials to the client
+         const credentialId = credential.id;
+         if (!calendar) {
+@@ -138,7 +139,7 @@ export const getCachedResults = async (
+   selectedCalendars: SelectedCalendar[]
+ ): Promise&lt;EventBusyDate[][]&gt; =&gt; {
+   const calendarCredentials = withCredentials.filter((credential) =&gt; credential.type.endsWith(&quot;_calendar&quot;));
+-  const calendars = calendarCredentials.map((credential) =&gt; getCalendar(credential));
++  const calendars = await Promise.all(calendarCredentials.map((credential) =&gt; getCalendar(credential)));
+   performance.mark(&quot;getBusyCalendarTimesStart&quot;);
+   const results = calendars.map(async (c, i) =&gt; {
+     /** Filter out nulls */
+@@ -229,7 +230,7 @@ export const createEvent = async (
+   calEvent: CalendarEvent
+ ): Promise&lt;EventResult&lt;NewCalendarEventType&gt;&gt; =&gt; {
+   const uid: string = getUid(calEvent);
+-  const calendar = getCalendar(credential);
++  const calendar = await getCalendar(credential);
+   let success = true;
+   let calError: string | undefined = undefined;
+ 
+@@ -280,7 +281,7 @@ export const updateEvent = async (
+   externalCalendarId: string | null
+ ): Promise&lt;EventResult&lt;NewCalendarEventType&gt;&gt; =&gt; {
+   const uid = getUid(calEvent);
+-  const calendar = getCalendar(credential);
++  const calendar = await getCalendar(credential);
+   let success = false;
+   let calError: string | undefined = undefined;
+   let calWarnings: string[] | undefined = [];
+@@ -326,12 +327,12 @@ export const updateEvent = async (
+   };
+ };
+ 
+-export const deleteEvent = (
++export const deleteEvent = async (
+   credential: CredentialPayload,
+   uid: string,
+   event: CalendarEvent
+ ): Promise&lt;unknown&gt; =&gt; {
+-  const calendar = getCalendar(credential);
++  const calendar = await getCalendar(credential);
+   if (calendar) {
+     return calendar.deleteEvent(uid, event);
+   }
+diff --git a/packages/core/EventManager.ts b/packages/core/EventManager.ts
+index d8bc62d..4b3b356 100644
+--- a/packages/core/EventManager.ts
++++ b/packages/core/EventManager.ts
+@@ -485,8 +485,7 @@ export default class EventManager {
+               id: oldCalendarEvent.credentialId,
+             },
+           });
+-          const calendar = getCalendar(calendarCredential);
+-
++          const calendar = await getCalendar(calendarCredential);
+           await calendar?.deleteEvent(oldCalendarEvent.uid, event, oldCalendarEvent.externalCalendarId);
+         }
+       }
+diff --git a/packages/core/videoClient.ts b/packages/core/videoClient.ts
+index ff5308b..06887ce 100644
+--- a/packages/core/videoClient.ts
++++ b/packages/core/videoClient.ts
+@@ -18,21 +18,25 @@ const log = logger.getChildLogger({ prefix: [&quot;[lib] videoClient&quot;] });
+ const translator = short();
+ 
+ // factory
+-const getVideoAdapters = (withCredentials: CredentialPayload[]): VideoApiAdapter[] =&gt;
+-  withCredentials.reduce&lt;VideoApiAdapter[]&gt;((acc, cred) =&gt; {
++const getVideoAdapters = async (withCredentials: CredentialPayload[]): Promise&lt;VideoApiAdapter[]&gt; =&gt; {
++  const videoAdapters: VideoApiAdapter[] = [];
++
++  for (const cred of withCredentials) {
+     const appName = cred.type.split(&quot;_&quot;).join(&quot;&quot;); // Transform `zoom_video` to `zoomvideo`;
+-    const app = appStore[appName as keyof typeof appStore];
++    const app = await appStore[appName as keyof typeof appStore];
++
+     if (app &amp;&amp; &quot;lib&quot; in app &amp;&amp; &quot;VideoApiAdapter&quot; in app.lib) {
+       const makeVideoApiAdapter = app.lib.VideoApiAdapter as VideoApiAdapterFactory;
+       const videoAdapter = makeVideoApiAdapter(cred);
+-      acc.push(videoAdapter);
+-      return acc;
++      videoAdapters.push(videoAdapter);
+     }
+-    return acc;
+-  }, []);
++  }
++
++  return videoAdapters;
++};
+ 
+-const getBusyVideoTimes = (withCredentials: CredentialPayload[]) =&gt;
+-  Promise.all(getVideoAdapters(withCredentials).map((c) =&gt; c?.getAvailability())).then((results) =&gt;
++const getBusyVideoTimes = async (withCredentials: CredentialPayload[]) =&gt;
++  Promise.all((await getVideoAdapters(withCredentials)).map((c) =&gt; c?.getAvailability())).then((results) =&gt;
+     results.reduce((acc, availability) =&gt; acc.concat(availability), [] as (EventBusyDate | undefined)[])
+   );
+ 
+@@ -45,7 +49,7 @@ const createMeeting = async (credential: CredentialWithAppName, calEvent: Calend
+     );
+   }
+ 
+-  const videoAdapters = getVideoAdapters([credential]);
++  const videoAdapters = await getVideoAdapters([credential]);
+   const [firstVideoAdapter] = videoAdapters;
+   let createdMeeting;
+   let returnObject: {
+@@ -104,7 +108,7 @@ const updateMeeting = async (
+ 
+   let success = true;
+ 
+-  const [firstVideoAdapter] = getVideoAdapters([credential]);
++  const [firstVideoAdapter] = await getVideoAdapters([credential]);
+   const updatedMeeting =
+     credential &amp;&amp; bookingRef
+       ? await firstVideoAdapter?.updateMeeting(bookingRef, calEvent).catch(async (e) =&gt; {
+@@ -135,9 +139,9 @@ const updateMeeting = async (
+   };
+ };
+ 
+-const deleteMeeting = (credential: CredentialPayload, uid: string): Promise&lt;unknown&gt; =&gt; {
++const deleteMeeting = async (credential: CredentialPayload, uid: string): Promise&lt;unknown&gt; =&gt; {
+   if (credential) {
+-    const videoAdapter = getVideoAdapters([credential])[0];
++    const videoAdapter = (await getVideoAdapters([credential]))[0];
+     // There are certain video apps with no video adapter defined. e.g. riverby,whereby
+     if (videoAdapter) {
+       return videoAdapter.deleteMeeting(uid);
+@@ -155,7 +159,7 @@ const createMeetingWithCalVideo = async (calEvent: CalendarEvent) =&gt; {
+   } catch (e) {
+     return;
+   }
+-  const [videoAdapter] = getVideoAdapters([
++  const [videoAdapter] = await getVideoAdapters([
+     {
+       id: 0,
+       appId: &quot;daily-video&quot;,
+@@ -178,7 +182,7 @@ const getRecordingsOfCalVideoByRoomName = async (
+     console.error(&quot;Error: Cal video provider is not installed.&quot;);
+     return;
+   }
+-  const [videoAdapter] = getVideoAdapters([
++  const [videoAdapter] = await getVideoAdapters([
+     {
+       id: 0,
+       appId: &quot;daily-video&quot;,
+@@ -199,7 +203,7 @@ const getDownloadLinkOfCalVideoByRecordingId = async (recordingId: string) =&gt; {
+     console.error(&quot;Error: Cal video provider is not installed.&quot;);
+     return;
+   }
+-  const [videoAdapter] = getVideoAdapters([
++  const [videoAdapter] = await getVideoAdapters([
+     {
+       id: 0,
+       appId: &quot;daily-video&quot;,
+diff --git a/packages/features/bookings/lib/handleCancelBooking.ts b/packages/features/bookings/lib/handleCancelBooking.ts
+index 679d8bd..dd87a16 100644
+--- a/packages/features/bookings/lib/handleCancelBooking.ts
++++ b/packages/features/bookings/lib/handleCancelBooking.ts
+@@ -240,7 +240,7 @@ async function handler(req: CustomRequest) {
+               integrationsToDelete.push(deleteMeeting(credential, reference.uid));
+             }
+             if (reference.type.includes(&quot;_calendar&quot;)) {
+-              const calendar = getCalendar(credential);
++              const calendar = await getCalendar(credential);
+               if (calendar) {
+                 integrationsToDelete.push(
+                   calendar?.deleteEvent(reference.uid, evt, reference.externalCalendarId)
+@@ -262,7 +262,7 @@ async function handler(req: CustomRequest) {
+               );
+             }
+             if (reference.type.includes(&quot;_calendar&quot;)) {
+-              const calendar = getCalendar(credential);
++              const calendar = await getCalendar(credential);
+               if (calendar) {
+                 integrationsToDelete.push(
+                   calendar?.updateEvent(reference.uid, updatedEvt, reference.externalCalendarId)
+@@ -449,7 +449,7 @@ async function handler(req: CustomRequest) {
+         (credential) =&gt; credential.id === credentialId
+       );
+       if (calendarCredential) {
+-        const calendar = getCalendar(calendarCredential);
++        const calendar = await getCalendar(calendarCredential);
+         if (
+           bookingToDelete.eventType?.recurringEvent &amp;&amp;
+           bookingToDelete.recurringEventId &amp;&amp;
+@@ -458,7 +458,7 @@ async function handler(req: CustomRequest) {
+           bookingToDelete.user.credentials
+             .filter((credential) =&gt; credential.type.endsWith(&quot;_calendar&quot;))
+             .forEach(async (credential) =&gt; {
+-              const calendar = getCalendar(credential);
++              const calendar = await getCalendar(credential);
+               for (const updBooking of updatedBookings) {
+                 const bookingRef = updBooking.references.find((ref) =&gt; ref.type.includes(&quot;_calendar&quot;));
+                 if (bookingRef) {
+@@ -474,12 +474,13 @@ async function handler(req: CustomRequest) {
+       }
+     } else {
+       // For bookings made before the refactor we go through the old behaviour of running through each calendar credential
+-      bookingToDelete.user.credentials
+-        .filter((credential) =&gt; credential.type.endsWith(&quot;_calendar&quot;))
+-        .forEach((credential) =&gt; {
+-          const calendar = getCalendar(credential);
+-          apiDeletes.push(calendar?.deleteEvent(uid, evt, externalCalendarId) as Promise&lt;unknown&gt;);
+-        });
++      const calendarCredentials = bookingToDelete.user.credentials.filter((credential) =&gt;
++        credential.type.endsWith(&quot;_calendar&quot;)
++      );
++      for (const credential of calendarCredentials) {
++        const calendar = await getCalendar(credential);
++        apiDeletes.push(calendar?.deleteEvent(uid, evt, externalCalendarId) as Promise&lt;unknown&gt;);
++      }
+     }
+   }
+ 
+@@ -585,7 +586,7 @@ async function handler(req: CustomRequest) {
+     }
+ 
+     // Posible to refactor TODO:
+-    const paymentApp = appStore[paymentAppCredential?.app?.dirName as keyof typeof appStore];
++    const paymentApp = await appStore[paymentAppCredential?.app?.dirName as keyof typeof appStore];
+     if (!(paymentApp &amp;&amp; &quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib)) {
+       console.warn(`payment App service of type ${paymentApp} is not implemented`);
+       return null;
+diff --git a/packages/features/bookings/lib/handleNewBooking.ts b/packages/features/bookings/lib/handleNewBooking.ts
+index 9776737..9fe941e 100644
+--- a/packages/features/bookings/lib/handleNewBooking.ts
++++ b/packages/features/bookings/lib/handleNewBooking.ts
+@@ -885,7 +885,7 @@ async function handler(
+               integrationsToDelete.push(deleteMeeting(credential, reference.uid));
+             }
+             if (reference.type.includes(&quot;_calendar&quot;) &amp;&amp; originalBookingEvt) {
+-              const calendar = getCalendar(credential);
++              const calendar = await getCalendar(credential);
+               if (calendar) {
+                 integrationsToDelete.push(
+                   calendar?.deleteEvent(reference.uid, originalBookingEvt, reference.externalCalendarId)
+diff --git a/packages/lib/payment/deletePayment.ts b/packages/lib/payment/deletePayment.ts
+index b4e1fb4..9afa9b3 100644
+--- a/packages/lib/payment/deletePayment.ts
++++ b/packages/lib/payment/deletePayment.ts
+@@ -13,7 +13,7 @@ const deletePayment = async (
+     } | null;
+   }
+ ): Promise&lt;boolean&gt; =&gt; {
+-  const paymentApp = appStore[paymentAppCredentials?.app?.dirName as keyof typeof appStore];
++  const paymentApp = await appStore[paymentAppCredentials?.app?.dirName as keyof typeof appStore];
+   if (!(paymentApp &amp;&amp; &quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib)) {
+     console.warn(`payment App service of type ${paymentApp} is not implemented`);
+     return false;
+diff --git a/packages/lib/payment/handlePayment.ts b/packages/lib/payment/handlePayment.ts
+index dcded8e..ff65249 100644
+--- a/packages/lib/payment/handlePayment.ts
++++ b/packages/lib/payment/handlePayment.ts
+@@ -23,7 +23,7 @@ const handlePayment = async (
+     uid: string;
+   }
+ ) =&gt; {
+-  const paymentApp = appStore[paymentAppCredentials?.app?.dirName as keyof typeof appStore];
++  const paymentApp = await appStore[paymentAppCredentials?.app?.dirName as keyof typeof appStore];
+   if (!(paymentApp &amp;&amp; &quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib)) {
+     console.warn(`payment App service of type ${paymentApp} is not implemented`);
+     return null;
+diff --git a/packages/trpc/server/routers/viewer/bookings.tsx b/packages/trpc/server/routers/viewer/bookings.tsx
+index 8292e1b..e4c34cd 100644
+--- a/packages/trpc/server/routers/viewer/bookings.tsx
++++ b/packages/trpc/server/routers/viewer/bookings.tsx
+@@ -550,10 +550,10 @@ export const bookingsRouter = router({
+         const bookingRefsFiltered: BookingReference[] = bookingToReschedule.references.filter(
+           (ref) =&gt; !!credentialsMap.get(ref.type)
+         );
+-        bookingRefsFiltered.forEach((bookingRef) =&gt; {
++        bookingRefsFiltered.forEach(async (bookingRef) =&gt; {
+           if (bookingRef.uid) {
+             if (bookingRef.type.endsWith(&quot;_calendar&quot;)) {
+-              const calendar = getCalendar(credentialsMap.get(bookingRef.type));
++              const calendar = await getCalendar(credentialsMap.get(bookingRef.type));
+ 
+               return calendar?.deleteEvent(
+                 bookingRef.uid,
+@@ -964,7 +964,7 @@ export const bookingsRouter = router({
+             }
+ 
+             // Posible to refactor TODO:
+-            const paymentApp = appStore[paymentAppCredential?.app?.dirName as keyof typeof appStore];
++            const paymentApp = await appStore[paymentAppCredential?.app?.dirName as keyof typeof appStore];
+             if (!(paymentApp &amp;&amp; &quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib)) {
+               console.warn(`payment App service of type ${paymentApp} is not implemented`);
+               return null;</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 2</p>
+<p>The draft follows Rulings 1–6. I checked it against the code at <code>b188954</code>. The reschedule loops, the payment sites and the <code>getCalendarCredentials</code> guard are described correctly. Two errors remain. Fixing the first changes what gets built and tested. The second is a false statement about this repository that would go into the approved PRD.</p>
+<ol><li><strong>FR-5, Risk 2 and Executive Summary item 2 tell the developer to pass the wrong event IDs in the recurring-cancel fix.</strong><ul><li><strong>What the draft says:</strong> push every <code>calendar?.deleteEvent(uid, evt, externalCalendarId)</code> promise.</li><li><strong>Why that is wrong:</strong> in this function, <code>uid</code> and <code>externalCalendarId</code> belong to the outer booking reference, taken from <code>bookingCalendarReference</code> at <code>packages/features/bookings/lib/handleCancelBooking.ts:444</code>.</li><li><strong>What the code actually does:</strong> the recurring loop at <code>:462-468</code> declares its own <code>uid</code> and <code>externalCalendarId</code> for each booking in the series (<code>const { uid, externalCalendarId } = bookingRef;</code> at <code>:465</code>, where <code>bookingRef = updBooking.references.find(...)</code> at <code>:463</code>).</li><li><strong>Effect if built as written:</strong> the first occurrence&#39;s event is deleted N times. The other occurrences in the series stay on the external calendar. That is a new defect on top of the original one.</li><li><strong>Required change:</strong><ul><li>Rewrite FR-5 to say: for each <code>_calendar</code> credential, <code>await getCalendar(credential)</code>. Then, for each <code>updBooking</code> with a <code>_calendar</code> reference, push <code>calendar?.deleteEvent(bookingRef.uid, evt, bookingRef.externalCalendarId)</code> into <code>apiDeletes</code>. This is the promise itself, not its awaited value.</li><li>Use a <code>for…of</code> loop instead of <code>.forEach(async …)</code>.</li><li>Keep <code>await Promise.all(apiDeletes)</code> at <code>:617</code>.</li><li>Make the same wording change in Risk 2 and Executive Summary item 2.</li><li>Extend T-4: with a series of at least 2 occurrences, assert that <code>deleteEvent</code> is called once per occurrence with that occurrence&#39;s <code>bookingRef.uid</code> and <code>externalCalendarId</code>, and that every call settles before <code>:652</code> resolves.</li></ul></li></ul></li><li><strong>The &quot;Unverified Claims&quot; section is factually wrong.</strong><ul><li><strong>What the draft says:</strong> Claim 1 says the comment &quot;until virtual calendar is done&quot; is &quot;Not present in this checkout&quot;.</li><li><strong>What is actually there:</strong> the comment <code>// This can set previous time as available, until virtual calendar is done</code> is at:<ul><li><code>packages/app-store/vital/lib/reschedule.ts:116</code></li><li><code>packages/app-store/wipemycalother/lib/reschedule.ts:116</code></li><li><code>packages/trpc/server/routers/viewer/bookings.tsx:545</code></li></ul></li><li><strong>Why it matters:</strong> S-03 Documentation §6 forbids docs that mislead.</li><li><strong>Required change:</strong> say the comment is present at those three lines. Say it describes a known limitation (deleting the external event frees the slot before the reschedule is done). It does not show that any deletion is handled elsewhere. FR-4 and T-3 make the deletions awaited no matter what the comment says.</li></ul></li></ol>
+<p>Checked and correct (no objection):</p>
+<ul><li><strong>Other callers:</strong> <code>getCalendarCredentials</code> is also called at <code>apps/web/pages/api/availability/calendar.ts:83</code> and <code>packages/trpc/server/routers/viewer.tsx:367,442</code>. Every one passes its result straight to <code>getConnectedCalendars</code>, which awaits <code>item.calendar</code> inside its own <code>try</code> (<code>CalendarManager.ts:48</code>). No other code reads <code>.calendar</code> from that result.</li><li><strong>Remaining sync calls:</strong> across <code>apps/</code> and <code>packages/</code>, <code>CalendarManager.ts:28</code> is the only call to <code>getCalendar(</code> or use of <code>appStore[</code> that is still not awaited. FR-2&#39;s <code>variant === &quot;calendar&quot;</code> guard fixes it.</li><li><strong><code>getBusyVideoTimes</code>:</strong> its only outside caller, <code>packages/core/getBusyTimes.ts:137</code>, already awaits it.</li><li><strong><code>requestReschedule</code>:</strong> <code>bookings.tsx:553-567</code> has no <code>try</code> around the loop, so the FR-4 fail-closed rule (the mutation rejects before <code>sendRequestRescheduleEmail</code> at <code>:570</code>) can be built as stated.</li><li><strong>The two <code>reschedule.ts</code> files:</strong> both wrap the loop in <code>try</code>/<code>logger.error</code> (<code>vital/lib/reschedule.ts:124-139</code>).</li><li><strong>Line references:</strong><ul><li>Docs lines <code>apps/docs/pages/developer/app-store.mdx:43,56</code> match.</li><li><code>package.json:119</code> is <code>&quot;node&quot;: &quot;&gt;=18.x&quot;</code>.</li><li>The bare <code>await apiDeletes</code> is at <code>handleCancelBooking.ts:617</code>.</li></ul></li></ul>
+<p>Notes (not objections):</p>
+<ul><li>With <code>.catch</code> added to each <code>appStore</code> entry, a module that fails to load resolves to <code>undefined</code>. Callers then hit the existing &quot;not implemented&quot; warn and return <code>null</code>. T-1 or T-5 should pin that fallback.</li></ul>
+<p>Not checked:</p>
+<ul><li>I did not run <code>yarn type-check</code>, <code>yarn lint</code> or <code>yarn test</code>. This worktree has no <code>node_modules</code>, so whether the <code>&quot;lib&quot; in app</code> / <code>&quot;PaymentService&quot; in paymentApp.lib</code> checks still type-check is unverified. That is still Ruling 6&#39;s gate.</li><li>I did not re-run a <code>9d7b693</code> vs <code>b188954</code> diff for this round; I relied on the Round 1 rulings.</li><li>I did not review <code>EventManager.ts</code> or <code>handleNewBooking.ts</code> beyond the lines this change touches.</li><li>I made no checks at runtime or in a bundler of when the dynamic imports actually load.</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>Commit <code>b188954d18b46aa107f071d67f428d321a347140</code> (&quot;Async import of the appStore packages&quot;) replaces static namespace imports in <code>packages/app-store/index.ts</code> with dynamic <code>import()</code> promises and updates calendar, video, payment, and booking callers across 12 files to <code>await</code> app module resolution. <strong>Verdict: Do not ship as-is.</strong> Converting <code>forEach</code> callbacks to <code>async</code> in three reschedule paths turns synchronous <code>getCalendar</code> errors into unhandled promise rejections, pre-existing unawaited deletes in reschedule and recurring-cancellation flows remain open on modified lines, eager <code>import()</code> entries in <code>appStore</code> lack rejection handlers, and zero tests or toolchain runs verify the changed code paths.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p><code>packages/app-store/index.ts:1-63</code> (on <code>main</code> <code>9d7b69303287b1005c15102f9f55fb1c68d653df</code>) statically imported all 28 app packages. Commit <code>b188954</code> converts <code>appStore</code> values to <code>import(&quot;./...&quot;)</code> promises (<code>packages/app-store/index.ts:3-30</code>) and makes <code>getCalendar</code> (<code>packages/app-store/_utils/getCalendar.ts:9</code>), <code>getVideoAdapters</code>, <code>getBusyVideoTimes</code>, and <code>deleteMeeting</code> (<code>packages/core/videoClient.ts:21,38,142</code>) asynchronous. However:</p>
+<ol><li>In <code>packages/app-store/vital/lib/reschedule.ts:125-134</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:125-134</code>, and <code>packages/trpc/server/routers/viewer/bookings.tsx:553-567</code>, <code>deleteEvent</code>/<code>deleteMeeting</code> promises inside <code>forEach</code> were already unawaited on <code>main</code>, and making the callback <code>async</code> causes synchronous <code>getCalendar</code> throws (e.g., <code>new CalendarService(credential)</code> failing on a bad key) to become unhandled rejections that bypass <code>try/catch</code> in <code>reschedule.ts</code> and let <code>requestReschedule</code> succeed instead of failing closed.</li><li>In <code>packages/features/bookings/lib/handleCancelBooking.ts:458-470</code>, recurring cancellation already used an unawaited <code>.forEach(async ...)</code> and bare <code>await apiDeletes</code> (<code>:617</code>) on <code>main</code>; editing line 461 without fixing the loop leaves recurring <code>deleteEvent</code> calls unawaited when <code>Promise.all</code> runs (<code>:652</code>).</li><li>In <code>packages/app-store/index.ts:3-30</code>, all 28 <code>import(&quot;./...&quot;)</code> calls still start eagerly on module load; if an unawaited app module rejects during evaluation, the rejection is unhandled.</li></ol>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ol><li>Keep eager <code>import(&quot;./...&quot;)</code> promises in <code>packages/app-store/index.ts:3-30</code> with a <code>.catch</code> logger per entry and update <code>apps/docs/pages/developer/app-store.mdx:43,56</code> to match.</li><li>Async <code>getCalendar</code> (<code>packages/app-store/_utils/getCalendar.ts:9-23</code>) and callers in <code>packages/core/CalendarManager.ts</code>, <code>packages/core/EventManager.ts:488</code>, <code>packages/features/bookings/lib/handleNewBooking.ts:888</code>, <code>packages/features/bookings/lib/handleCancelBooking.ts</code>, <code>packages/app-store/vital/lib/reschedule.ts:128</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:128</code>, and <code>packages/trpc/server/routers/viewer/bookings.tsx:556</code>.</li><li>Replace <code>forEach(async ...)</code> in reschedule (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>) and recurring cancel (<code>handleCancelBooking.ts:458-470,617</code>) so all deletes and rejections are awaited.</li><li>Async <code>getVideoAdapters</code>, <code>getBusyVideoTimes</code>, and <code>deleteMeeting</code> (<code>packages/core/videoClient.ts:21-217</code>) and <code>await appStore[...]</code> in payment handlers (<code>deletePayment.ts:16</code>, <code>handlePayment.ts:26</code>, <code>handleCancelBooking.ts:589</code>, <code>bookings.tsx:967</code>).</li></ol></li><li><strong>Out of Scope</strong>:<ul><li>Converting <code>appStore</code> to lazy thunks <code>() =&gt; import(&quot;./...&quot;)</code> or refactoring direct sub-path imports (<code>videoClient.ts:5</code>, <code>EventManager.ts:7</code>).</li><li>Splitting pre-existing &gt;250-line files (<code>CalendarManager.ts</code>, <code>EventManager.ts</code>, <code>handleCancelBooking.ts</code>, <code>handleNewBooking.ts</code>, <code>bookings.tsx</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Booking &amp; Availability</strong>: Calendar and video adapters resolve via <code>Promise</code> before availability, creation, or update calls (<code>CalendarManager.ts:48,142,233,284,335</code>, <code>EventManager.ts:488</code>, <code>videoClient.ts:38-206</code>).</li><li><strong>Rescheduling &amp; Cancellation</strong>: Reschedule (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>) and cancellation (<code>handleCancelBooking.ts:240-652</code>) await all calendar/video deletions and handle <code>getCalendar</code> failures deterministically.</li><li><strong>Payments</strong>: Payment handlers (<code>handlePayment.ts:26</code>, <code>deletePayment.ts:16</code>, <code>handleCancelBooking.ts:589</code>, <code>bookings.tsx:967</code>) await <code>appStore</code> resolution before instantiating <code>PaymentService</code>.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 100% of external calendar/video delete promises in touched reschedule and cancellation paths awaited prior to handler completion (baseline: 0% in 3 reschedule loops and 1 recurring-cancel loop on <code>9d7b693</code>/<code>b188954</code> → target: 100% verified by T-3 and T-4).</li><li><strong>Guardrail Metrics</strong>:<ul><li>Zero <code>UnhandledPromiseRejection</code> events from <code>appStore</code>, <code>getCalendar</code>, <code>deleteEvent</code>, or <code>deleteMeeting</code> in unit/integration tests T-1–T-5.</li><li>Zero errors in <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code>.</li></ul></li><li><strong>Prioritization (WSJF)</strong>: Highest priority before merge due to high cost of delay (unhandled rejections on Node ≥18 (<code>package.json:119</code>) and unawaited calendar/video deletes) divided by minimal fix effort across 5 files.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Risk 1 — Loss of sync-error handling &amp; unawaited deletes in reschedule (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>)</strong>: Pre-existing unawaited deletes plus new unhandled rejections when <code>getCalendar</code> throws. <strong>Mitigation</strong>: Use <code>await Promise.all(bookingRefsFiltered.map(async ...))</code>; keep <code>try</code>/<code>logger.error</code> in both <code>reschedule.ts</code> files and let <code>requestReschedule</code> (<code>bookings.tsx:553</code>) fail closed.</li><li><strong>Risk 2 — Pre-existing unawaited recurring cancellation (<code>handleCancelBooking.ts:458-470,617</code>)</strong>: <code>.forEach(async ...)</code> pushes resolved values after <code>Promise.all</code> (<code>:652</code>), and <code>:617</code> awaits an array directly. <strong>Mitigation</strong>: Await <code>getCalendar</code> per credential and push each <code>calendar?.deleteEvent(...)</code> promise into <code>apiDeletes</code> before <code>await Promise.all(apiDeletes)</code> (<code>:617</code>) and <code>await Promise.all(prismaPromises.concat(apiDeletes))</code> (<code>:652</code>).</li><li><strong>Risk 3 — Unawaited promises in <code>appStore</code> (<code>packages/app-store/index.ts:3-30</code>) and <code>getCalendarCredentials</code> (<code>CalendarManager.ts:28-29</code>)</strong>: Unawaited failing imports or non-calendar <code>getCalendar</code> calls cause unhandled rejections. <strong>Mitigation</strong>: Attach a <code>.catch</code> logger to each <code>appStore</code> promise and check <code>app.variant === &quot;calendar&quot;</code> before calling <code>getCalendar(credential)</code> in <code>CalendarManager.ts:28-29</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling 1</strong>: Rewrite reschedule loops with <code>await Promise.all(bookingRefsFiltered.map(async ...))</code>; <code>requestReschedule</code> fails closed while <code>vital</code>/<code>wipemycalother</code> log in <code>try/catch</code>.</li><li><strong>Ruling 2</strong>: Fix pre-existing recurring-cancel <code>.forEach(async ...)</code> and <code>await Promise.all(apiDeletes)</code> in <code>handleCancelBooking.ts:458-470,617</code>; T-4 must fail on <code>9d7b693</code> and <code>b188954</code> before the fix.</li><li><strong>Ruling 3</strong>: Implement T-1–T-5 stubbing <code>appStore</code> entries as promises; T-3 must test <code>getCalendar</code> rejection.</li><li><strong>Ruling 4</strong>: Lock eager <code>import(&quot;./...&quot;)</code> promises with <code>.catch</code> logging in <code>packages/app-store/index.ts:3-30</code>, drop lazy-load claims, and update <code>apps/docs/pages/developer/app-store.mdx:43,56</code>.</li><li><strong>Ruling 5</strong>: Drop unmeasured 5 ms latency NFR/guardrail.</li><li><strong>Ruling 6</strong>: Require green <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> output before approval.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>9d7b69303287b1005c15102f9f55fb1c68d653df</code> (<code>main</code>)</li><li><strong>PR Commit</strong>: <code>b188954d18b46aa107f071d67f428d321a347140</code> (<code>pr</code>)</li><li><strong>Modified Files (12)</strong>: <code>packages/app-store/index.ts:1-33</code>, <code>packages/app-store/_utils/getCalendar.ts:9-23</code>, <code>packages/app-store/vital/lib/reschedule.ts:125-134</code>, <code>packages/app-store/wipemycalother/lib/reschedule.ts:125-134</code>, <code>packages/core/CalendarManager.ts:23-56,135-145,228-235,277-286,330-341</code>, <code>packages/core/EventManager.ts:483-490</code>, <code>packages/core/videoClient.ts:21-41,52,111,142-152,162,185,206</code>, <code>packages/features/bookings/lib/handleCancelBooking.ts:240-272,448-484,589-596</code>, <code>packages/features/bookings/lib/handleNewBooking.ts:884-894</code>, <code>packages/lib/payment/deletePayment.ts:16-24</code>, <code>packages/lib/payment/handlePayment.ts:26-32</code>, <code>packages/trpc/server/routers/viewer/bookings.tsx:550-567,967-974</code>.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (<code>appStore</code> Promise Map &amp; Docs)</strong>: <code>packages/app-store/index.ts:3-30</code> MUST export <code>appStore</code> with <code>import(&quot;./&lt;app&gt;&quot;)</code> promises that each attach a <code>.catch</code> error logger, and <code>apps/docs/pages/developer/app-store.mdx:43,56</code> MUST document adding <code>import(&quot;./&lt;app&gt;&quot;)</code> entries to <code>appStore</code>.<ul><li><em>Given</em> <code>@calcom/app-store</code> is imported, <em>When</em> an app entry rejects while unawaited, <em>Then</em> its <code>.catch</code> handler logs the error without an <code>UnhandledPromiseRejection</code>.</li></ul></li><li><strong>FR-2 (Calendar Resolution &amp; <code>CalendarManager</code>)</strong>: <code>getCalendar</code> (<code>packages/app-store/_utils/getCalendar.ts:9-23</code>) MUST <code>await appStore[...]</code> and return <code>Promise&lt;Calendar | null&gt;</code>. <code>CalendarManager.ts</code> callers (<code>:48,142,233,284,335</code>), <code>EventManager.ts:488</code>, and <code>handleNewBooking.ts:888</code> MUST <code>await getCalendar(credential)</code>, and <code>getCalendarCredentials</code> (<code>CalendarManager.ts:28-29</code>) MUST check <code>app.variant === &quot;calendar&quot;</code> before calling <code>getCalendar(credential)</code>.<ul><li><em>Given</em> a non-calendar credential in <code>getCalendarCredentials</code>, <em>When</em> it executes, <em>Then</em> <code>getCalendar</code> is not called.</li></ul></li><li><strong>FR-3 (<code>videoClient</code> Async Propagation)</strong>: <code>getVideoAdapters</code> (<code>packages/core/videoClient.ts:21-36</code>), <code>getBusyVideoTimes</code> (<code>:38</code>), and <code>deleteMeeting</code> (<code>:142</code>) MUST be <code>async</code> and awaited by all <code>videoClient.ts</code> callers (<code>:52,111,162,185,206</code>).<ul><li><em>Given</em> video credentials, <em>When</em> any exported <code>videoClient</code> function runs, <em>Then</em> <code>getVideoAdapters</code> resolves before adapter methods execute.</li></ul></li><li><strong>FR-4 (Awaited Reschedule Deletions &amp; Fail-Closed Error Handling)</strong>: <code>vital/lib/reschedule.ts:125-134</code>, <code>wipemycalother/lib/reschedule.ts:125-134</code>, and <code>bookings.tsx:553-567</code> MUST replace <code>bookingRefsFiltered.forEach(async ...)</code> with <code>await Promise.all(bookingRefsFiltered.map(async ...))</code>.<ul><li><em>Given</em> <code>getCalendar</code> or <code>deleteEvent</code>/<code>deleteMeeting</code> rejects during reschedule, <em>When</em> <code>vital</code>/<code>wipemycalother</code> <code>Reschedule</code> runs, <em>Then</em> the <code>try/catch</code> logs via <code>logger.error</code>; <em>When</em> <code>requestReschedule</code> (<code>bookings.tsx:553</code>) runs, <em>Then</em> the mutation rejects (fails closed) before sending reschedule emails.</li></ul></li><li><strong>FR-5 (Opportunistic Fix of Pre-Existing Recurring Cancel Defect)</strong>: <code>handleCancelBooking.ts:458-470</code> MUST await <code>getCalendar(credential)</code> for each <code>_calendar</code> credential, push every <code>calendar?.deleteEvent(uid, evt, externalCalendarId)</code> promise into <code>apiDeletes</code> before <code>:617</code> and <code>:652</code>, and replace <code>await apiDeletes</code> (<code>:617</code>) with <code>await Promise.all(apiDeletes)</code>.<ul><li><em>Given</em> a recurring booking cancelled with <code>allRemainingBookings: true</code>, <em>When</em> <code>handleCancelBooking</code> runs, <em>Then</em> all recurring <code>deleteEvent</code> promises settle before <code>:617</code>/<code>:652</code> complete.</li></ul></li><li><strong>FR-6 (Payment App Resolution)</strong>: <code>deletePayment.ts:16</code>, <code>handlePayment.ts:26</code>, <code>handleCancelBooking.ts:589</code>, and <code>bookings.tsx:967</code> MUST <code>await appStore[...]</code> before checking <code>&quot;lib&quot; in paymentApp &amp;&amp; &quot;PaymentService&quot; in paymentApp.lib</code>.<ul><li><em>Given</em> a valid payment credential, <em>When</em> payment handling, deletion, or refund runs, <em>Then</em> <code>PaymentService</code> resolves and executes.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Reliability)</strong>: 0 <code>UnhandledPromiseRejection</code> events across all <code>appStore</code>, <code>getCalendar</code>, and <code>deleteMeeting</code> paths on Node ≥18 (<code>package.json:119</code>).</li><li><strong>NFR-2 (Toolchain Verification Gate)</strong>: <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> MUST exit with code 0 on the final commit, with output attached prior to approval.</li><li><strong>NFR-3 (Performance, Accessibility &amp; i18n)</strong>: N/A: Backend async wiring with no UI/i18n surface and no lazy-load or latency claim.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>All callers of <code>getCalendar</code>, <code>deleteEvent</code>, <code>getBusyVideoTimes</code>, and <code>deleteMeeting</code> treat return values as <code>Promise</code> instances.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-01 (<code>01-architecture.md</code> §2)</strong>: Cross-package imports use <code>@calcom/app-store</code> public entry points.</li><li><strong>S-02 (<code>02-coding-practices.md</code> §3, §5, §6)</strong>: Fixes S-02 §5 boundary error-handling defects in <code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>, and <code>handleCancelBooking.ts:460,617</code>; satisfies S-02 §6 with unit/integration tests T-1–T-5. Pre-existing &gt;250-line files are not expanded.</li><li><strong>S-03 (<code>03-documentation.md</code> §6)</strong>: Updates <code>apps/docs/pages/developer/app-store.mdx:43,56</code> alongside <code>packages/app-store/index.ts</code>.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security, Privacy &amp; Rollback</strong>: Credential stripping in <code>CalendarManager.ts:49-56</code> (<code>cleanIntegrationKeys</code>) is preserved; single-commit <code>git revert</code> with no schema changes.</li></ul>
+<h5>Test Plan</h5>
+<p>All tests MUST stub <code>appStore</code> entries as promises and run green in Jest before merge:</p>
+<ul><li><strong>T-1 (<code>getCalendar.test.ts</code> — Unit)</strong>: Verifies <code>await getCalendar(credential)</code> resolves <code>CalendarService</code>, handles <code>_other_calendar</code>, and <code>getCalendarCredentials</code> skips non-calendar variants (<code>getCalendar.ts:9-23</code>, <code>CalendarManager.ts:28-29</code>).</li><li><strong>T-2 (<code>videoClient.test.ts</code> — Unit)</strong>: Verifies <code>getBusyVideoTimes</code>, <code>createMeeting</code>, <code>updateMeeting</code>, and <code>deleteMeeting</code> await <code>getVideoAdapters</code> (<code>videoClient.ts:21-152</code>).</li><li><strong>T-3 (<code>reschedule.test.ts</code> — Unit)</strong>: Asserts that a rejection from <code>getCalendar</code> itself (and from <code>deleteEvent</code>/<code>deleteMeeting</code>) is caught and logged by <code>logger.error</code> in <code>vital/lib/reschedule.ts:125-139</code> and <code>wipemycalother/lib/reschedule.ts:125-139</code>, and fails closed (rejects the mutation before <code>sendRequestRescheduleEmail</code>) in <code>bookings.tsx:553-572</code>.</li><li><strong>T-4 (<code>handleCancelBooking.test.ts</code> — Integration)</strong>: Verifies recurring cancellation (<code>allRemainingBookings: true</code>, <code>handleCancelBooking.ts:453-470,617,652</code>) awaits all <code>deleteEvent</code> promises before resolving. Must fail on <code>9d7b693</code> and <code>b188954</code> and pass after FR-5.</li><li><strong>T-5 (<code>payment.test.ts</code> — Unit)</strong>: Verifies <code>handlePayment</code> (<code>handlePayment.ts:26</code>) and <code>deletePayment</code> (<code>deletePayment.ts:16</code>) await <code>appStore[dirName]</code> and invoke <code>PaymentService</code>.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification</th></tr></thead><tbody><tr><td>FR-1, FR-2</td><td>T-1, <code>yarn type-check</code>, <code>yarn lint</code></td></tr><tr><td>FR-3</td><td>T-2</td></tr><tr><td>FR-4, NFR-1</td><td>T-3</td></tr><tr><td>FR-5, NFR-1</td><td>T-4</td></tr><tr><td>FR-6, NFR-2</td><td>T-5, <code>yarn type-check</code>, <code>yarn lint</code>, <code>yarn test</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Existing loggers (<code>CalendarManager</code> in <code>getCalendar.ts:7</code>, <code>[lib] videoClient</code> in <code>videoClient.ts:16</code>, <code>logger.error</code> in <code>vital/lib/reschedule.ts:137</code> and <code>wipemycalother/lib/reschedule.ts:137</code>) plus <code>.catch</code> logging on <code>packages/app-store/index.ts:3-30</code> surface integration and module-load failures.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Merge only after FR-1 through FR-6 and T-1 through T-5 are implemented and green output of <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> is attached.</li><li><strong>Rollback</strong>: <code>git revert</code> of the merge commit (stateless, zero migrations).</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No <code>package.json</code> or <code>yarn.lock</code> changes in <code>b188954d18b46aa107f071d67f428d321a347140</code>.</p>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1 (Comments in <code>vital/lib/reschedule.ts:116</code>, <code>wipemycalother/lib/reschedule.ts:116</code>, <code>bookings.tsx:545</code>: &quot;until virtual calendar is done&quot;)</strong>: Not present in this checkout; deletions are awaited directly via FR-4 and verified by T-3.</li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<p>Commit <code>b188954d18b46aa107f071d67f428d321a347140</code> converts <code>packages/app-store/index.ts</code> entries to <code>import(&quot;./...&quot;)</code> promises and updates 12 files to <code>await</code> app resolution. <strong>Withhold ship until four required changes are completed and verified:</strong></p>
+<ol><li><strong>Reschedule Error Handling &amp; Awaited Deletes (<code>vital/lib/reschedule.ts:125</code>, <code>wipemycalother/lib/reschedule.ts:125</code>, <code>bookings.tsx:553</code>)</strong>: Replace <code>forEach(async ...)</code> with <code>await Promise.all(bookingRefsFiltered.map(async ...))</code> so <code>getCalendar</code> and delete rejections are caught by <code>try/catch</code> in <code>reschedule.ts</code> and fail closed in <code>requestReschedule</code>.</li><li><strong>Opportunistic Fix of Recurring Cancellation (<code>handleCancelBooking.ts:458-470,617</code>)</strong>: Push each recurring <code>calendar?.deleteEvent</code> promise into <code>apiDeletes</code> before <code>:617</code>/<code>:652</code> and replace <code>await apiDeletes</code> (<code>:617</code>) with <code>await Promise.all(apiDeletes)</code>.</li><li><strong>Safe Eager Promise Map &amp; Docs (<code>packages/app-store/index.ts:3-30</code>, <code>CalendarManager.ts:28-29</code>, <code>apps/docs/pages/developer/app-store.mdx:43,56</code>)</strong>: Attach <code>.catch</code> logging to each <code>appStore</code> promise, guard <code>getCalendar</code> behind <code>app.variant === &quot;calendar&quot;</code>, and update developer docs.</li><li><strong>Tests &amp; Toolchain Gate</strong>: Add unit/integration tests T-1–T-5 (stubbing <code>appStore</code> entries as promises) and attach green <code>yarn type-check</code>, <code>yarn lint</code>, and <code>yarn test</code> output.</li></ol></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

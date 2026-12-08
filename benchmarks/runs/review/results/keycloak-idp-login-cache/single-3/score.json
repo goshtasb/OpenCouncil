@@ -1,0 +1,8 @@
+{
+  "task": "keycloak-idp-login-cache",
+  "arm": "single",
+  "run": "single-3",
+  "judge": "claude",
+  "status": "JUDGE-ERROR",
+  "detail": "You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+}

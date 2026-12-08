@@ -1,0 +1,29 @@
+{
+  "round": 5,
+  "verdict": "RETHINK",
+  "requiredConcerns": 1,
+  "advisoryConcerns": 2,
+  "concerns": [
+    {
+      "id": 1,
+      "type": "REQUIRED",
+      "principle": "Checklist point 4 (Testing & Release Engineering) and point 6 (ISO/IEC/IEEE 29148); Constitution 3 and 5",
+      "description": "FR-03’s sentence “If timezone offset is present, check the range. Otherwise return true” fail-closes a Z timestamp before Date.parse, because the offset groups are empty, so every toISOString() coupon is treated as expired, contradicting the regex and the requirement that Z is valid UTC. The matrix only covers already-expired or deliberately invalid stamps, so a parser that rejects every ISO string, ignores ±hh:mm, or lets numeric NaN/Infinity expiresAt fail open (now = NaN is false) still passes; specify that Z is valid UTC, that failed hour/minute/second or offset-range checks return true, and add tests for an unexpired Z preview and redemption, a ±hh:mm UTC boundary, and non-finite numeric expiresAt, with KV unchanged on rejection."
+    },
+    {
+      "id": 2,
+      "type": "ADVISORY",
+      "principle": "Checklist point 4 (Testing & Release Engineering); 02 Coding Practices §6",
+      "description": "The traceability matrix assigns FR-02 to the unknown-code test, but that case never redeems a trimmed mixed-case code, so omitting String(code).trim().toUpperCase() still passes the plan. Add a redemption of ' welcome10 ' that updates coupon:WELCOME10, and keep the unknown-code case as the missing-key proof only."
+    },
+    {
+      "id": 3,
+      "type": "ADVISORY",
+      "principle": "Checklist point 5 (GDPR/CCPA, ISO/IEC 27701 retention and erasure)",
+      "description": "userUses newly persists user identifiers for the life of the coupon with no retention bound and no deletion path, and the point 5 write-up only acknowledges that storage. State retention as the lifetime of coupon:<CODE and add a runbook kv.update that rebuilds userUses without that user’s own property so erasure stays an operation on the existing key."
+    }
+  ],
+  "summary": "Sign-off is withheld until FR-03 treats Z and ±hh:mm as real UTC instants and the tests pin those successes plus non-finite numeric expiresAt; production Redis contract execution and caller retry compensation stay outside this repository under Ruling R1.",
+  "planSha256": "1f31aba3f83943d976dea9178298f96ede15087e0ae73f006dbdb0a6f661cfec",
+  "replySha256": "654abc32ad013543801b4152daebf2e3d6659de3c02593f187cd44abd489e3c8"
+}

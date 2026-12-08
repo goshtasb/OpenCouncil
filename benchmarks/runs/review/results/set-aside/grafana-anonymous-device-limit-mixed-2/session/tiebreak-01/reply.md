@@ -1,0 +1,13 @@
+RULING 1: MEASURE — Run `rg -n "clientFoundRows" pkg/services/sqlstore/sqlstore.go pkg/services/sqlstore/sqlstore_test.go` (Evidence Over Rhetoric). If that DSN sets clientFoundRows=true, delete the MySQL unchanged-row false positive from Problem §4 and keep the check-then-act race plus login-delete cache staleness; if the flag is absent, retain the MySQL defect and leave §4 unchanged.
+
+RULING 2: STANDS — R1 requires a hard cap, so after concurrent inserts CountDevices must be <= AnonymousDeviceLimit, and a plain WithTransactionalDbSession at default isolation does not serialize the check and the insert (Root-Cause Closures). NFR-2 must hold one lock across the count and the insert-or-reject, drop the time.Now() alternative as a race closure, and add TestIntegrationDeviceLimitConcurrent from R1.
+
+RULING 3: STANDS — NFR-1's "<1ms p99" names no harness, so it fails Rulings Must Be Checkable and proportionality. Require BenchmarkTagDevice_Cached with an explicit threshold or drop the number, and assert with a counting db.DB that an uncached call runs ≤2 SQL statements both under the limit and at the limit (count plus update).
+
+RULING 4: STANDS — With device_limit=0, TagDevice stays on the request path, so the Rollback section is false under Reversibility and R1's config-only rollback. When AnonymousDeviceLimit <= 0, keep the previous async tag and its timeout and test that path; when the limit is > 0, TagDevice stays synchronous and fail-closed, and localCache is set only after a successful store (Outcome-Wrapped Guards).
+
+RULING 5: STANDS — FR-1 is INI and env parsing, so trace it to a new pkg/setting test, which requires device_limit in conf/defaults.ini for GF_AUTH_ANONYMOUS_DEVICE_LIMIT (ISO/IEC/IEEE 29148, S-02 Coding Practices §6). Map FR-2 only to the frontend-settings test, make anontest.FakeService.TagDevice return ExpectedError, and add a test that untagDevice removes the localCache key on login.
+
+RULING 6: STANDS — ProvideAnonDBStore's int64 parameter leaves pkg/server/wire.go without a provider while impl.go constructs the store, violating S-02 Coding Practices §1.5 DIP and S-01 Architecture §4. Use ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg), inject anonstore.AnonStore again, and require `make gen-go && go build ./pkg/... && go test ./pkg/services/anonymous/...` to exit 0.
+
+SUMMARY: The device limit is a hard fail-closed cap with one lock across count and insert, unlimited mode stays on the previous async tag so rollback is a config change, and the race wording, latency number, test traceability, and Wire graph must be checkable before this change can ship.

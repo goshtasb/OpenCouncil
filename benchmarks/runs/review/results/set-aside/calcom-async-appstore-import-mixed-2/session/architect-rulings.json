@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Are defects that predate this commit, on lines this diff modifies (handleCancelBooking.ts:458-470, and the dropped-promise behaviour of the three reschedule loops), required fixes before merge? Or should they be recorded as pre-existing follow-ups, with the gate limited to regressions the diff introduces (objection 1)?",
+    "ruling": "A defect on a line this diff modifies blocks merge when the new text changes when the side effect starts or which try/Promise.all observes its rejection; vital/lib/reschedule.ts, wipemycalother/lib/reschedule.ts, and packages/trpc/server/routers/viewer/bookings.tsx must replace bookingRefsFiltered.forEach(async …) with await Promise.all(bookingRefsFiltered.map(async …)) that returns each deleteEvent/deleteMeeting promise into that Promise.all inside the existing try, and handleCancelBooking.ts:458-470 must replace forEach(async …) with for…of or Promise.all that awaits getCalendar and places every following deleteEvent/updateEvent promise on apiDeletes before the handler’s existing Promise.all(apiDeletes) runs; a pre-existing defect on a modified line whose start timing and error observer are unchanged is recorded as a follow-up and stays outside this merge gate. Compliance: git diff main shows no forEach(async at those four sites, and a test in which deleteEvent rejects reaches the reschedule catch or is present in the apiDeletes array passed to Promise.all. — Outcome-Wrapped Guards and 02 Coding Practices §5: the added await inside forEach moves deleteEvent/deleteMeeting past the enclosing try and past Promise.all, so this edit must wrap that outcome (Root-Cause Closures). Proportionality records an unchanged failure mode as a follow-up so the gate stays on that regression."
+  }
+]

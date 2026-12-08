@@ -1,0 +1,7 @@
+{
+  "round": 10,
+  "verdict": "SIGN-OFF",
+  "summary": "Document v10 delivers an exceptionally thorough, empirically verified specification for redeemCoupon that honors all constitutional invariants, resolves edge cases with fail-closed precision, and leaves zero remaining concerns.",
+  "planSha256": "5ab20226364618b3751741376b4ed63409069b9542a8b8e09597a71368b0cb25",
+  "replySha256": "60159f928dd588d5a74168a1f914b1d14b5fa859e74cb0b0d0584fce0c5ad257"
+}

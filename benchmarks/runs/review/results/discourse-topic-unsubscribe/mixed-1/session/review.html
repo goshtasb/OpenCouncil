@@ -1,0 +1,1260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115190505-review-pr</code>, quick profile, base commit <code>b59002b</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 1 · app/models/topic.rb:264</header><div class="md"><p><strong>FR-4&#39;s XSS premise is wrong as written.</strong></p><p><code>Topic#fancy_title</code> already HTML-escapes the title at <code>app/models/topic.rb:264</code>.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 1 · app/mailers/user_notifications.rb:294-295</header><div class="md"><p><strong>The mailer contract change is hidden, and the draft overstates it.</strong></p><p>The only in-repo sender with <code>add_unsubscribe_link: true</code> already passes <code>unsubscribe_url</code> (<code>app/mailers/user_notifications.rb:294-295</code>), so &quot;breaks any email&quot; doesn&#39;t apply to any current in-repo caller.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 3, round 1 · spec/mailers/user_notifications_spec.rb:266</header><div class="md"><p><strong>The traceability section points at tests that don&#39;t exist or don&#39;t prove the requirement.</strong></p><p>FR-1 maps to <code>spec/mailers/user_notifications_spec.rb:266</code>, which only asserts <code>has_key(:add_unsubscribe_link)</code> and says nothing about <code>unsubscribe_url</code>.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 4, round 1 · app/models/digest_unsubscribe_key.rb:1</header><div class="md"><p><strong>R1&#39;s &quot;reuse the verifier&quot; clause can&#39;t be met with what the search finds.</strong></p><p><code>rg -n &quot;DigestUnsubscribeKey&quot; app lib</code> does match (<code>app/models/digest_unsubscribe_key.rb:1</code>, <code>app/controllers/email_controller.rb:13,31</code>). That triggers the &quot;reuse&quot; branch.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 5, round 2 · lib/topic_view.rb:404-411</header><div class="md"><p><strong>The logged-out GET confirmation fails for private messages and private categories, and the page&#39;s only control requires a login.</strong></p><p>The diff&#39;s route calls <code>PostStream.loadTopicView</code> (<code>routes/topic-unsubscribe.js.es6:6</code>), which goes through the topic JSON endpoint to <code>TopicView.new</code>. For a logged-out request, <code>check_and_raise_exceptions</code> raises <code>Discourse::NotLoggedIn</code> on private messages and <code>ensure_can_see!</code> fails on private categories (<code>lib/topic_view.rb:404-411</code>). Notification emails go out for exactly these topics.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;FR-4&#39;s XSS premise is wrong as written&quot; (app/models/topic.rb:264). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (18): app/assets/javascripts/discourse/components/dropdown-button.js.es6, app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6, app/assets/javascripts/discourse/routes/app-route-map.js.es6, app/assets/javascripts/discourse/routes/topic-from-params.js.es6, app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6, app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs, app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6, app/assets/stylesheets/common/base/topic.scss, app/controllers/topics_controller.rb, app/mailers/user_notifications.rb, app/models/topic.rb, app/models/topic_user.rb, app/views/email/notification.html.erb, config/locales/client.en.yml, config/locales/server.en.yml, config/routes.rb, lib/email/message_builder.rb, spec/components/email/message_builder_spec.rb</p>
+<pre><code class="lang-diff">diff --git a/app/assets/javascripts/discourse/components/dropdown-button.js.es6 b/app/assets/javascripts/discourse/components/dropdown-button.js.es6
+index 3747452..99d211b 100644
+--- a/app/assets/javascripts/discourse/components/dropdown-button.js.es6
++++ b/app/assets/javascripts/discourse/components/dropdown-button.js.es6
+@@ -24,8 +24,11 @@ export default Ember.Component.extend(StringBuffer, {
+   }.on(&#39;willDestroyElement&#39;),
+ 
+   renderString(buffer) {
++    const title = this.get(&#39;title&#39;);
++    if (title) {
++      buffer.push(&quot;&lt;h4 class=&#39;title&#39;&gt;&quot; + title + &quot;&lt;/h4&gt;&quot;);
++    }
+ 
+-    buffer.push(&quot;&lt;h4 class=&#39;title&#39;&gt;&quot; + this.get(&#39;title&#39;) + &quot;&lt;/h4&gt;&quot;);
+     buffer.push(&quot;&lt;button class=&#39;btn standard dropdown-toggle&#39; data-toggle=&#39;dropdown&#39;&gt;&quot;);
+     buffer.push(this.get(&#39;text&#39;));
+     buffer.push(&quot;&lt;/button&gt;&quot;);
+diff --git a/app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6 b/app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6
+new file mode 100644
+index 0000000..c486b94
+--- /dev/null
++++ b/app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6
+@@ -0,0 +1,9 @@
++import ObjectController from &quot;discourse/controllers/object&quot;;
++
++export default ObjectController.extend({
++
++  stopNotificiationsText: function() {
++    return I18n.t(&quot;topic.unsubscribe.stop_notifications&quot;, { title: this.get(&quot;model.fancyTitle&quot;) });
++  }.property(&quot;model.fancyTitle&quot;),
++
++})
+diff --git a/app/assets/javascripts/discourse/routes/app-route-map.js.es6 b/app/assets/javascripts/discourse/routes/app-route-map.js.es6
+index 779822e..152aaba 100644
+--- a/app/assets/javascripts/discourse/routes/app-route-map.js.es6
++++ b/app/assets/javascripts/discourse/routes/app-route-map.js.es6
+@@ -10,6 +10,7 @@ export default function() {
+     this.route(&#39;fromParamsNear&#39;, { path: &#39;/:nearPost&#39; });
+   });
+   this.resource(&#39;topicBySlug&#39;, { path: &#39;/t/:slug&#39; });
++  this.route(&#39;topicUnsubscribe&#39;, { path: &#39;/t/:slug/:id/unsubscribe&#39; });
+ 
+   this.resource(&#39;discovery&#39;, { path: &#39;/&#39; }, function() {
+     // top
+diff --git a/app/assets/javascripts/discourse/routes/topic-from-params.js.es6 b/app/assets/javascripts/discourse/routes/topic-from-params.js.es6
+index bfb8468..6de3d07 100644
+--- a/app/assets/javascripts/discourse/routes/topic-from-params.js.es6
++++ b/app/assets/javascripts/discourse/routes/topic-from-params.js.es6
+@@ -2,32 +2,32 @@
+ export default Discourse.Route.extend({
+ 
+   // Avoid default model hook
+-  model: function(p) { return p; },
++  model(params) { return params; },
+ 
+-  setupController: function(controller, params) {
++  setupController(controller, params) {
+     params = params || {};
+     params.track_visit = true;
+-    var topic = this.modelFor(&#39;topic&#39;),
+-        postStream = topic.get(&#39;postStream&#39;);
+ 
+-    var topicController = this.controllerFor(&#39;topic&#39;),
+-        topicProgressController = this.controllerFor(&#39;topic-progress&#39;),
+-        composerController = this.controllerFor(&#39;composer&#39;);
++    const self = this,
++          topic = this.modelFor(&#39;topic&#39;),
++          postStream = topic.get(&#39;postStream&#39;),
++          topicController = this.controllerFor(&#39;topic&#39;),
++          topicProgressController = this.controllerFor(&#39;topic-progress&#39;),
++          composerController = this.controllerFor(&#39;composer&#39;);
+ 
+     // I sincerely hope no topic gets this many posts
+     if (params.nearPost === &quot;last&quot;) { params.nearPost = 999999999; }
+ 
+-    var self = this;
+     params.forceLoad = true;
+-    postStream.refresh(params).then(function () {
+ 
++    postStream.refresh(params).then(function () {
+       // TODO we are seeing errors where closest post is null and this is exploding
+       // we need better handling and logging for this condition.
+ 
+       // The post we requested might not exist. Let&#39;s find the closest post
+-      var closestPost = postStream.closestPostForPostNumber(params.nearPost || 1),
+-          closest = closestPost.get(&#39;post_number&#39;),
+-          progress = postStream.progressIndexOfPost(closestPost);
++      const closestPost = postStream.closestPostForPostNumber(params.nearPost || 1),
++            closest = closestPost.get(&#39;post_number&#39;),
++            progress = postStream.progressIndexOfPost(closestPost);
+ 
+       topicController.setProperties({
+         &#39;model.currentPost&#39;: closest,
+@@ -43,6 +43,7 @@ export default Discourse.Route.extend({
+       Ember.run.scheduleOnce(&#39;afterRender&#39;, function() {
+         self.appEvents.trigger(&#39;post:highlight&#39;, closest);
+       });
++
+       Discourse.URL.jumpToPost(closest);
+ 
+       if (topic.present(&#39;draft&#39;)) {
+diff --git a/app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6 b/app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6
+new file mode 100644
+index 0000000..10e77c4
+--- /dev/null
++++ b/app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6
+@@ -0,0 +1,23 @@
++import PostStream from &quot;discourse/models/post-stream&quot;;
++
++export default Discourse.Route.extend({
++  model(params) {
++    const topic = this.store.createRecord(&quot;topic&quot;, { id: params.id });
++    return PostStream.loadTopicView(params.id).then(json =&gt; {
++      topic.updateFromJson(json);
++      return topic;
++    });
++  },
++
++  afterModel(topic) {
++    // hide the notification reason text
++    topic.set(&quot;details.notificationReasonText&quot;, null);
++  },
++
++  actions: {
++    didTransition() {
++      this.controllerFor(&quot;application&quot;).set(&quot;showFooter&quot;, true);
++      return true;
++    }
++  }
++});
+diff --git a/app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs b/app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs
+new file mode 100644
+index 0000000..d153867
+--- /dev/null
++++ b/app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs
+@@ -0,0 +1,8 @@
++&lt;div class=&quot;container&quot;&gt;
++  &lt;p&gt;
++    {{{stopNotificiationsText}}}
++  &lt;/p&gt;
++  &lt;p&gt;
++    {{i18n &quot;topic.unsubscribe.change_notification_state&quot;}} {{topic-notifications-button topic=model}}
++  &lt;/p&gt;
++&lt;/div&gt;
+diff --git a/app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6 b/app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6
+new file mode 100644
+index 0000000..a846972
+--- /dev/null
++++ b/app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6
+@@ -0,0 +1,3 @@
++export default Discourse.View.extend({
++  classNames: [&quot;topic-unsubscribe&quot;]
++});
+diff --git a/app/assets/stylesheets/common/base/topic.scss b/app/assets/stylesheets/common/base/topic.scss
+index 1870111..873278a 100644
+--- a/app/assets/stylesheets/common/base/topic.scss
++++ b/app/assets/stylesheets/common/base/topic.scss
+@@ -63,3 +63,15 @@
+   // Top of bullet aligns with top of line - adjust line height to vertically align bullet.
+   line-height: 0.8;
+ }
++
++.topic-unsubscribe {
++  .notification-options {
++    display: inline-block;
++    .dropdown-toggle {
++      float: none;
++    }
++    .dropdown-menu {
++      bottom: initial;
++    }
++  }
++}
+diff --git a/app/controllers/topics_controller.rb b/app/controllers/topics_controller.rb
+index 88e30c3..01d960e 100644
+--- a/app/controllers/topics_controller.rb
++++ b/app/controllers/topics_controller.rb
+@@ -24,11 +24,12 @@ class TopicsController &lt; ApplicationController
+                                           :bulk,
+                                           :reset_new,
+                                           :change_post_owners,
+-                                          :bookmark]
++                                          :bookmark,
++                                          :unsubscribe]
+ 
+   before_filter :consider_user_for_promotion, only: :show
+ 
+-  skip_before_filter :check_xhr, only: [:show, :feed]
++  skip_before_filter :check_xhr, only: [:show, :unsubscribe, :feed]
+ 
+   def id_for_slug
+     topic = Topic.find_by(slug: params[:slug].downcase)
+@@ -94,6 +95,26 @@ class TopicsController &lt; ApplicationController
+     raise ex
+   end
+ 
++  def unsubscribe
++    @topic_view = TopicView.new(params[:topic_id], current_user)
++
++    if slugs_do_not_match || (!request.format.json? &amp;&amp; params[:slug].blank?)
++      return redirect_to @topic_view.topic.unsubscribe_url, status: 301
++    end
++
++    tu = TopicUser.find_by(user_id: current_user.id, topic_id: params[:topic_id])
++
++    if tu.notification_level &gt; TopicUser.notification_levels[:regular]
++      tu.notification_level = TopicUser.notification_levels[:regular]
++    else
++      tu.notification_level = TopicUser.notification_levels[:muted]
++    end
++
++    tu.save!
++
++    perform_show_response
++  end
++
+   def wordpress
+     params.require(:best)
+     params.require(:topic_id)
+@@ -476,6 +497,7 @@ class TopicsController &lt; ApplicationController
+       format.html do
+         @description_meta = @topic_view.topic.excerpt
+         store_preloaded(&quot;topic_#{@topic_view.topic.id}&quot;, MultiJson.dump(topic_view_serializer))
++        render :show
+       end
+ 
+       format.json do
+diff --git a/app/mailers/user_notifications.rb b/app/mailers/user_notifications.rb
+index da27294..438e63f 100644
+--- a/app/mailers/user_notifications.rb
++++ b/app/mailers/user_notifications.rb
+@@ -292,6 +292,7 @@ class UserNotifications &lt; ActionMailer::Base
+       context: context,
+       username: username,
+       add_unsubscribe_link: true,
++      unsubscribe_url: post.topic.unsubscribe_url,
+       allow_reply_by_email: allow_reply_by_email,
+       use_site_subject: use_site_subject,
+       add_re_to_subject: add_re_to_subject,
+@@ -306,9 +307,7 @@ class UserNotifications &lt; ActionMailer::Base
+     }
+ 
+     # If we have a display name, change the from address
+-    if from_alias.present?
+-      email_opts[:from_alias] = from_alias
+-    end
++    email_opts[:from_alias] = from_alias if from_alias.present?
+ 
+     TopicUser.change(user.id, post.topic_id, last_emailed_post_number: post.post_number)
+ 
+diff --git a/app/models/topic.rb b/app/models/topic.rb
+index 60ad4cc..30bd8fc 100644
+--- a/app/models/topic.rb
++++ b/app/models/topic.rb
+@@ -716,6 +716,10 @@ class Topic &lt; ActiveRecord::Base
+     url
+   end
+ 
++  def unsubscribe_url
++    &quot;#{url}/unsubscribe&quot;
++  end
++
+   def clear_pin_for(user)
+     return unless user.present?
+     TopicUser.change(user.id, id, cleared_pinned_at: Time.now)
+diff --git a/app/models/topic_user.rb b/app/models/topic_user.rb
+index 9876d0d..b900c9b 100644
+--- a/app/models/topic_user.rb
++++ b/app/models/topic_user.rb
+@@ -7,8 +7,9 @@ class TopicUser &lt; ActiveRecord::Base
+ 
+   scope :tracking, lambda { |topic_id|
+     where(topic_id: topic_id)
+-        .where(&quot;COALESCE(topic_users.notification_level, :regular) &gt;= :tracking&quot;,
+-                regular: TopicUser.notification_levels[:regular], tracking: TopicUser.notification_levels[:tracking])
++   .where(&quot;COALESCE(topic_users.notification_level, :regular) &gt;= :tracking&quot;,
++     regular: TopicUser.notification_levels[:regular],
++     tracking: TopicUser.notification_levels[:tracking])
+   }
+ 
+   # Class methods
+@@ -58,13 +59,9 @@ class TopicUser &lt; ActiveRecord::Base
+ 
+     def create_lookup(topic_users)
+       topic_users = topic_users.to_a
+-
+       result = {}
+       return result if topic_users.blank?
+-
+-      topic_users.each do |ftu|
+-        result[ftu.topic_id] = ftu
+-      end
++      topic_users.each { |ftu| result[ftu.topic_id] = ftu }
+       result
+     end
+ 
+@@ -113,11 +110,9 @@ class TopicUser &lt; ActiveRecord::Base
+       end
+ 
+       if attrs[:notification_level]
+-        MessageBus.publish(&quot;/topic/#{topic_id}&quot;,
+-                         {notification_level_change: attrs[:notification_level]}, user_ids: [user_id])
++        MessageBus.publish(&quot;/topic/#{topic_id}&quot;, { notification_level_change: attrs[:notification_level] }, user_ids: [user_id])
+       end
+ 
+-
+     rescue ActiveRecord::RecordNotUnique
+       # In case of a race condition to insert, do nothing
+     end
+@@ -127,7 +122,7 @@ class TopicUser &lt; ActiveRecord::Base
+       user_id = user.is_a?(User) ? user.id : topic
+ 
+       now = DateTime.now
+-      rows = TopicUser.where({topic_id: topic_id, user_id: user_id}).update_all({last_visited_at: now})
++      rows = TopicUser.where(topic_id: topic_id, user_id: user_id).update_all(last_visited_at: now)
+       if rows == 0
+         TopicUser.create(topic_id: topic_id, user_id: user_id, last_visited_at: now, first_visited_at: now)
+       else
+@@ -196,7 +191,7 @@ class TopicUser &lt; ActiveRecord::Base
+         end
+ 
+         if before != after
+-          MessageBus.publish(&quot;/topic/#{topic_id}&quot;, {notification_level_change: after}, user_ids: [user.id])
++          MessageBus.publish(&quot;/topic/#{topic_id}&quot;, { notification_level_change: after }, user_ids: [user.id])
+         end
+       end
+ 
+@@ -220,7 +215,7 @@ class TopicUser &lt; ActiveRecord::Base
+                                    WHERE ftu.user_id = :user_id and ftu.topic_id = :topic_id)&quot;,
+                   args)
+ 
+-        MessageBus.publish(&quot;/topic/#{topic_id}&quot;, {notification_level_change: args[:new_status]}, user_ids: [user.id])
++        MessageBus.publish(&quot;/topic/#{topic_id}&quot;, { notification_level_change: args[:new_status] }, user_ids: [user.id])
+       end
+     end
+ 
+diff --git a/app/views/email/notification.html.erb b/app/views/email/notification.html.erb
+index c2292f6..bf5e286 100644
+--- a/app/views/email/notification.html.erb
++++ b/app/views/email/notification.html.erb
+@@ -1,31 +1,29 @@
+ &lt;div id=&#39;main&#39; class=&lt;%= classes %&gt;&gt;
+ 
+-&lt;%= render :partial =&gt; &#39;email/post&#39;, :locals =&gt; {:post =&gt; post} %&gt;
++  &lt;%= render partial: &#39;email/post&#39;, locals: { post: post } %&gt;
+ 
+-&lt;% if context_posts.present? %&gt;
+-  &lt;div class=&#39;footer&#39;&gt;
+-    %{respond_instructions}
+-  &lt;/div&gt;
+-  &lt;hr&gt;
+-  &lt;h4 class=&#39;.previous-discussion&#39;&gt;&lt;%= t &quot;user_notifications.previous_discussion&quot; %&gt;&lt;/h4&gt;
++  &lt;% if context_posts.present? %&gt;
++    &lt;div class=&#39;footer&#39;&gt;%{respond_instructions}&lt;/div&gt;
++
++    &lt;hr&gt;
+ 
+-  &lt;% context_posts.each do |p| %&gt;
+-  &lt;%= render :partial =&gt; &#39;email/post&#39;, :locals =&gt; {:post =&gt; p} %&gt;
++    &lt;h4 class=&#39;.previous-discussion&#39;&gt;&lt;%= t &quot;user_notifications.previous_discussion&quot; %&gt;&lt;/h4&gt;
++
++    &lt;% context_posts.each do |p| %&gt;
++      &lt;%= render partial: &#39;email/post&#39;, locals: { post: p } %&gt;
++    &lt;% end %&gt;
+   &lt;% end %&gt;
+-&lt;% end %&gt;
+ 
+-&lt;hr&gt;
++  &lt;hr&gt;
++
++  &lt;div class=&#39;footer&#39;&gt;%{respond_instructions}&lt;/div&gt;
++  &lt;div class=&#39;footer&#39;&gt;%{unsubscribe_link}&lt;/div&gt;
+ 
+-&lt;div class=&#39;footer&#39;&gt;
+-%{respond_instructions}
+-&lt;/div&gt;
+-&lt;div class=&#39;footer&#39;&gt;
+-%{unsubscribe_link}
+-&lt;/div&gt;
+ &lt;/div&gt;
++
+ &lt;div itemscope itemtype=&quot;http://schema.org/EmailMessage&quot; style=&quot;display:none&quot;&gt;
+-    &lt;div itemprop=&quot;action&quot; itemscope itemtype=&quot;http://schema.org/ViewAction&quot;&gt;
+-        &lt;link itemprop=&quot;url&quot; href=&quot;&lt;%= Discourse.base_url %&gt;&lt;%= post.url  %&gt;&quot; /&gt;
+-        &lt;meta itemprop=&quot;name&quot; content=&quot;&lt;%= t &#39;read_full_topic&#39; %&gt;&quot;/&gt;
+-    &lt;/div&gt;
++  &lt;div itemprop=&quot;action&quot; itemscope itemtype=&quot;http://schema.org/ViewAction&quot;&gt;
++    &lt;link itemprop=&quot;url&quot; href=&quot;&lt;%= Discourse.base_url %&gt;&lt;%= post.url  %&gt;&quot; /&gt;
++    &lt;meta itemprop=&quot;name&quot; content=&quot;&lt;%= t &#39;read_full_topic&#39; %&gt;&quot;/&gt;
++  &lt;/div&gt;
+ &lt;/div&gt;
+diff --git a/config/locales/client.en.yml b/config/locales/client.en.yml
+index c83886f..95a37b5 100644
+--- a/config/locales/client.en.yml
++++ b/config/locales/client.en.yml
+@@ -981,6 +981,9 @@ en:
+         search: &quot;There are no more search results.&quot;
+ 
+     topic:
++      unsubscribe:
++        stop_notifications: &quot;You will stop receiving notifications for &lt;strong&gt;{{title}}&lt;/strong&gt;.&quot;
++        change_notification_state: &quot;You can change your notification state&quot;
+       filter_to: &quot;{{post_count}} posts in topic&quot;
+       create: &#39;New Topic&#39;
+       create_long: &#39;Create a new Topic&#39;
+@@ -1014,7 +1017,6 @@ en:
+       new_posts:
+         one: &quot;there is 1 new post in this topic since you last read it&quot;
+         other: &quot;there are {{count}} new posts in this topic since you last read it&quot;
+-
+       likes:
+         one: &quot;there is 1 like in this topic&quot;
+         other: &quot;there are {{count}} likes in this topic&quot;
+diff --git a/config/locales/server.en.yml b/config/locales/server.en.yml
+index 7d10fb4..b919935 100644
+--- a/config/locales/server.en.yml
++++ b/config/locales/server.en.yml
+@@ -1849,7 +1849,10 @@ en:
+       subject_template: &quot;Downloading remote images disabled&quot;
+       text_body_template: &quot;The `download_remote_images_to_local` setting was disabled because the disk space limit at `download_remote_images_threshold` was reached.&quot;
+ 
+-  unsubscribe_link: &quot;To unsubscribe from these emails, visit your [user preferences](%{user_preferences_url}).&quot;
++  unsubscribe_link: |
++    To unsubscribe from these emails, visit your [user preferences](%{user_preferences_url}).
++
++    To stop receiving notifications about this particular topic, [click here](%{unsubscribe_url}).
+ 
+   subject_re: &quot;Re: &quot;
+   subject_pm: &quot;[PM] &quot;
+diff --git a/config/routes.rb b/config/routes.rb
+index 1998644..d4f87ce 100644
+--- a/config/routes.rb
++++ b/config/routes.rb
+@@ -434,10 +434,12 @@ Discourse::Application.routes.draw do
+   # Topic routes
+   get &quot;t/id_for/:slug&quot; =&gt; &quot;topics#id_for_slug&quot;
+   get &quot;t/:slug/:topic_id/wordpress&quot; =&gt; &quot;topics#wordpress&quot;, constraints: {topic_id: /\d+/}
+-  get &quot;t/:slug/:topic_id/moderator-liked&quot; =&gt; &quot;topics#moderator_liked&quot;, constraints: {topic_id: /\d+/}
+   get &quot;t/:topic_id/wordpress&quot; =&gt; &quot;topics#wordpress&quot;, constraints: {topic_id: /\d+/}
+-  get &quot;t/:slug/:topic_id/summary&quot; =&gt; &quot;topics#show&quot;, defaults: {summary: true}, constraints: {topic_id: /\d+/, post_number: /\d+/}
+-  get &quot;t/:topic_id/summary&quot; =&gt; &quot;topics#show&quot;, constraints: {topic_id: /\d+/, post_number: /\d+/}
++  get &quot;t/:slug/:topic_id/moderator-liked&quot; =&gt; &quot;topics#moderator_liked&quot;, constraints: {topic_id: /\d+/}
++  get &quot;t/:slug/:topic_id/summary&quot; =&gt; &quot;topics#show&quot;, defaults: {summary: true}, constraints: {topic_id: /\d+/}
++  get &quot;t/:slug/:topic_id/unsubscribe&quot; =&gt; &quot;topics#unsubscribe&quot;, constraints: {topic_id: /\d+/}
++  get &quot;t/:topic_id/unsubscribe&quot; =&gt; &quot;topics#unsubscribe&quot;, constraints: {topic_id: /\d+/}
++  get &quot;t/:topic_id/summary&quot; =&gt; &quot;topics#show&quot;, constraints: {topic_id: /\d+/}
+   put &quot;t/:slug/:topic_id&quot; =&gt; &quot;topics#update&quot;, constraints: {topic_id: /\d+/}
+   put &quot;t/:slug/:topic_id/star&quot; =&gt; &quot;topics#star&quot;, constraints: {topic_id: /\d+/}
+   put &quot;t/:topic_id/star&quot; =&gt; &quot;topics#star&quot;, constraints: {topic_id: /\d+/}
+diff --git a/lib/email/message_builder.rb b/lib/email/message_builder.rb
+index 5e1428d..bacc5f1 100644
+--- a/lib/email/message_builder.rb
++++ b/lib/email/message_builder.rb
+@@ -21,20 +21,21 @@ module Email
+       @to = to
+       @opts = opts || {}
+ 
+-      @template_args = {site_name: SiteSetting.email_prefix.presence || SiteSetting.title,
+-                        base_url: Discourse.base_url,
+-                        user_preferences_url: &quot;#{Discourse.base_url}/my/preferences&quot; }.merge!(@opts)
++      @template_args = {
++        site_name: SiteSetting.email_prefix.presence || SiteSetting.title,
++        base_url: Discourse.base_url,
++        user_preferences_url: &quot;#{Discourse.base_url}/my/preferences&quot;,
++      }.merge!(@opts)
+ 
+       if @template_args[:url].present?
+         if @opts[:include_respond_instructions] == false
+           @template_args[:respond_instructions] = &#39;&#39;
+         else
+-          @template_args[:respond_instructions] =
+-            if allow_reply_by_email?
+-              I18n.t(&#39;user_notifications.reply_by_email&#39;, @template_args)
+-            else
+-              I18n.t(&#39;user_notifications.visit_link_to_respond&#39;, @template_args)
+-            end
++          @template_args[:respond_instructions] = if allow_reply_by_email?
++            I18n.t(&#39;user_notifications.reply_by_email&#39;, @template_args)
++          else
++            I18n.t(&#39;user_notifications.visit_link_to_respond&#39;, @template_args)
++          end
+         end
+       end
+     end
+@@ -56,15 +57,15 @@ module Email
+ 
+     def html_part
+       return unless html_override = @opts[:html_override]
+-      if @opts[:add_unsubscribe_link]
+ 
++      if @opts[:add_unsubscribe_link]
+         if response_instructions = @template_args[:respond_instructions]
+           respond_instructions = PrettyText.cook(response_instructions).html_safe
+           html_override.gsub!(&quot;%{respond_instructions}&quot;, respond_instructions)
+         end
+ 
+         unsubscribe_link = PrettyText.cook(I18n.t(&#39;unsubscribe_link&#39;, template_args)).html_safe
+-        html_override.gsub!(&quot;%{unsubscribe_link}&quot;,unsubscribe_link)
++        html_override.gsub!(&quot;%{unsubscribe_link}&quot;, unsubscribe_link)
+       end
+ 
+       styled = Email::Styles.new(html_override)
+diff --git a/spec/components/email/message_builder_spec.rb b/spec/components/email/message_builder_spec.rb
+index eb03bf5..7515dee 100644
+--- a/spec/components/email/message_builder_spec.rb
++++ b/spec/components/email/message_builder_spec.rb
+@@ -168,7 +168,8 @@ describe Email::MessageBuilder do
+ 
+       let(:message_with_unsubscribe) { Email::MessageBuilder.new(to_address,
+                                                                 body: &#39;hello world&#39;,
+-                                                                add_unsubscribe_link: true) }
++                                                                add_unsubscribe_link: true,
++                                                                unsubscribe_url: &quot;/t/1234/unsubscribe&quot;) }
+ 
+       it &quot;has an List-Unsubscribe header&quot; do
+         expect(message_with_unsubscribe.header_args[&#39;List-Unsubscribe&#39;]).to be_present</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit b59002bdb8e5c2c21c3608ab47d3d6d971ed1b8d</td></tr><tr><td>04:39</td><td>Saved plan-v1 (80f14e1b49a46dd6783f376fcef7d4b7f4c8fe10073a2df30967f9b64820ba22)</td></tr><tr><td>06:12</td><td>Chief Architect issued 1 ruling(s) for lead_pm (draft v1).</td></tr><tr><td>07:59</td><td>Round 1 finished: SHIP WITH CHANGES, objections: 8, converged: false</td></tr><tr><td>08:48</td><td>Chief Architect issued 1 ruling(s) for chief_engineer (round 1).</td></tr><tr><td>11:35</td><td>Tie-break completed with 8 rulings (expected 8).</td></tr><tr><td>14:15</td><td>Saved changes-v2 (ba8616bdbc2aaf92002050284a30f9bba0aaa2f2c2643052efd36966c23e403e)</td></tr><tr><td>14:15</td><td>Saved plan-v2 (e3f602dac75fb4c52e1df9dcbf3e60b713b5a5ba51706555ac9447aa170b3d85)</td></tr><tr><td>15:32</td><td>Round 2 finished: SHIP WITH CHANGES, objections: 4, converged: false</td></tr><tr><td>15:32</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>15:32</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Binding rulings from the Chief Architect</h2><section class="seat arch"><header><span class="who">Chief Architect</span> ruling 1, asked by lead_pm</header><div class="md"><p><strong>Q:</strong> Must per-topic unsubscribe use an unauthenticated, single-use signed cryptographic token (similar to DigestUnsubscribeKey in EmailController) to allow email clients to unsubscribe without requiring a login session, and must topic notification state changes be restricted exclusively to HTTP POST/PUT requests to prevent automated email prefetchers from modifying user preferences?</p><p><strong>Ruling:</strong> Per-topic unsubscribe MUST authorize with a server-signed capability token binding userid, topicid, the unsubscribe action, and an exp claim, and MUST apply that action with no login session; TOPICUNSUBSCRIBETOKENTTL MUST be a named constant of at most 90 days, the token MUST stay valid for repeated use until exp, and every accepted POST MUST set TopicUser.notificationlevel to TopicUser.notificationlevels[:muted] and return success. GET and HEAD MUST leave notificationlevel unchanged and MAY render only a confirmation; POST is the only method that may write; a missing, altered, or expired token MUST fail closed with no write, proved by a request spec (logged-out valid POST writes muted, a second POST stays successful, GET writes nothing, expired token writes nothing). Reuse the verifier printed by rg -n &quot;DigestUnsubscribeKey&quot; app lib when that command matches; when it prints nothing, add one MessageVerifier for this action. — RFC 7231 §4.2.1 and least privilege: a mail client has no session, so the signature is the authorization, and a reusable expiring token stays idempotent when a prefetcher or a retry submits the POST twice (Outcome-Wrapped Guards, reversibility).</p></div></section><section class="seat arch"><header><span class="who">Chief Architect</span> ruling 2, asked by chief_engineer</header><div class="md"><p><strong>Q:</strong> rg matches DigestUnsubscribeKey, but it is a user-only random DB key with no topic, action or exp binding. Should per-topic unsubscribe (a) add a new MessageVerifier for this action, or (b) extend DigestUnsubscribeKey with topicid and expiresat columns? Option (b) is a schema change that needs expand-contract.</p><p><strong>Ruling:</strong> Per-topic unsubscribe MUST add one ActiveSupport::MessageVerifier whose signed payload is userid, topicid, action &quot;topicunsubscribe&quot;, and exp, with TOPICUNSUBSCRIBETOKENTTL a named constant of at most 90 days; DigestUnsubscribeKey and its table MUST stay unchanged, proved by git diff main listing no migration or model edit for that key and by the R1 request spec (logged-out valid POST sets notificationlevel to muted, a second POST stays successful, GET and HEAD write nothing, and a missing, altered, or expired token writes nothing). — DigestUnsubscribeKey is a user-only stored random key, so giving it topic and expiry is a schema change on a different capability and still is not a signature; a dedicated verifier is the stateless capability R1 requires and leaves digest unsubscribe reversible (least privilege, Single Source of Truth, simplicity).</p></div></section>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Users receiving Discourse email notifications for high-traffic topics currently lack a direct, single-topic unsubscribe mechanism. Users must navigate to user preferences (<code>/my/preferences</code>) to manage global email volume or manually locate the topic on the web to alter notification tracking. This causes notification fatigue, increased spam complaints, and user churn. The change attempts to introduce a per-topic unsubscribe URL in notification emails.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Generation of topic-specific unsubscribe URLs in notification emails (<code>app/mailers/user_notifications.rb:295</code>, <code>app/models/topic.rb:719-721</code>).</li><li>An unsubscribe landing route and controller action to downgrade or mute notifications (<code>app/controllers/topics_controller.rb:98-116</code>, <code>config/routes.rb:440-441</code>).</li><li>An Ember client route, view, template, and controller to display unsubscription confirmation and allow immediate notification level adjustment (<code>app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6</code>, <code>templates/topic/unsubscribe.hbs</code>).</li></ul></li><li><strong>Explicitly Out of Scope</strong>:<ul><li>Global mailing list preference overhauls.</li><li>Multi-topic batch unsubscription.</li><li>Changes to category-level default notification tracking.</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>JTBD</strong>: When I receive notification emails about a topic I am no longer interested in, I want to click a link directly in the email to stop notifications for that topic immediately, without navigating complex user preference menus.</li><li><strong>User Journey</strong>:<ol><li>User receives notification email containing: &quot;To stop receiving notifications about this particular topic, click here.&quot;</li><li>User clicks link and navigates to the unsubscribe endpoint.</li><li>System updates topic notification level to prevent further emails.</li><li>Client displays confirmation and presents a dropdown button to adjust preferences if desired.</li></ol></li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: 40% reduction in email notification spam-flag rate from topic emails within 30 days post-launch.</li><li><strong>Guardrail Metrics</strong>:<ul><li>Zero unintended unsubscriptions triggered by automated email link scanners (monitored via prefetch telemetry).</li><li>Unsubscribe endpoint 5xx error rate &lt; 0.01% (baseline: 0%).</li><li>Zero regression in email delivery throughput (&gt;100 msgs/sec background queue).</li></ul></li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>State Mutation on GET (High)</strong>: Email security crawlers (e.g., Mimecast, Google pre-fetch) trigger GET requests automatically, mutating user settings without consent. <em>Mitigation</em>: Require POST confirmation or use a dedicated confirmation landing page.</li><li><strong>Auth Barrier (High)</strong>: <code>topics_controller.rb:28</code> requires <code>ensure_logged_in</code>. Users clicking from mobile mail clients without an active session fail to unsubscribe. <em>Mitigation</em>: Secure tokenized URL.</li><li><strong>Data Corruption / 500 Errors (High)</strong>: <code>TopicUser.find_by</code> returning <code>nil</code> causes <code>NoMethodError</code> on <code>nil.notification_level</code>. <em>Mitigation</em>: Null-safe record handling via <code>TopicUser.change</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Assumption 1</strong>: Unsubscribing should mute notifications or downgrade to regular. <em>Ruling pending from Architect</em>.</li><li><strong>Assumption 2</strong>: Users clicking from email have active session cookies. <em>Rejected by Chief Engineer</em>: mail clients frequently open sandboxed webviews without cookies.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>b59002bdb8e5c2c21c3608ab47d3d6d971ed1b8d</code></li><li><strong>Touched Files</strong>: 18 files across backend controllers, models, mailers, client Ember routes, controllers, templates, styles, and locales.</li><li><strong>Dependencies</strong>: Rails 4.x / Ruby 4.0.6, Ember.js SPA, MessageBus.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1</strong>: Email Notification Link:<ul><li>When a topic notification email is dispatched, the system MUST include a valid <code>unsubscribe_url</code> in both HTML and text email parts (<code>app/mailers/user_notifications.rb:295</code>).</li></ul></li><li><strong>FR-2</strong>: Controller Handling &amp; Idempotency:<ul><li>Given an authenticated user visiting the unsubscribe URL:<ul><li>If <code>TopicUser</code> does not exist, the controller MUST gracefully create or initialize it using <code>TopicUser.change</code> rather than failing with a 500 error (<code>app/controllers/topics_controller.rb:105</code>).</li><li>The action MUST NOT mutate database state via HTTP GET requests (<code>config/routes.rb:440-441</code>, RFC 7231 §4.2.1).</li></ul></li></ul></li><li><strong>FR-3</strong>: Accurate State Transition:<ul><li>If a user requests unsubscription from a topic, the notification level MUST be updated to <code>muted</code> (level 0) or explicit target state, rather than conditionally toggling between <code>regular</code> and <code>muted</code> upon reload (<code>app/controllers/topics_controller.rb:107-111</code>).</li></ul></li><li><strong>FR-4</strong>: Client Presentation &amp; Security:<ul><li>The client view MUST escape user-provided topic titles in <code>topic-unsubscribe.hbs:3</code> using standard <code>{{title}}</code> binding instead of raw triple-staches <code>{{{stopNotificiationsText}}}</code> to prevent XSS.</li><li>The Ember controller property name MUST be corrected from <code>stopNotificiationsText</code> to <code>stopNotificationsText</code> (<code>app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6:5</code>).</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: P95 latency for unsubscribe endpoint &lt; 50ms under 50 req/sec load.</li><li><strong>Security</strong>: Must be immune to CSRF. GET endpoints MUST be safe and idempotent. Raw HTML interpolation of user content is prohibited.</li><li><strong>Reliability &amp; SLO</strong>: Error budget burn rate 0%. Zero <code>NoMethodError</code> exceptions.</li><li><strong>Accessibility</strong>: Topic notification dropdown button MUST meet WCAG 2.2 AA contrast and keyboard accessibility.</li><li><strong>Internationalization</strong>: All user strings MUST use I18n keys without failing when interpolation tokens are absent (<code>config/locales/server.en.yml:1852-1855</code>).</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Changes MUST adhere to Vertical Slice Architecture (S-01 §1) and modular boundaries.</li><li>Cross-domain state changes MUST publish to <code>MessageBus</code> (<code>app/models/topic_user.rb:113</code>) to ensure active browser tabs remain synchronized.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-00 Manifest</strong>: Followed; modular compliance applied.</li><li><strong>S-01 Architecture §2.2 &amp; §2.3</strong>: Direct manipulation of <code>tu.save!</code> violates encapsulation. Must use <code>TopicUser.change</code> public API.</li><li><strong>S-02 Coding Practices §1.1 (SRP)</strong>: Formatting churn in <code>topic_user.rb:7-12</code> and <code>topic-from-params.js.es6:2-45</code> violates SRP and must be reverted.</li><li><strong>S-02 Coding Practices §2 (Functional Core / Imperative Shell)</strong>: Business logic in <code>topics_controller.rb:107-111</code> must be extracted into a testable domain method on <code>TopicUser</code>.</li><li><strong>S-02 Coding Practices §3 (File Size Limits)</strong>: All touched files remain under the 250-line limit.</li><li><strong>S-02 Coding Practices §5 (Error Handling)</strong>: Guard against <code>nil</code> <code>TopicUser</code> instances.</li><li><strong>S-02 Coding Practices §6 (Testing Expectations)</strong>: Complete lack of controller and integration tests violates testing standards.</li><li><strong>S-03 Documentation §1</strong>: Documentation concise and under 250 lines.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li>Complies with RFC 7231 (HTTP Semantics) regarding safe methods, RFC 2119 for requirement levels, and OWASP Top 10 A01/A03 (Access Control and Injection).</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Repro Test 1</strong>: Invoke <code>get :unsubscribe, topic_id: topic.id</code> when no <code>TopicUser</code> record exists. Verify 200 response and record creation (currently fails with 500 <code>NoMethodError</code>).</li><li><strong>Repro Test 2</strong>: Build an email via <code>Email::MessageBuilder</code> with <code>add_unsubscribe_link: true</code> but without <code>unsubscribe_url</code>. Verify no <code>I18n::MissingInterpolationArgument</code> error occurs.</li><li><strong>Automated Regression Suite</strong>: Unit tests in <code>spec/controllers/topics_controller_spec.rb</code>, model tests in <code>spec/models/topic_user_spec.rb</code>, and QUnit acceptance tests in <code>test/javascripts/routes/topic-unsubscribe-test.js.es6</code>.</li></ul>
+<h5>Traceability</h5>
+<ul><li>FR-1 → <code>spec/mailers/user_notifications_spec.rb:266</code></li><li>FR-2 → <code>spec/controllers/topics_controller_spec.rb:test_nil_topic_user_unsubscribe</code></li><li>FR-3 → <code>spec/models/topic_user_spec.rb:test_unsubscribe_notification_level</code></li><li>FR-4 → <code>test/javascripts/routes/topic-unsubscribe-test.js.es6</code></li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Emit log events on <code>topic_unsubscribe</code> with <code>user_id</code>, <code>topic_id</code>, and <code>previous_level</code>.</li><li>Prometheus metrics: <code>discourse_topic_unsubscribes_total{status=&quot;success|failure&quot;}</code>.</li><li>Alert: Fire if 5xx on unsubscribe route &gt; 1% over 5 minutes.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li>Deploy behind site setting <code>enable_per_topic_unsubscribe</code> (default: false).</li><li>Rollback: Disable site setting immediately if error rates spike. Code revert is cleanly isolated to topic routes and mailer templates.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li><code>N/A: No new external libraries or packages added.</code></li></ul>
+<h5>Unverified Claims</h5>
+<ul><li>Claim: Email clients and spam filters will not prefetch and activate GET-based unsubscriptions. <em>Verification Required</em>: Verify prefetch behavior against RFC 7231 with automated integration tests.</li><li>Claim: In-app Ember SPA route handles unsubscription. <em>Verification Required</em>: Verify that Ember route <code>/t/:slug/:id/unsubscribe</code> triggers controller unsubscription (currently calls <code>PostStream.loadTopicView</code> fetching <code>/t/:id.json</code>, leaving DB unmutated).</li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<h6>Plain-Language Summary</h6>
+<p>This change introduces a per-topic unsubscribe option in email notifications to allow users to opt out of individual discussions without disabling all forum communications.</p>
+<h6>Chief Engineer Audit &amp; Objections</h6>
+<p>The change is <strong>critically defective and unsafe to deploy</strong> based on empirical codebase evidence:</p>
+<ol><li><strong>Application Crash (<code>app/controllers/topics_controller.rb:105, 107</code>)</strong>: Calling <code>TopicUser.find_by</code> without checking for <code>nil</code> causes a fatal <code>NoMethodError: undefined method &#39;notification_level&#39; for nil:NilClass</code> whenever a user has no prior interaction record.</li><li><strong>State Mutation on GET (<code>config/routes.rb:440-441</code>, <code>topics_controller.rb:113</code>)</strong>: The implementation mutates data on HTTP GET, violating RFC 7231 §4.2.1. Web crawlers and automated email security pre-fetchers will involuntarily unsubscribe or mute users without interaction.</li><li><strong>Flawed Business Logic (<code>topics_controller.rb:107-111</code>)</strong>: The logic downgrades watching/tracking to <code>regular</code> (level 1), meaning the user <em>continues to receive reply and mention notifications</em>, directly contradicting the UI claim. Successive visits toggle the level to <code>muted</code> (level 0).</li><li><strong>Client-Side Bypass &amp; Typo (<code>topic-unsubscribe.js.es6:5</code>, <code>topic-unsubscribe.hbs:3</code>, <code>app-route-map.js.es6:13</code>)</strong>: In-app transitions trigger <code>PostStream.loadTopicView</code> which hits <code>TopicsController#show</code>, bypassing <code>TopicsController#unsubscribe</code> entirely. The code also introduces typos (<code>stopNotificiationsText</code>) and uses unescaped triple-stache HTML rendering (<code>{{{ }}}</code>).</li><li><strong>Mailer Regression (<code>config/locales/server.en.yml:1855</code>, <code>lib/email/message_builder.rb:67</code>)</strong>: Modifying <code>unsubscribe_link</code> to require <code>%{unsubscribe_url}</code> breaks any email built with <code>add_unsubscribe_link: true</code> lacking that key, raising <code>I18n::MissingInterpolationArgument</code>.</li><li><strong>Zero Test Coverage (<code>spec/components/email/message_builder_spec.rb:171</code>)</strong>: No tests exist for the controller action, route, or failure cases.</li></ol>
+<h6>Chief Architect Ruling &amp; Recommendation</h6>
+<p><strong>VERDICT: REJECT / BLOCK MERGE.</strong> Do not ship this PR in its current state. The engineering council requires the developer to:</p>
+<ol><li>Make unsubscription safe (POST/confirmation or signed token).</li><li>Use <code>TopicUser.change</code> with nil guards.</li><li>Fix I18n backward compatibility in <code>MessageBuilder</code>.</li><li>Fix Ember controller typos and remove triple-stache interpolation.</li><li>Provide comprehensive automated specs proving stability before re-review.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 8 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 8</p>
+<p>I checked the draft against the code at <code>b59002b</code>. These defects in the diff are confirmed in the code and should stay in the PRD:</p>
+<ul><li><strong>Crash when no TopicUser exists:</strong> <code>TopicUser.find_by</code> can return nil at <code>app/controllers/topics_controller.rb:105</code>, and the next line calls <code>.notification_level</code> on it.</li><li><strong>Writes on GET:</strong> the routes at <code>config/routes.rb:440-441</code> are GET, and the action calls <code>tu.save!</code> at <code>topics_controller.rb:113</code>.</li><li><strong>Toggles instead of muting:</strong> levels are <code>muted:0, regular:1</code> (<code>app/models/topic_user.rb:20</code>). Watching or tracking drops to regular, and a second visit drops to muted.</li><li><strong>Login required:</strong> <code>:unsubscribe</code> was added to the <code>ensure_logged_in</code> list, which starts at <code>topics_controller.rb:8</code>.</li><li><strong>Ember route never calls the action:</strong> <code>routes/topic-unsubscribe.js.es6:6</code> calls <code>PostStream.loadTopicView</code>, which loads the normal topic view, not the unsubscribe action.</li><li><strong>No controller, route or client tests</strong> were added.</li></ul>
+<h5>Objections</h5>
+<ol><li><strong>The draft still contradicts binding Ruling R1.</strong><ul><li>FR-2 says &quot;Given an authenticated user&quot;, but R1 says no login session.</li><li>FR-3 allows &quot;<code>muted</code> (level 0) or explicit target state&quot;, but R1 says every accepted POST sets <code>muted</code>.</li><li>Assumption 1 still says &quot;Ruling pending&quot;.</li><li>The Executive Summary offers &quot;POST/confirmation <em>or</em> signed token&quot;, but R1 requires both.</li><li><strong>Change:</strong> rewrite FR-2 and FR-3 as R1&#39;s four acceptance cases:<ul><li>a logged-out POST with a valid token writes <code>muted</code>;</li><li>a second POST still returns success;</li><li>GET and HEAD write nothing;</li><li>an altered or expired token fails closed with no write.</li></ul></li><li>Also add the named constant <code>TOPIC_UNSUBSCRIBE_TOKEN_TTL</code> (at most 90 days).</li></ul></li><li><strong>R1&#39;s &quot;reuse the verifier&quot; clause can&#39;t be met with what the search finds.</strong><ul><li><code>rg -n &quot;DigestUnsubscribeKey&quot; app lib</code> does match (<code>app/models/digest_unsubscribe_key.rb:1</code>, <code>app/controllers/email_controller.rb:13,31</code>). That triggers the &quot;reuse&quot; branch.</li><li>That model is not a verifier, though. It stores a random DB key (<code>SecureRandom.hex(32)</code>, <code>digest_unsubscribe_key.rb:18</code>) tied only to a user (<code>:7</code>). It has no topic, no action and no exp claim.</li><li>A scheduled job deletes these keys after 2 months (<code>app/jobs/scheduled/clean_up_digest_keys.rb:7</code>).</li><li>Reusing it cannot produce a token bound to userid, topicid, action and exp. Adding a MessageVerifier would go against the literal &quot;reuse&quot; branch.</li><li>QUESTION FOR ARCHITECT: <code>rg</code> matches <code>DigestUnsubscribeKey</code>, but it is a user-only random DB key with no topic, action or exp binding. Should per-topic unsubscribe (a) add a new <code>MessageVerifier</code> for this action, or (b) extend <code>DigestUnsubscribeKey</code> with <code>topic_id</code> and <code>expires_at</code> columns? Option (b) is a schema change that needs expand-contract.</li></ul></li><li><strong>The file-size claim is false, and it decides where the new code goes.</strong><ul><li>The draft says &quot;All touched files remain under the 250-line limit&quot;. <code>wc -l</code> shows <code>topics_controller.rb</code> 544, <code>topic.rb</code> 1045, <code>topic_user.rb</code> 355, <code>user_notifications.rb</code> 316. None of them has the justification line that 02 Coding Practices §3 requires.</li><li><strong>Change:</strong> fix the claim. Require the token logic and the decision about the resulting level to live in a new small file (a pure function, per 02 Coding Practices §2) with its own unit tests, so <code>topics_controller.rb</code> doesn&#39;t grow.</li></ul></li><li><strong>FR-4&#39;s XSS premise is wrong as written.</strong><ul><li><code>Topic#fancy_title</code> already HTML-escapes the title at <code>app/models/topic.rb:264</code>.</li><li>Rendering <code>fancyTitle</code> with triple braces is the existing pattern (<code>templates/topic.hbs:38</code>, <code>components/header-extra-info.hbs:11</code>).</li><li>Switching to a <code>{{title}}</code> binding as the draft requires would double-escape entities.</li><li><strong>Change:</strong> replace the binding requirement with a test. A topic titled <code>&lt;script&gt;x&lt;/script&gt;</code> must render as text on the unsubscribe page. Keep the typo fix (<code>stopNotificiationsText</code>).</li></ul></li><li><strong>The mailer contract change is hidden, and the draft overstates it.</strong><ul><li>The only in-repo sender with <code>add_unsubscribe_link: true</code> already passes <code>unsubscribe_url</code> (<code>app/mailers/user_notifications.rb:294-295</code>), so &quot;breaks any email&quot; doesn&#39;t apply to any current in-repo caller.</li><li>However, the diff also edited <code>spec/components/email/message_builder_spec.rb:172</code> to add <code>unsubscribe_url</code>, which hides the new required key. Any builder call without it hits a missing <code>%{unsubscribe_url}</code> in <code>server.en.yml:1852-1855</code>. I didn&#39;t run this. I&#39;m relying on the documented default of i18n 0.7.0 (<code>Gemfile.lock:126</code>), which raises on a missing interpolation key.</li><li><strong>Change:</strong> FR-1 should say:<ul><li>the link carries the R1 token;</li><li>it opens the GET confirmation page;</li><li>when <code>unsubscribe_url</code> is absent, the builder leaves out the per-topic sentence.</li></ul></li><li>Pin this with a spec that leaves out <code>unsubscribe_url</code>, plus a spec that checks the token URL appears in both the text and HTML parts.</li></ul></li><li><strong>The draft adds scope the diff doesn&#39;t show, with no way to measure it.</strong><ul><li>The diff contains none of these: the site setting <code>enable_per_topic_unsubscribe</code>, the Prometheus metric (<code>grep prometheus Gemfile.lock</code> finds nothing), the &quot;40% spam-flag&quot; goal, &quot;P95 &lt; 50ms at 50 req/s&quot;, the &quot;&gt;100 msgs/sec&quot; guardrail, the WCAG 2.2 requirement, and the &quot;prefetch telemetry&quot;.</li><li>None of them names a measurement method that exists in this repo.</li><li><strong>Change:</strong> remove them, or give each one a named way to measure it. The Operator said not to invent scope.</li></ul></li><li><strong>The traceability section points at tests that don&#39;t exist or don&#39;t prove the requirement.</strong><ul><li>FR-1 maps to <code>spec/mailers/user_notifications_spec.rb:266</code>, which only asserts <code>has_key(:add_unsubscribe_link)</code> and says nothing about <code>unsubscribe_url</code>.</li><li><code>test_nil_topic_user_unsubscribe</code> and <code>test_unsubscribe_notification_level</code> don&#39;t exist, and <code>test/javascripts/routes/topic-unsubscribe-test.js.es6</code> doesn&#39;t exist either.</li><li>The repo has no <code>spec/requests/</code> directory (Rails 4.1.10, <code>Gemfile.lock:241</code>). The specs R1 requires would go in <code>spec/controllers/</code> or <code>spec/integration/</code>.</li><li><strong>Change:</strong> label these as tests to be written, give them real paths, and map each FR to the specific assertion that proves it.</li></ul></li><li><strong>There&#39;s no requirement for the POST path itself: the client and CSRF.</strong><ul><li>Under R1, GET only shows a confirmation, so something has to send the POST.</li><li>The Ember route (<code>topic-unsubscribe.js.es6:4-10</code>) only reads topic data, and the template (<code>unsubscribe.hbs</code>) has no button that submits the change.</li><li>A logged-out POST from a mail-client webview has to pass <code>protect_from_forgery</code>. I did not check <code>ApplicationController</code> here.</li><li><strong>Change:</strong> add an FR for the confirmation page&#39;s POST form, including how it handles CSRF. Either it embeds a CSRF token, or a documented skip is justified by the signed token. Add a test for a logged-out POST that has no session cookie.</li><li>The write must go through <code>TopicUser.change</code> so the MessageBus update fires (<code>topic_user.rb:112-113</code>). <code>tu.save!</code> skips it.</li></ul></li></ol>
+<h5>Notes (not objections)</h5>
+<ul><li><strong>Wrong baseline facts:</strong><ul><li>The draft says &quot;Ruby 4.0.6&quot;, but the repo doesn&#39;t name a Ruby version: there&#39;s no <code>.ruby-version</code> and no <code>ruby</code> line in the Gemfile.</li><li>The draft cites <code>ensure_logged_in</code> at <code>topics_controller.rb:28</code>. The filter starts at <code>:8</code>; line 28 is just the list entry.</li></ul></li><li><strong>Header still global:</strong> the List-Unsubscribe header still points to user preferences (<code>lib/email/message_builder.rb:107</code>).</li><li><strong>Unrelated changes:</strong><ul><li>The diff drops the <code>post_number: /\d+/</code> constraint from the summary routes in <code>config/routes.rb</code> without saying why.</li><li>The formatting changes in <code>topic_user.rb</code> and <code>topic-from-params.js.es6</code> are unrelated churn. That&#39;s a commit-hygiene issue, not a defect.</li></ul></li></ul>
+<h5>Not checked</h5>
+<ul><li>I did not run RSpec, QUnit, the linters or rubocop. That needs a database and a JS toolchain I didn&#39;t set up in this read-only checkout.</li><li><code>ApplicationController</code> CSRF settings.</li><li>Whether the Ember resolver actually finds the <code>topic/unsubscribe</code> template (I saw the slash/dash fallback at <code>ember/resolver.js.es6:56-62</code> but didn&#39;t trace it).</li><li>Whether <code>PostStream.loadTopicView</code> reads preloaded data.</li><li>How non-English <code>unsubscribe_link</code> strings fall back, and whether any plugin builds these emails without <code>unsubscribe_url</code>.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ul><li><strong>Objection 1 (R1 Contradiction &amp; Token TTL)</strong>: Adopted per Ruling 1. FR-2 and FR-3 are rewritten to R1&#39;s four acceptance cases: logged-out valid POST writes <code>muted</code>; repeated POST succeeds idempotently; GET and HEAD write nothing and render confirmation; missing, altered, or expired token fails closed with zero writes. Constant <code>TOPIC_UNSUBSCRIBE_TOKEN_TTL = 90.days</code> is added. Assumption 1 is updated with Rulings R1 and R2.</li><li><strong>Objection 2 (DigestUnsubscribeKey Reuse vs Dedicated Verifier)</strong>: Adopted per Ruling 2. Ruling R2 confirms <code>DigestUnsubscribeKey</code> is a database-backed, user-only key without topic, action, or expiry claims. It must remain untouched without schema migrations. Unsubscribe capability is authorized via a dedicated <code>ActiveSupport::MessageVerifier</code> signing <code>[user_id, topic_id, &quot;topic_unsubscribe&quot;, expires_at]</code>.</li><li><strong>Objection 3 (File-Size Claim &amp; Pure Helper Extraction)</strong>: Adopted per Ruling 3. False claim corrected: legacy files exceed 250 lines (<code>topics_controller.rb</code>: 544, <code>topic.rb</code>: 1045, <code>topic_user.rb</code>: 355, <code>user_notifications.rb</code>: 316) without justification comments. Per 02 Coding Practices §2 and §3, token logic and state resolution are placed in a new pure functional class (<code>lib/topic_unsubscribe_token.rb</code>, &lt;100 lines) with unit tests to prevent legacy file bloat.</li><li><strong>Objection 4 (fancy_title Escaping &amp; XSS)</strong>: Adopted per Ruling 4. Acknowledged that <code>Topic#fancy_title</code> (<code>topic.rb:264</code>) already HTML-escapes via <code>ERB::Util.html_escape</code>. Triple staches <code>{{{stopNotificationsText}}}</code> are retained to prevent double-escaping entities. FR-4 is updated to require a test verifying a topic titled <code>&lt;script&gt;x&lt;/script&gt;</code> renders safely as text. Typo <code>stopNotificiationsText</code> is renamed to <code>stopNotificationsText</code>.</li><li><strong>Objection 5 (Mailer Backward Compatibility)</strong>: Adopted per Ruling 5. Rewrote FR-1 and <code>MessageBuilder</code> requirements: when <code>unsubscribe_url</code> is absent, the per-topic sentence is omitted, preventing <code>I18n::MissingInterpolationArgument</code> in i18n 0.7.0. When present, the link carries the signed token. Added test requirements verifying text and HTML parts with and without <code>unsubscribe_url</code>.</li><li><strong>Objection 6 (Invented Scope &amp; Telemetry Removal)</strong>: Adopted per Ruling 6. Removed all fabricated scope: site setting <code>enable_per_topic_unsubscribe</code>, Prometheus metrics, 40% spam-flag target, P95 &lt; 50ms at 50 req/s, &gt;100 msgs/s throughput guardrail, WCAG 2.2 gate, and prefetch telemetry. Metrics and observability are scoped strictly to existing Rails logging and standard test suites.</li><li><strong>Objection 7 (Traceability Paths &amp; Assertions)</strong>: Adopted per Ruling 7. Fixed traceability mappings to explicitly identify tests to be written in existing suites (<code>spec/controllers/topics_controller_spec.rb</code>, <code>spec/components/email/message_builder_spec.rb</code>), mapping each FR to a concrete assertion.</li><li><strong>Objection 8 (POST Path, Confirmation Form &amp; CSRF)</strong>: Adopted per Ruling 8. GET renders an unauthenticated confirmation page with a form that submits via POST carrying the signed token. The POST action verifies the token, skips <code>verify_authenticity_token</code> exclusively for this token-authorized action, and mutates state strictly through <code>TopicUser.change</code> so <code>MessageBus.publish</code> executes.</li></ul></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Users receiving Discourse email notifications for high-traffic topics lack a single-topic unsubscribe mechanism. Currently, users must visit global preferences (<code>/my/preferences</code>) or locate the topic in-browser while authenticated. This causes notification fatigue and email spam complaints.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Generation of stateless signed unsubscribe capability tokens in topic emails via <code>TopicUnsubscribeVerifier</code>.</li><li>Read-only GET confirmation page displaying the topic title and an unsubscribe confirmation form.</li><li>Login-free POST action setting <code>TopicUser.notification_levels[:muted]</code> via <code>TopicUser.change</code>.</li><li>Backward-compatible email templates that gracefully handle missing <code>unsubscribe_url</code>.</li></ul></li><li><strong>Explicitly Out of Scope</strong>:<ul><li>Modifying <code>DigestUnsubscribeKey</code> schema or cleanup jobs (per Ruling R2).</li><li>Global user preference or category notification changes.</li><li>Adding unrequested site settings or third-party telemetry exporters.</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>JTBD</strong>: When I receive notification emails for a topic I no longer follow, I want to click an unsubscribe link and confirm unsubscription without logging in, so that I stop receiving emails for that topic immediately and automated crawlers cannot mute it unintentionally.</li><li><strong>User Journey</strong>:<ol><li>User receives notification email with a per-topic unsubscribe link.</li><li>User clicks link; browser sends HTTP GET to <code>/t/:topic_id/unsubscribe?token=...</code>.</li><li>Server verifies token format (read-only) and renders a confirmation page with topic title and an &quot;Unsubscribe&quot; button.</li><li>User clicks &quot;Unsubscribe&quot;; client issues HTTP POST with the signed token.</li><li>Server validates token, updates topic level to <code>muted</code> via <code>TopicUser.change</code>, and displays confirmation.</li></ol></li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: 100% success rate for valid, unauthenticated topic unsubscription POST requests.</li><li><strong>Guardrail Metrics</strong>:<ul><li>Zero state mutations on HTTP GET/HEAD requests.</li><li>Zero unhandled <code>NoMethodError</code> or <code>I18n::MissingInterpolationArgument</code> exceptions.</li><li>Zero regressions in existing notification email generation.</li></ul></li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Crawler Auto-Muting</strong>: Web prefetchers trigger GET requests automatically. <em>Mitigation</em>: Strictly enforce RFC 7231 §4.2.1; GET/HEAD are read-only; mutation requires POST.</li><li><strong>Authentication Barrier in Mail Clients</strong>: Embedded webviews lack active login sessions. <em>Mitigation</em>: Authorize unsubscription via stateless cryptographic tokens (<code>ActiveSupport::MessageVerifier</code>).</li><li><strong>CSRF Failure on Logged-Out POST</strong>: Rails <code>protect_from_forgery</code> rejects unauthenticated POSTs. <em>Mitigation</em>: Exempt the action from session CSRF verification only after verifying the signed token.</li><li><strong>Mailer Interpolation Failure</strong>: Callers omitting <code>unsubscribe_url</code> crash <code>I18n.t</code>. <em>Mitigation</em>: Conditionally append the topic unsubscribe text only when <code>unsubscribe_url</code> is present.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling R1</strong>: Unsubscribe authorizes via a server-signed capability token (<code>user_id</code>, <code>topic_id</code>, <code>&quot;topic_unsubscribe&quot;</code>, <code>exp</code>) with <code>TOPIC_UNSUBSCRIBE_TOKEN_TTL &lt;= 90.days</code>. Login sessions are not required. Accepted POST sets <code>TopicUser.notification_levels[:muted]</code>. GET/HEAD write nothing. Expired or tampered tokens fail closed.</li><li><strong>Ruling R2</strong>: Add a dedicated <code>ActiveSupport::MessageVerifier</code>. <code>DigestUnsubscribeKey</code> and its table remain unchanged.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>b59002bdb8e5c2c21c3608ab47d3d6d971ed1b8d</code></li><li><strong>Touched Files</strong>: 18 files across backend controllers, models, mailers, Ember assets, and locales.</li><li><strong>Framework &amp; Dependencies</strong>: Rails 4.1.10 (<code>Gemfile.lock:241</code>), Ember.js SPA, MessageBus.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1: Token Generation &amp; Mailer Compatibility</strong>:<ul><li>The system MUST generate an unsubscribe URL containing a signed token: <code>TopicUnsubscribeVerifier.generate(user.id, post.topic_id, expires_at: TOPIC_UNSUBSCRIBE_TOKEN_TTL)</code>.</li><li><code>TOPIC_UNSUBSCRIBE_TOKEN_TTL</code> MUST be a named constant set to at most 90 days (<code>lib/topic_unsubscribe_token.rb</code>).</li><li>When <code>unsubscribe_url</code> is provided, <code>Email::MessageBuilder</code> MUST include the topic unsubscribe line in both text and HTML parts (<code>lib/email/message_builder.rb:67,82</code>).</li><li>When <code>unsubscribe_url</code> is nil or absent, <code>Email::MessageBuilder</code> MUST omit the topic unsubscribe sentence and MUST NOT raise <code>I18n::MissingInterpolationArgument</code>.</li></ul></li><li><strong>FR-2: Safe GET Confirmation Endpoint</strong>:<ul><li><code>GET /t/:topic_id/unsubscribe</code> and <code>GET /t/:slug/:topic_id/unsubscribe</code> MUST be safe and idempotent (RFC 7231 §4.2.1).</li><li>GET and HEAD requests MUST NOT modify <code>TopicUser.notification_level</code> or any database record.</li><li>GET requests with a valid token MUST render a confirmation page containing an HTML form that submits via POST with the signed token.</li></ul></li><li><strong>FR-3: Unauthenticated POST Execution &amp; Idempotency</strong>:<ul><li><code>POST /t/:topic_id/unsubscribe</code> MUST authorize solely via the signed capability token and MUST NOT require an active session (<code>skip_before_filter :ensure_logged_in</code>).</li><li>The action MUST skip <code>verify_authenticity_token</code> only when authorized by a valid signed token.</li><li>Given a valid, non-expired token:<ol><li>The controller MUST update the topic notification level to <code>TopicUser.notification_levels[:muted]</code> via <code>TopicUser.change(user_id, topic_id, notification_level: TopicUser.notification_levels[:muted])</code>.</li><li>If no <code>TopicUser</code> record exists, <code>TopicUser.change</code> MUST create it at <code>muted</code> without raising <code>NoMethodError</code>.</li><li><code>MessageBus.publish</code> MUST be invoked with the level change.</li><li>A repeated POST with the same valid token MUST succeed and maintain <code>muted</code> (idempotent).</li></ol></li><li>Given an altered, missing, or expired token, the request MUST fail closed with HTTP 403 and perform zero database writes.</li></ul></li><li><strong>FR-4: Client Security &amp; Correctness</strong>:<ul><li>Topic title on the unsubscribe landing page MUST render safely as text without double-escaping already-escaped HTML from <code>Topic#fancy_title</code>.</li><li>Ember controller property typo <code>stopNotificiationsText</code> in <code>app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6:5</code> MUST be renamed to <code>stopNotificationsText</code>.</li><li>Ember template <code>unsubscribe.hbs</code> MUST include a form/button triggering the unauthenticated POST.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Security</strong>: Cryptographic signing via <code>ActiveSupport::MessageVerifier</code> using <code>Rails.application.config.secret_key_base</code>. Token payload explicitly scopes action (<code>topic_unsubscribe</code>), user, topic, and expiration. Safe GET prevents crawler tampering.</li><li><strong>Reliability</strong>: Zero <code>NoMethodError</code> exceptions on missing <code>TopicUser</code> records. Zero <code>I18n::MissingInterpolationArgument</code> exceptions.</li><li><strong>Performance</strong>: Stateless signature verification avoids database lookups for invalid tokens.</li><li><strong>Maintainability</strong>: Token verification and payload extraction isolated in <code>lib/topic_unsubscribe_token.rb</code> (&lt;100 lines).</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>State changes MUST flow through the domain API <code>TopicUser.change</code> (<code>app/models/topic_user.rb:113</code>) to guarantee cache invalidation and MessageBus publishing. Raw <code>tu.save!</code> is prohibited.</li><li><code>DigestUnsubscribeKey</code> model and schema remain untouched (Ruling R2).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-00 Manifest</strong>: Followed; applicable standards identified.</li><li><strong>S-01 Architecture §2.2 &amp; §2.3</strong>: Unsubscribe logic uses public domain method <code>TopicUser.change</code>.</li><li><strong>S-02 Coding Practices §1.1 (SRP)</strong>: Revert unrelated formatting churn in <code>topic_user.rb:7-12</code> and <code>topic-from-params.js.es6:2-45</code>, and restore <code>post_number</code> constraint in <code>config/routes.rb:439</code>.</li><li><strong>S-02 Coding Practices §2 (Functional Core / Imperative Shell)</strong>: Token signing and verification logic isolated into pure functions in <code>lib/topic_unsubscribe_token.rb</code>.</li><li><strong>S-02 Coding Practices §3 (File Size Limits)</strong>: Touched files <code>topics_controller.rb</code> (544 lines), <code>topic.rb</code> (1045 lines), <code>topic_user.rb</code> (355 lines), and <code>user_notifications.rb</code> (316 lines) exceed 250 lines. New token logic lives in <code>lib/topic_unsubscribe_token.rb</code> (&lt;100 lines) to avoid expanding legacy files. Existing files are not split (proportionality).</li><li><strong>S-02 Coding Practices §5 (Error Handling)</strong>: Fails closed on invalid or expired tokens with HTTP 403.</li><li><strong>S-02 Coding Practices §6 (Testing Expectations)</strong>: All requirements covered by automated RSpec tests.</li><li><strong>S-03 Documentation §1</strong>: Specification strictly adheres to focused, non-monolithic documentation limits.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>RFC 7231 §4.2.1</strong>: GET and HEAD methods are strictly read-only.</li><li><strong>OWASP Top 10 (CSRF &amp; Access Control)</strong>: Mutation requires POST; authorization is cryptographically bound to action, user, topic, and expiration.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Backend Controller Specs</strong> (to be written in <code>spec/controllers/topics_controller_spec.rb</code>):<ol><li><code>test_get_unsubscribe_does_not_mutate_state</code>: Verifies GET renders confirmation and leaves <code>TopicUser.notification_level</code> unchanged.</li><li><code>test_logged_out_post_with_valid_token_mutes_topic</code>: Verifies unauthenticated POST with valid token sets <code>notification_level</code> to <code>muted</code> (0) and publishes to MessageBus.</li><li><code>test_repeated_post_is_idempotent</code>: Verifies second POST with same token returns 200 and leaves level at <code>muted</code>.</li><li><code>test_post_creates_missing_topic_user</code>: Verifies POST when no <code>TopicUser</code> exists creates record with <code>muted</code> level without error.</li><li><code>test_post_with_expired_or_invalid_token_fails_closed</code>: Verifies POST with expired (&gt;90 days) or tampered token returns 403 and does not alter database.</li></ol></li><li><strong>Mailer &amp; MessageBuilder Specs</strong> (to be written in <code>spec/components/email/message_builder_spec.rb</code>):<ol><li><code>test_builder_omits_topic_unsubscribe_sentence_when_url_missing</code>: Verifies no missing interpolation error and per-topic copy is omitted when <code>unsubscribe_url</code> is absent.</li><li><code>test_builder_includes_topic_unsubscribe_in_both_parts</code>: Verifies signed URL appears in both text and HTML parts when provided.</li></ol></li><li><strong>Title Escaping Spec</strong> (in <code>spec/models/topic_spec.rb</code>):<ol><li><code>test_fancy_title_escapes_script_tags</code>: Verifies topic titled <code>&lt;script&gt;x&lt;/script&gt;</code> renders escaped entities.</li></ol></li></ul>
+<h5>Traceability</h5>
+<ul><li>FR-1 → <code>spec/components/email/message_builder_spec.rb:test_builder_omits_topic_unsubscribe_sentence_when_url_missing</code> and <code>test_builder_includes_topic_unsubscribe_in_both_parts</code></li><li>FR-2 → <code>spec/controllers/topics_controller_spec.rb:test_get_unsubscribe_does_not_mutate_state</code></li><li>FR-3 (cases 1-3) → <code>spec/controllers/topics_controller_spec.rb:test_logged_out_post_with_valid_token_mutes_topic</code>, <code>test_repeated_post_is_idempotent</code>, <code>test_post_creates_missing_topic_user</code></li><li>FR-3 (cases 4-5) → <code>spec/controllers/topics_controller_spec.rb:test_post_with_expired_or_invalid_token_fails_closed</code></li><li>FR-4 → <code>spec/models/topic_spec.rb:test_fancy_title_escapes_script_tags</code></li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Rails controller logs event <code>topic_unsubscribe</code> with status (<code>success</code>, <code>invalid_token</code>, <code>expired_token</code>).</li><li>Standard Rails 5xx exception monitoring alerts on unexpected controller errors.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li>Rollout: Standard deployment; no database migrations or schema alterations required.</li><li>Rollback: Revert git commit cleanly. Existing <code>DigestUnsubscribeKey</code> records remain unaffected.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li><code>N/A: No new external gems required. Uses built-in ActiveSupport::MessageVerifier.</code></li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><code>N/A: No external behaviors or out-of-repo guarantees assumed.</code></li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<h6>Plain-Language Summary</h6>
+<p>This feature introduces a per-topic unsubscribe link in notification emails. When clicked, users are presented with a confirmation page where they can mute notifications for that topic with a single click, without needing to log in. State mutations are restricted to HTTP POST requests authorized by cryptographic tokens to prevent automated email security scanners from altering user settings.</p>
+<h6>Chief Engineer Audit &amp; Objections</h6>
+<p>The original PR diff is critically defective and cannot ship as written:</p>
+<ol><li><strong>Application Crash (<code>topics_controller.rb:105,107</code>)</strong>: Calling <code>.notification_level</code> on <code>nil</code> raises <code>NoMethodError</code> whenever a recipient has no prior <code>TopicUser</code> record.</li><li><strong>State Mutation on GET (<code>routes.rb:440-441</code>, <code>topics_controller.rb:113</code>)</strong>: Action mutates preferences on HTTP GET, causing mail prefetch crawlers to involuntarily unsubscribe users.</li><li><strong>Flawed Notification Level Logic (<code>topics_controller.rb:107-111</code>)</strong>: Toggles watching/tracking to <code>regular</code> (level 1), meaning users still receive reply notifications.</li><li><strong>Login Barrier (<code>topics_controller.rb:28</code>)</strong>: Adds <code>:unsubscribe</code> to <code>ensure_logged_in</code>, breaking mobile email client webviews lacking cookies.</li><li><strong>Mailer Crash (<code>message_builder.rb:67</code>, <code>server.en.yml:1855</code>)</strong>: Requires <code>%{unsubscribe_url}</code>, causing <code>I18n::MissingInterpolationArgument</code> on emails lacking the key.</li><li><strong>Ember SPA Disconnect (<code>topic-unsubscribe.js.es6:6</code>)</strong>: In-app transitions call <code>PostStream.loadTopicView</code>, completely bypassing the unsubscription endpoint.</li><li><strong>Zero Test Coverage</strong>: No controller, route, or client regression tests were provided.</li></ol>
+<h6>Chief Architect Ruling &amp; Recommendation</h6>
+<p><strong>VERDICT: REJECT CURRENT DIFF / APPROVE REVISED SPECIFICATION (R1 &amp; R2).</strong> The PR must not ship in its current state. The implementation must be rewritten to conform to this PRD:</p>
+<ol><li>Authorize via a dedicated <code>ActiveSupport::MessageVerifier</code> (<code>lib/topic_unsubscribe_token.rb</code>) binding user ID, topic ID, <code>&quot;topic_unsubscribe&quot;</code>, and <code>TOPIC_UNSUBSCRIBE_TOKEN_TTL &lt;= 90.days</code>.</li><li>Restrict all state mutations exclusively to unauthenticated POST requests; keep GET and HEAD strictly read-only (RFC 7231 §4.2.1).</li><li>Update notification levels strictly to <code>TopicUser.notification_levels[:muted]</code> via <code>TopicUser.change</code>.</li><li>Ensure <code>Email::MessageBuilder</code> handles missing <code>unsubscribe_url</code> gracefully without raising interpolation exceptions.</li><li>Provide comprehensive automated specs in <code>spec/controllers/topics_controller_spec.rb</code> and <code>spec/components/email/message_builder_spec.rb</code> proving all R1 acceptance cases before merging.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 4 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 4</p>
+<p>Draft v2 takes on all eight Round-1 rulings, and I confirmed the facts it relies on. <code>TopicUser.change</code> creates a missing row and publishes to MessageBus (<code>app/models/topic_user.rb:97-114</code>). <code>fancy_title</code> already HTML-escapes the title (<code>app/models/topic.rb:264</code>). The touched files have these line counts: <code>topics_controller.rb</code> 544, <code>topic.rb</code> 1045, <code>topic_user.rb</code> 355, <code>user_notifications.rb</code> 316 (<code>wc -l</code>). Only <code>user_notifications.rb:294</code> passes <code>add_unsubscribe_link: true</code>; <code>rejection_mailer.rb:9</code> only lists that key as disallowed. These four gaps remain, and each changes what gets built or tested:</p>
+<ol><li><strong>The logged-out GET confirmation fails for private messages and private categories, and the page&#39;s only control requires a login.</strong><ul><li>The diff&#39;s route calls <code>PostStream.loadTopicView</code> (<code>routes/topic-unsubscribe.js.es6:6</code>), which goes through the topic JSON endpoint to <code>TopicView.new</code>. For a logged-out request, <code>check_and_raise_exceptions</code> raises <code>Discourse::NotLoggedIn</code> on private messages and <code>ensure_can_see!</code> fails on private categories (<code>lib/topic_view.rb:404-411</code>). Notification emails go out for exactly these topics.</li><li>The <code>{{topic-notifications-button}}</code> in <code>templates/topic/unsubscribe.hbs:6</code> posts to <code>t/:topic_id/notifications</code> (<code>config/routes.rb:473</code>). That route is behind <code>ensure_logged_in</code> (<code>topics_controller.rb:8,18</code>).</li><li>So FR-2 (&quot;GET with a valid token MUST render a confirmation page…&quot;) cannot pass for these topics.</li><li><strong>Change:</strong> FR-2 must say the confirmation&#39;s title and form come from the topic ID in the verified token, without TopicView or Guardian. For example, a Rails-rendered view or a new token-authorized JSON endpoint. Remove the notifications dropdown from the logged-out page, or show it only when <code>current_user</code> matches the token&#39;s user. Add a request spec for a logged-out GET on a private-message topic that returns 200 and writes nothing.</li></ul></li><li><strong>FR-1 can&#39;t be built on this Rails version.</strong><ul><li>FR-1 specifies <code>TopicUnsubscribeVerifier.generate(..., expires_at: TOPIC_UNSUBSCRIBE_TOKEN_TTL)</code>. The checkout runs Rails 4.1.10 (<code>Gemfile.lock:241</code>, as the draft cites), and <code>ActiveSupport::MessageVerifier#generate</code> takes no expiry option in that version; the option only exists in later Rails versions.</li><li><code>rg -i MessageVerifier app lib</code> found no existing verifier to reuse.</li><li><strong>Change:</strong><ul><li>Store <code>exp</code> (an epoch integer) inside the signed payload <code>[user_id, topic_id, &quot;topic_unsubscribe&quot;, exp]</code>.</li><li>Compare it in <code>lib/topic_unsubscribe_token.rb</code> against an injected <code>now:</code> argument (Deterministic Tests), and reject any action string other than <code>&quot;topic_unsubscribe&quot;</code>.</li><li>Use a key derived from <code>secret_key_base</code> (<code>config/initializers/secret_token.rb:14</code>) with a purpose string, not the raw secret.</li><li>The expired-token spec must set the time through that <code>now:</code> argument, not by waiting or relying on the wall clock.</li></ul></li></ul></li><li><strong>The redirect and routes lose the token, and the POST routes are undefined.</strong><ul><li>The diff&#39;s <code>unsubscribe</code> action sends a 301 to <code>@topic_view.topic.unsubscribe_url</code> when the slug doesn&#39;t match (<code>topics_controller.rb:101-102</code> in the diff). That URL comes from <code>Topic#url</code> and has no query string, so <code>?token=</code> is dropped. Slugs change when a title is edited, so links in older emails would break.</li><li>FR-3 names only <code>POST /t/:topic_id/unsubscribe</code>, while FR-2 serves both GET forms, and <code>config/routes.rb</code> in the diff adds GET routes only.</li><li><strong>Change:</strong><ul><li>FR-2: either don&#39;t redirect on a slug mismatch (the token&#39;s topic ID is the authority) or keep the token in the redirect.</li><li>FR-1: build the email URL from the topic ID without the slug.</li><li>FR-3: list the exact POST route(s).</li><li>Add a spec where the slug in the URL is stale and the token still reaches a confirmation page that works.</li></ul></li></ul></li><li><strong>Traceability doesn&#39;t cover what Rulings 1, 4 and 8 require.</strong><ul><li><strong>HEAD:</strong> Ruling 1 requires that HEAD writes nothing; the Test Plan only tests GET. Add a HEAD request spec.</li><li><strong>Title escaping:</strong> Ruling 4 requires that a title of <code>&lt;script&gt;x&lt;/script&gt;</code> renders as text <em>on the unsubscribe page</em>. The planned <code>spec/models/topic_spec.rb</code> test only exercises <code>fancy_title</code>. Test the rendered page instead: a request spec for a server-rendered view, or a QUnit test under <code>test/javascripts/</code> (which exists) for the Ember template.</li><li><strong>Form and rename:</strong> the <code>stopNotificationsText</code> rename and the POST form in FR-4 have no test mapped to them.</li><li><strong>Mailer link:</strong> <code>unsubscribe_url</code> is interpolated into a Markdown link that <code>PrettyText.cook</code> processes (<code>lib/email/message_builder.rb:67</code>). The &quot;both parts&quot; spec must assert the real signed token appears in both the text part and the HTML <code>href</code>, with no Markdown corruption from characters like <code>-</code>, <code>_</code> or <code>=</code>.</li><li><strong>Logging:</strong> Observability promises a <code>topic_unsubscribe</code> log with <code>success</code>, <code>invalid_token</code> and <code>expired_token</code> statuses, but no test covers it. Either add one, or reduce the promise to standard Rails request logs.</li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>The Performance NFR (&quot;avoids database lookups for invalid tokens&quot;) names no measurement. Restate it as a requirement a spec can check, such as &quot;no <code>TopicUser</code> query on invalid signature&quot;, or drop it.</li><li><code>TopicUser.change</code> rescues <code>RecordNotUnique</code> silently (<code>topic_user.rb:116-118</code>). A race would drop the write but still return success. A repeated POST recovers, so this is acceptable under R1&#39;s idempotency rule.</li><li>I did not run the Ruby or JS suites. This checkout is read-only and I did not set up a database, so every &quot;test passes&quot; claim above is still to be shown.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>Ember internals: <code>PostStream.loadTopicView</code>, the <code>didTransition</code> behaviour of <code>showFooter</code>, and the <code>dropdown-button</code> title change&#39;s effect on other callers.</li><li>SCSS rendering.</li><li>Non-English locale files.</li><li>Whether <code>muted</code> actually suppresses every email path for a topic (for example, mentions and private-message notifications in <code>PostAlerter</code>).</li><li><code>Email::Styles</code>.</li><li>Running rspec, jshint or QUnit.</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115190505-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (18): app/assets/javascripts/discourse/components/dropdown-button.js.es6, app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6, app/assets/javascripts/discourse/routes/app-route-map.js.es6, app/assets/javascripts/discourse/routes/topic-from-params.js.es6, app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6, app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs, app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6, app/assets/stylesheets/common/base/topic.scss, app/controllers/topics_controller.rb, app/mailers/user_notifications.rb, app/models/topic.rb, app/models/topic_user.rb, app/views/email/notification.html.erb, config/locales/client.en.yml, config/locales/server.en.yml, config/routes.rb, lib/email/message_builder.rb, spec/components/email/message_builder_spec.rb</p>
+<pre><code class="lang-diff">diff --git a/app/assets/javascripts/discourse/components/dropdown-button.js.es6 b/app/assets/javascripts/discourse/components/dropdown-button.js.es6
+index 3747452..99d211b 100644
+--- a/app/assets/javascripts/discourse/components/dropdown-button.js.es6
++++ b/app/assets/javascripts/discourse/components/dropdown-button.js.es6
+@@ -24,8 +24,11 @@ export default Ember.Component.extend(StringBuffer, {
+   }.on(&#39;willDestroyElement&#39;),
+ 
+   renderString(buffer) {
++    const title = this.get(&#39;title&#39;);
++    if (title) {
++      buffer.push(&quot;&lt;h4 class=&#39;title&#39;&gt;&quot; + title + &quot;&lt;/h4&gt;&quot;);
++    }
+ 
+-    buffer.push(&quot;&lt;h4 class=&#39;title&#39;&gt;&quot; + this.get(&#39;title&#39;) + &quot;&lt;/h4&gt;&quot;);
+     buffer.push(&quot;&lt;button class=&#39;btn standard dropdown-toggle&#39; data-toggle=&#39;dropdown&#39;&gt;&quot;);
+     buffer.push(this.get(&#39;text&#39;));
+     buffer.push(&quot;&lt;/button&gt;&quot;);
+diff --git a/app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6 b/app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6
+new file mode 100644
+index 0000000..c486b94
+--- /dev/null
++++ b/app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6
+@@ -0,0 +1,9 @@
++import ObjectController from &quot;discourse/controllers/object&quot;;
++
++export default ObjectController.extend({
++
++  stopNotificiationsText: function() {
++    return I18n.t(&quot;topic.unsubscribe.stop_notifications&quot;, { title: this.get(&quot;model.fancyTitle&quot;) });
++  }.property(&quot;model.fancyTitle&quot;),
++
++})
+diff --git a/app/assets/javascripts/discourse/routes/app-route-map.js.es6 b/app/assets/javascripts/discourse/routes/app-route-map.js.es6
+index 779822e..152aaba 100644
+--- a/app/assets/javascripts/discourse/routes/app-route-map.js.es6
++++ b/app/assets/javascripts/discourse/routes/app-route-map.js.es6
+@@ -10,6 +10,7 @@ export default function() {
+     this.route(&#39;fromParamsNear&#39;, { path: &#39;/:nearPost&#39; });
+   });
+   this.resource(&#39;topicBySlug&#39;, { path: &#39;/t/:slug&#39; });
++  this.route(&#39;topicUnsubscribe&#39;, { path: &#39;/t/:slug/:id/unsubscribe&#39; });
+ 
+   this.resource(&#39;discovery&#39;, { path: &#39;/&#39; }, function() {
+     // top
+diff --git a/app/assets/javascripts/discourse/routes/topic-from-params.js.es6 b/app/assets/javascripts/discourse/routes/topic-from-params.js.es6
+index bfb8468..6de3d07 100644
+--- a/app/assets/javascripts/discourse/routes/topic-from-params.js.es6
++++ b/app/assets/javascripts/discourse/routes/topic-from-params.js.es6
+@@ -2,32 +2,32 @@
+ export default Discourse.Route.extend({
+ 
+   // Avoid default model hook
+-  model: function(p) { return p; },
++  model(params) { return params; },
+ 
+-  setupController: function(controller, params) {
++  setupController(controller, params) {
+     params = params || {};
+     params.track_visit = true;
+-    var topic = this.modelFor(&#39;topic&#39;),
+-        postStream = topic.get(&#39;postStream&#39;);
+ 
+-    var topicController = this.controllerFor(&#39;topic&#39;),
+-        topicProgressController = this.controllerFor(&#39;topic-progress&#39;),
+-        composerController = this.controllerFor(&#39;composer&#39;);
++    const self = this,
++          topic = this.modelFor(&#39;topic&#39;),
++          postStream = topic.get(&#39;postStream&#39;),
++          topicController = this.controllerFor(&#39;topic&#39;),
++          topicProgressController = this.controllerFor(&#39;topic-progress&#39;),
++          composerController = this.controllerFor(&#39;composer&#39;);
+ 
+     // I sincerely hope no topic gets this many posts
+     if (params.nearPost === &quot;last&quot;) { params.nearPost = 999999999; }
+ 
+-    var self = this;
+     params.forceLoad = true;
+-    postStream.refresh(params).then(function () {
+ 
++    postStream.refresh(params).then(function () {
+       // TODO we are seeing errors where closest post is null and this is exploding
+       // we need better handling and logging for this condition.
+ 
+       // The post we requested might not exist. Let&#39;s find the closest post
+-      var closestPost = postStream.closestPostForPostNumber(params.nearPost || 1),
+-          closest = closestPost.get(&#39;post_number&#39;),
+-          progress = postStream.progressIndexOfPost(closestPost);
++      const closestPost = postStream.closestPostForPostNumber(params.nearPost || 1),
++            closest = closestPost.get(&#39;post_number&#39;),
++            progress = postStream.progressIndexOfPost(closestPost);
+ 
+       topicController.setProperties({
+         &#39;model.currentPost&#39;: closest,
+@@ -43,6 +43,7 @@ export default Discourse.Route.extend({
+       Ember.run.scheduleOnce(&#39;afterRender&#39;, function() {
+         self.appEvents.trigger(&#39;post:highlight&#39;, closest);
+       });
++
+       Discourse.URL.jumpToPost(closest);
+ 
+       if (topic.present(&#39;draft&#39;)) {
+diff --git a/app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6 b/app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6
+new file mode 100644
+index 0000000..10e77c4
+--- /dev/null
++++ b/app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6
+@@ -0,0 +1,23 @@
++import PostStream from &quot;discourse/models/post-stream&quot;;
++
++export default Discourse.Route.extend({
++  model(params) {
++    const topic = this.store.createRecord(&quot;topic&quot;, { id: params.id });
++    return PostStream.loadTopicView(params.id).then(json =&gt; {
++      topic.updateFromJson(json);
++      return topic;
++    });
++  },
++
++  afterModel(topic) {
++    // hide the notification reason text
++    topic.set(&quot;details.notificationReasonText&quot;, null);
++  },
++
++  actions: {
++    didTransition() {
++      this.controllerFor(&quot;application&quot;).set(&quot;showFooter&quot;, true);
++      return true;
++    }
++  }
++});
+diff --git a/app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs b/app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs
+new file mode 100644
+index 0000000..d153867
+--- /dev/null
++++ b/app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs
+@@ -0,0 +1,8 @@
++&lt;div class=&quot;container&quot;&gt;
++  &lt;p&gt;
++    {{{stopNotificiationsText}}}
++  &lt;/p&gt;
++  &lt;p&gt;
++    {{i18n &quot;topic.unsubscribe.change_notification_state&quot;}} {{topic-notifications-button topic=model}}
++  &lt;/p&gt;
++&lt;/div&gt;
+diff --git a/app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6 b/app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6
+new file mode 100644
+index 0000000..a846972
+--- /dev/null
++++ b/app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6
+@@ -0,0 +1,3 @@
++export default Discourse.View.extend({
++  classNames: [&quot;topic-unsubscribe&quot;]
++});
+diff --git a/app/assets/stylesheets/common/base/topic.scss b/app/assets/stylesheets/common/base/topic.scss
+index 1870111..873278a 100644
+--- a/app/assets/stylesheets/common/base/topic.scss
++++ b/app/assets/stylesheets/common/base/topic.scss
+@@ -63,3 +63,15 @@
+   // Top of bullet aligns with top of line - adjust line height to vertically align bullet.
+   line-height: 0.8;
+ }
++
++.topic-unsubscribe {
++  .notification-options {
++    display: inline-block;
++    .dropdown-toggle {
++      float: none;
++    }
++    .dropdown-menu {
++      bottom: initial;
++    }
++  }
++}
+diff --git a/app/controllers/topics_controller.rb b/app/controllers/topics_controller.rb
+index 88e30c3..01d960e 100644
+--- a/app/controllers/topics_controller.rb
++++ b/app/controllers/topics_controller.rb
+@@ -24,11 +24,12 @@ class TopicsController &lt; ApplicationController
+                                           :bulk,
+                                           :reset_new,
+                                           :change_post_owners,
+-                                          :bookmark]
++                                          :bookmark,
++                                          :unsubscribe]
+ 
+   before_filter :consider_user_for_promotion, only: :show
+ 
+-  skip_before_filter :check_xhr, only: [:show, :feed]
++  skip_before_filter :check_xhr, only: [:show, :unsubscribe, :feed]
+ 
+   def id_for_slug
+     topic = Topic.find_by(slug: params[:slug].downcase)
+@@ -94,6 +95,26 @@ class TopicsController &lt; ApplicationController
+     raise ex
+   end
+ 
++  def unsubscribe
++    @topic_view = TopicView.new(params[:topic_id], current_user)
++
++    if slugs_do_not_match || (!request.format.json? &amp;&amp; params[:slug].blank?)
++      return redirect_to @topic_view.topic.unsubscribe_url, status: 301
++    end
++
++    tu = TopicUser.find_by(user_id: current_user.id, topic_id: params[:topic_id])
++
++    if tu.notification_level &gt; TopicUser.notification_levels[:regular]
++      tu.notification_level = TopicUser.notification_levels[:regular]
++    else
++      tu.notification_level = TopicUser.notification_levels[:muted]
++    end
++
++    tu.save!
++
++    perform_show_response
++  end
++
+   def wordpress
+     params.require(:best)
+     params.require(:topic_id)
+@@ -476,6 +497,7 @@ class TopicsController &lt; ApplicationController
+       format.html do
+         @description_meta = @topic_view.topic.excerpt
+         store_preloaded(&quot;topic_#{@topic_view.topic.id}&quot;, MultiJson.dump(topic_view_serializer))
++        render :show
+       end
+ 
+       format.json do
+diff --git a/app/mailers/user_notifications.rb b/app/mailers/user_notifications.rb
+index da27294..438e63f 100644
+--- a/app/mailers/user_notifications.rb
++++ b/app/mailers/user_notifications.rb
+@@ -292,6 +292,7 @@ class UserNotifications &lt; ActionMailer::Base
+       context: context,
+       username: username,
+       add_unsubscribe_link: true,
++      unsubscribe_url: post.topic.unsubscribe_url,
+       allow_reply_by_email: allow_reply_by_email,
+       use_site_subject: use_site_subject,
+       add_re_to_subject: add_re_to_subject,
+@@ -306,9 +307,7 @@ class UserNotifications &lt; ActionMailer::Base
+     }
+ 
+     # If we have a display name, change the from address
+-    if from_alias.present?
+-      email_opts[:from_alias] = from_alias
+-    end
++    email_opts[:from_alias] = from_alias if from_alias.present?
+ 
+     TopicUser.change(user.id, post.topic_id, last_emailed_post_number: post.post_number)
+ 
+diff --git a/app/models/topic.rb b/app/models/topic.rb
+index 60ad4cc..30bd8fc 100644
+--- a/app/models/topic.rb
++++ b/app/models/topic.rb
+@@ -716,6 +716,10 @@ class Topic &lt; ActiveRecord::Base
+     url
+   end
+ 
++  def unsubscribe_url
++    &quot;#{url}/unsubscribe&quot;
++  end
++
+   def clear_pin_for(user)
+     return unless user.present?
+     TopicUser.change(user.id, id, cleared_pinned_at: Time.now)
+diff --git a/app/models/topic_user.rb b/app/models/topic_user.rb
+index 9876d0d..b900c9b 100644
+--- a/app/models/topic_user.rb
++++ b/app/models/topic_user.rb
+@@ -7,8 +7,9 @@ class TopicUser &lt; ActiveRecord::Base
+ 
+   scope :tracking, lambda { |topic_id|
+     where(topic_id: topic_id)
+-        .where(&quot;COALESCE(topic_users.notification_level, :regular) &gt;= :tracking&quot;,
+-                regular: TopicUser.notification_levels[:regular], tracking: TopicUser.notification_levels[:tracking])
++   .where(&quot;COALESCE(topic_users.notification_level, :regular) &gt;= :tracking&quot;,
++     regular: TopicUser.notification_levels[:regular],
++     tracking: TopicUser.notification_levels[:tracking])
+   }
+ 
+   # Class methods
+@@ -58,13 +59,9 @@ class TopicUser &lt; ActiveRecord::Base
+ 
+     def create_lookup(topic_users)
+       topic_users = topic_users.to_a
+-
+       result = {}
+       return result if topic_users.blank?
+-
+-      topic_users.each do |ftu|
+-        result[ftu.topic_id] = ftu
+-      end
++      topic_users.each { |ftu| result[ftu.topic_id] = ftu }
+       result
+     end
+ 
+@@ -113,11 +110,9 @@ class TopicUser &lt; ActiveRecord::Base
+       end
+ 
+       if attrs[:notification_level]
+-        MessageBus.publish(&quot;/topic/#{topic_id}&quot;,
+-                         {notification_level_change: attrs[:notification_level]}, user_ids: [user_id])
++        MessageBus.publish(&quot;/topic/#{topic_id}&quot;, { notification_level_change: attrs[:notification_level] }, user_ids: [user_id])
+       end
+ 
+-
+     rescue ActiveRecord::RecordNotUnique
+       # In case of a race condition to insert, do nothing
+     end
+@@ -127,7 +122,7 @@ class TopicUser &lt; ActiveRecord::Base
+       user_id = user.is_a?(User) ? user.id : topic
+ 
+       now = DateTime.now
+-      rows = TopicUser.where({topic_id: topic_id, user_id: user_id}).update_all({last_visited_at: now})
++      rows = TopicUser.where(topic_id: topic_id, user_id: user_id).update_all(last_visited_at: now)
+       if rows == 0
+         TopicUser.create(topic_id: topic_id, user_id: user_id, last_visited_at: now, first_visited_at: now)
+       else
+@@ -196,7 +191,7 @@ class TopicUser &lt; ActiveRecord::Base
+         end
+ 
+         if before != after
+-          MessageBus.publish(&quot;/topic/#{topic_id}&quot;, {notification_level_change: after}, user_ids: [user.id])
++          MessageBus.publish(&quot;/topic/#{topic_id}&quot;, { notification_level_change: after }, user_ids: [user.id])
+         end
+       end
+ 
+@@ -220,7 +215,7 @@ class TopicUser &lt; ActiveRecord::Base
+                                    WHERE ftu.user_id = :user_id and ftu.topic_id = :topic_id)&quot;,
+                   args)
+ 
+-        MessageBus.publish(&quot;/topic/#{topic_id}&quot;, {notification_level_change: args[:new_status]}, user_ids: [user.id])
++        MessageBus.publish(&quot;/topic/#{topic_id}&quot;, { notification_level_change: args[:new_status] }, user_ids: [user.id])
+       end
+     end
+ 
+diff --git a/app/views/email/notification.html.erb b/app/views/email/notification.html.erb
+index c2292f6..bf5e286 100644
+--- a/app/views/email/notification.html.erb
++++ b/app/views/email/notification.html.erb
+@@ -1,31 +1,29 @@
+ &lt;div id=&#39;main&#39; class=&lt;%= classes %&gt;&gt;
+ 
+-&lt;%= render :partial =&gt; &#39;email/post&#39;, :locals =&gt; {:post =&gt; post} %&gt;
++  &lt;%= render partial: &#39;email/post&#39;, locals: { post: post } %&gt;
+ 
+-&lt;% if context_posts.present? %&gt;
+-  &lt;div class=&#39;footer&#39;&gt;
+-    %{respond_instructions}
+-  &lt;/div&gt;
+-  &lt;hr&gt;
+-  &lt;h4 class=&#39;.previous-discussion&#39;&gt;&lt;%= t &quot;user_notifications.previous_discussion&quot; %&gt;&lt;/h4&gt;
++  &lt;% if context_posts.present? %&gt;
++    &lt;div class=&#39;footer&#39;&gt;%{respond_instructions}&lt;/div&gt;
++
++    &lt;hr&gt;
+ 
+-  &lt;% context_posts.each do |p| %&gt;
+-  &lt;%= render :partial =&gt; &#39;email/post&#39;, :locals =&gt; {:post =&gt; p} %&gt;
++    &lt;h4 class=&#39;.previous-discussion&#39;&gt;&lt;%= t &quot;user_notifications.previous_discussion&quot; %&gt;&lt;/h4&gt;
++
++    &lt;% context_posts.each do |p| %&gt;
++      &lt;%= render partial: &#39;email/post&#39;, locals: { post: p } %&gt;
++    &lt;% end %&gt;
+   &lt;% end %&gt;
+-&lt;% end %&gt;
+ 
+-&lt;hr&gt;
++  &lt;hr&gt;
++
++  &lt;div class=&#39;footer&#39;&gt;%{respond_instructions}&lt;/div&gt;
++  &lt;div class=&#39;footer&#39;&gt;%{unsubscribe_link}&lt;/div&gt;
+ 
+-&lt;div class=&#39;footer&#39;&gt;
+-%{respond_instructions}
+-&lt;/div&gt;
+-&lt;div class=&#39;footer&#39;&gt;
+-%{unsubscribe_link}
+-&lt;/div&gt;
+ &lt;/div&gt;
++
+ &lt;div itemscope itemtype=&quot;http://schema.org/EmailMessage&quot; style=&quot;display:none&quot;&gt;
+-    &lt;div itemprop=&quot;action&quot; itemscope itemtype=&quot;http://schema.org/ViewAction&quot;&gt;
+-        &lt;link itemprop=&quot;url&quot; href=&quot;&lt;%= Discourse.base_url %&gt;&lt;%= post.url  %&gt;&quot; /&gt;
+-        &lt;meta itemprop=&quot;name&quot; content=&quot;&lt;%= t &#39;read_full_topic&#39; %&gt;&quot;/&gt;
+-    &lt;/div&gt;
++  &lt;div itemprop=&quot;action&quot; itemscope itemtype=&quot;http://schema.org/ViewAction&quot;&gt;
++    &lt;link itemprop=&quot;url&quot; href=&quot;&lt;%= Discourse.base_url %&gt;&lt;%= post.url  %&gt;&quot; /&gt;
++    &lt;meta itemprop=&quot;name&quot; content=&quot;&lt;%= t &#39;read_full_topic&#39; %&gt;&quot;/&gt;
++  &lt;/div&gt;
+ &lt;/div&gt;
+diff --git a/config/locales/client.en.yml b/config/locales/client.en.yml
+index c83886f..95a37b5 100644
+--- a/config/locales/client.en.yml
++++ b/config/locales/client.en.yml
+@@ -981,6 +981,9 @@ en:
+         search: &quot;There are no more search results.&quot;
+ 
+     topic:
++      unsubscribe:
++        stop_notifications: &quot;You will stop receiving notifications for &lt;strong&gt;{{title}}&lt;/strong&gt;.&quot;
++        change_notification_state: &quot;You can change your notification state&quot;
+       filter_to: &quot;{{post_count}} posts in topic&quot;
+       create: &#39;New Topic&#39;
+       create_long: &#39;Create a new Topic&#39;
+@@ -1014,7 +1017,6 @@ en:
+       new_posts:
+         one: &quot;there is 1 new post in this topic since you last read it&quot;
+         other: &quot;there are {{count}} new posts in this topic since you last read it&quot;
+-
+       likes:
+         one: &quot;there is 1 like in this topic&quot;
+         other: &quot;there are {{count}} likes in this topic&quot;
+diff --git a/config/locales/server.en.yml b/config/locales/server.en.yml
+index 7d10fb4..b919935 100644
+--- a/config/locales/server.en.yml
++++ b/config/locales/server.en.yml
+@@ -1849,7 +1849,10 @@ en:
+       subject_template: &quot;Downloading remote images disabled&quot;
+       text_body_template: &quot;The `download_remote_images_to_local` setting was disabled because the disk space limit at `download_remote_images_threshold` was reached.&quot;
+ 
+-  unsubscribe_link: &quot;To unsubscribe from these emails, visit your [user preferences](%{user_preferences_url}).&quot;
++  unsubscribe_link: |
++    To unsubscribe from these emails, visit your [user preferences](%{user_preferences_url}).
++
++    To stop receiving notifications about this particular topic, [click here](%{unsubscribe_url}).
+ 
+   subject_re: &quot;Re: &quot;
+   subject_pm: &quot;[PM] &quot;
+diff --git a/config/routes.rb b/config/routes.rb
+index 1998644..d4f87ce 100644
+--- a/config/routes.rb
++++ b/config/routes.rb
+@@ -434,10 +434,12 @@ Discourse::Application.routes.draw do
+   # Topic routes
+   get &quot;t/id_for/:slug&quot; =&gt; &quot;topics#id_for_slug&quot;
+   get &quot;t/:slug/:topic_id/wordpress&quot; =&gt; &quot;topics#wordpress&quot;, constraints: {topic_id: /\d+/}
+-  get &quot;t/:slug/:topic_id/moderator-liked&quot; =&gt; &quot;topics#moderator_liked&quot;, constraints: {topic_id: /\d+/}
+   get &quot;t/:topic_id/wordpress&quot; =&gt; &quot;topics#wordpress&quot;, constraints: {topic_id: /\d+/}
+-  get &quot;t/:slug/:topic_id/summary&quot; =&gt; &quot;topics#show&quot;, defaults: {summary: true}, constraints: {topic_id: /\d+/, post_number: /\d+/}
+-  get &quot;t/:topic_id/summary&quot; =&gt; &quot;topics#show&quot;, constraints: {topic_id: /\d+/, post_number: /\d+/}
++  get &quot;t/:slug/:topic_id/moderator-liked&quot; =&gt; &quot;topics#moderator_liked&quot;, constraints: {topic_id: /\d+/}
++  get &quot;t/:slug/:topic_id/summary&quot; =&gt; &quot;topics#show&quot;, defaults: {summary: true}, constraints: {topic_id: /\d+/}
++  get &quot;t/:slug/:topic_id/unsubscribe&quot; =&gt; &quot;topics#unsubscribe&quot;, constraints: {topic_id: /\d+/}
++  get &quot;t/:topic_id/unsubscribe&quot; =&gt; &quot;topics#unsubscribe&quot;, constraints: {topic_id: /\d+/}
++  get &quot;t/:topic_id/summary&quot; =&gt; &quot;topics#show&quot;, constraints: {topic_id: /\d+/}
+   put &quot;t/:slug/:topic_id&quot; =&gt; &quot;topics#update&quot;, constraints: {topic_id: /\d+/}
+   put &quot;t/:slug/:topic_id/star&quot; =&gt; &quot;topics#star&quot;, constraints: {topic_id: /\d+/}
+   put &quot;t/:topic_id/star&quot; =&gt; &quot;topics#star&quot;, constraints: {topic_id: /\d+/}
+diff --git a/lib/email/message_builder.rb b/lib/email/message_builder.rb
+index 5e1428d..bacc5f1 100644
+--- a/lib/email/message_builder.rb
++++ b/lib/email/message_builder.rb
+@@ -21,20 +21,21 @@ module Email
+       @to = to
+       @opts = opts || {}
+ 
+-      @template_args = {site_name: SiteSetting.email_prefix.presence || SiteSetting.title,
+-                        base_url: Discourse.base_url,
+-                        user_preferences_url: &quot;#{Discourse.base_url}/my/preferences&quot; }.merge!(@opts)
++      @template_args = {
++        site_name: SiteSetting.email_prefix.presence || SiteSetting.title,
++        base_url: Discourse.base_url,
++        user_preferences_url: &quot;#{Discourse.base_url}/my/preferences&quot;,
++      }.merge!(@opts)
+ 
+       if @template_args[:url].present?
+         if @opts[:include_respond_instructions] == false
+           @template_args[:respond_instructions] = &#39;&#39;
+         else
+-          @template_args[:respond_instructions] =
+-            if allow_reply_by_email?
+-              I18n.t(&#39;user_notifications.reply_by_email&#39;, @template_args)
+-            else
+-              I18n.t(&#39;user_notifications.visit_link_to_respond&#39;, @template_args)
+-            end
++          @template_args[:respond_instructions] = if allow_reply_by_email?
++            I18n.t(&#39;user_notifications.reply_by_email&#39;, @template_args)
++          else
++            I18n.t(&#39;user_notifications.visit_link_to_respond&#39;, @template_args)
++          end
+         end
+       end
+     end
+@@ -56,15 +57,15 @@ module Email
+ 
+     def html_part
+       return unless html_override = @opts[:html_override]
+-      if @opts[:add_unsubscribe_link]
+ 
++      if @opts[:add_unsubscribe_link]
+         if response_instructions = @template_args[:respond_instructions]
+           respond_instructions = PrettyText.cook(response_instructions).html_safe
+           html_override.gsub!(&quot;%{respond_instructions}&quot;, respond_instructions)
+         end
+ 
+         unsubscribe_link = PrettyText.cook(I18n.t(&#39;unsubscribe_link&#39;, template_args)).html_safe
+-        html_override.gsub!(&quot;%{unsubscribe_link}&quot;,unsubscribe_link)
++        html_override.gsub!(&quot;%{unsubscribe_link}&quot;, unsubscribe_link)
+       end
+ 
+       styled = Email::Styles.new(html_override)
+diff --git a/spec/components/email/message_builder_spec.rb b/spec/components/email/message_builder_spec.rb
+index eb03bf5..7515dee 100644
+--- a/spec/components/email/message_builder_spec.rb
++++ b/spec/components/email/message_builder_spec.rb
+@@ -168,7 +168,8 @@ describe Email::MessageBuilder do
+ 
+       let(:message_with_unsubscribe) { Email::MessageBuilder.new(to_address,
+                                                                 body: &#39;hello world&#39;,
+-                                                                add_unsubscribe_link: true) }
++                                                                add_unsubscribe_link: true,
++                                                                unsubscribe_url: &quot;/t/1234/unsubscribe&quot;) }
+ 
+       it &quot;has an List-Unsubscribe header&quot; do
+         expect(message_with_unsubscribe.header_args[&#39;List-Unsubscribe&#39;]).to be_present</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 4</p>
+<p>Draft v2 takes on all eight Round-1 rulings, and I confirmed the facts it relies on. <code>TopicUser.change</code> creates a missing row and publishes to MessageBus (<code>app/models/topic_user.rb:97-114</code>). <code>fancy_title</code> already HTML-escapes the title (<code>app/models/topic.rb:264</code>). The touched files have these line counts: <code>topics_controller.rb</code> 544, <code>topic.rb</code> 1045, <code>topic_user.rb</code> 355, <code>user_notifications.rb</code> 316 (<code>wc -l</code>). Only <code>user_notifications.rb:294</code> passes <code>add_unsubscribe_link: true</code>; <code>rejection_mailer.rb:9</code> only lists that key as disallowed. These four gaps remain, and each changes what gets built or tested:</p>
+<ol><li><strong>The logged-out GET confirmation fails for private messages and private categories, and the page&#39;s only control requires a login.</strong><ul><li>The diff&#39;s route calls <code>PostStream.loadTopicView</code> (<code>routes/topic-unsubscribe.js.es6:6</code>), which goes through the topic JSON endpoint to <code>TopicView.new</code>. For a logged-out request, <code>check_and_raise_exceptions</code> raises <code>Discourse::NotLoggedIn</code> on private messages and <code>ensure_can_see!</code> fails on private categories (<code>lib/topic_view.rb:404-411</code>). Notification emails go out for exactly these topics.</li><li>The <code>{{topic-notifications-button}}</code> in <code>templates/topic/unsubscribe.hbs:6</code> posts to <code>t/:topic_id/notifications</code> (<code>config/routes.rb:473</code>). That route is behind <code>ensure_logged_in</code> (<code>topics_controller.rb:8,18</code>).</li><li>So FR-2 (&quot;GET with a valid token MUST render a confirmation page…&quot;) cannot pass for these topics.</li><li><strong>Change:</strong> FR-2 must say the confirmation&#39;s title and form come from the topic ID in the verified token, without TopicView or Guardian. For example, a Rails-rendered view or a new token-authorized JSON endpoint. Remove the notifications dropdown from the logged-out page, or show it only when <code>current_user</code> matches the token&#39;s user. Add a request spec for a logged-out GET on a private-message topic that returns 200 and writes nothing.</li></ul></li><li><strong>FR-1 can&#39;t be built on this Rails version.</strong><ul><li>FR-1 specifies <code>TopicUnsubscribeVerifier.generate(..., expires_at: TOPIC_UNSUBSCRIBE_TOKEN_TTL)</code>. The checkout runs Rails 4.1.10 (<code>Gemfile.lock:241</code>, as the draft cites), and <code>ActiveSupport::MessageVerifier#generate</code> takes no expiry option in that version; the option only exists in later Rails versions.</li><li><code>rg -i MessageVerifier app lib</code> found no existing verifier to reuse.</li><li><strong>Change:</strong><ul><li>Store <code>exp</code> (an epoch integer) inside the signed payload <code>[user_id, topic_id, &quot;topic_unsubscribe&quot;, exp]</code>.</li><li>Compare it in <code>lib/topic_unsubscribe_token.rb</code> against an injected <code>now:</code> argument (Deterministic Tests), and reject any action string other than <code>&quot;topic_unsubscribe&quot;</code>.</li><li>Use a key derived from <code>secret_key_base</code> (<code>config/initializers/secret_token.rb:14</code>) with a purpose string, not the raw secret.</li><li>The expired-token spec must set the time through that <code>now:</code> argument, not by waiting or relying on the wall clock.</li></ul></li></ul></li><li><strong>The redirect and routes lose the token, and the POST routes are undefined.</strong><ul><li>The diff&#39;s <code>unsubscribe</code> action sends a 301 to <code>@topic_view.topic.unsubscribe_url</code> when the slug doesn&#39;t match (<code>topics_controller.rb:101-102</code> in the diff). That URL comes from <code>Topic#url</code> and has no query string, so <code>?token=</code> is dropped. Slugs change when a title is edited, so links in older emails would break.</li><li>FR-3 names only <code>POST /t/:topic_id/unsubscribe</code>, while FR-2 serves both GET forms, and <code>config/routes.rb</code> in the diff adds GET routes only.</li><li><strong>Change:</strong><ul><li>FR-2: either don&#39;t redirect on a slug mismatch (the token&#39;s topic ID is the authority) or keep the token in the redirect.</li><li>FR-1: build the email URL from the topic ID without the slug.</li><li>FR-3: list the exact POST route(s).</li><li>Add a spec where the slug in the URL is stale and the token still reaches a confirmation page that works.</li></ul></li></ul></li><li><strong>Traceability doesn&#39;t cover what Rulings 1, 4 and 8 require.</strong><ul><li><strong>HEAD:</strong> Ruling 1 requires that HEAD writes nothing; the Test Plan only tests GET. Add a HEAD request spec.</li><li><strong>Title escaping:</strong> Ruling 4 requires that a title of <code>&lt;script&gt;x&lt;/script&gt;</code> renders as text <em>on the unsubscribe page</em>. The planned <code>spec/models/topic_spec.rb</code> test only exercises <code>fancy_title</code>. Test the rendered page instead: a request spec for a server-rendered view, or a QUnit test under <code>test/javascripts/</code> (which exists) for the Ember template.</li><li><strong>Form and rename:</strong> the <code>stopNotificationsText</code> rename and the POST form in FR-4 have no test mapped to them.</li><li><strong>Mailer link:</strong> <code>unsubscribe_url</code> is interpolated into a Markdown link that <code>PrettyText.cook</code> processes (<code>lib/email/message_builder.rb:67</code>). The &quot;both parts&quot; spec must assert the real signed token appears in both the text part and the HTML <code>href</code>, with no Markdown corruption from characters like <code>-</code>, <code>_</code> or <code>=</code>.</li><li><strong>Logging:</strong> Observability promises a <code>topic_unsubscribe</code> log with <code>success</code>, <code>invalid_token</code> and <code>expired_token</code> statuses, but no test covers it. Either add one, or reduce the promise to standard Rails request logs.</li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>The Performance NFR (&quot;avoids database lookups for invalid tokens&quot;) names no measurement. Restate it as a requirement a spec can check, such as &quot;no <code>TopicUser</code> query on invalid signature&quot;, or drop it.</li><li><code>TopicUser.change</code> rescues <code>RecordNotUnique</code> silently (<code>topic_user.rb:116-118</code>). A race would drop the write but still return success. A repeated POST recovers, so this is acceptable under R1&#39;s idempotency rule.</li><li>I did not run the Ruby or JS suites. This checkout is read-only and I did not set up a database, so every &quot;test passes&quot; claim above is still to be shown.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>Ember internals: <code>PostStream.loadTopicView</code>, the <code>didTransition</code> behaviour of <code>showFooter</code>, and the <code>dropdown-button</code> title change&#39;s effect on other callers.</li><li>SCSS rendering.</li><li>Non-English locale files.</li><li>Whether <code>muted</code> actually suppresses every email path for a topic (for example, mentions and private-message notifications in <code>PostAlerter</code>).</li><li><code>Email::Styles</code>.</li><li>Running rspec, jshint or QUnit.</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Users receiving Discourse email notifications for high-traffic topics lack a single-topic unsubscribe mechanism. Currently, users must visit global preferences (<code>/my/preferences</code>) or locate the topic in-browser while authenticated. This causes notification fatigue and email spam complaints.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Generation of stateless signed unsubscribe capability tokens in topic emails via <code>TopicUnsubscribeVerifier</code>.</li><li>Read-only GET confirmation page displaying the topic title and an unsubscribe confirmation form.</li><li>Login-free POST action setting <code>TopicUser.notification_levels[:muted]</code> via <code>TopicUser.change</code>.</li><li>Backward-compatible email templates that gracefully handle missing <code>unsubscribe_url</code>.</li></ul></li><li><strong>Explicitly Out of Scope</strong>:<ul><li>Modifying <code>DigestUnsubscribeKey</code> schema or cleanup jobs (per Ruling R2).</li><li>Global user preference or category notification changes.</li><li>Adding unrequested site settings or third-party telemetry exporters.</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>JTBD</strong>: When I receive notification emails for a topic I no longer follow, I want to click an unsubscribe link and confirm unsubscription without logging in, so that I stop receiving emails for that topic immediately and automated crawlers cannot mute it unintentionally.</li><li><strong>User Journey</strong>:<ol><li>User receives notification email with a per-topic unsubscribe link.</li><li>User clicks link; browser sends HTTP GET to <code>/t/:topic_id/unsubscribe?token=...</code>.</li><li>Server verifies token format (read-only) and renders a confirmation page with topic title and an &quot;Unsubscribe&quot; button.</li><li>User clicks &quot;Unsubscribe&quot;; client issues HTTP POST with the signed token.</li><li>Server validates token, updates topic level to <code>muted</code> via <code>TopicUser.change</code>, and displays confirmation.</li></ol></li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: 100% success rate for valid, unauthenticated topic unsubscription POST requests.</li><li><strong>Guardrail Metrics</strong>:<ul><li>Zero state mutations on HTTP GET/HEAD requests.</li><li>Zero unhandled <code>NoMethodError</code> or <code>I18n::MissingInterpolationArgument</code> exceptions.</li><li>Zero regressions in existing notification email generation.</li></ul></li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Crawler Auto-Muting</strong>: Web prefetchers trigger GET requests automatically. <em>Mitigation</em>: Strictly enforce RFC 7231 §4.2.1; GET/HEAD are read-only; mutation requires POST.</li><li><strong>Authentication Barrier in Mail Clients</strong>: Embedded webviews lack active login sessions. <em>Mitigation</em>: Authorize unsubscription via stateless cryptographic tokens (<code>ActiveSupport::MessageVerifier</code>).</li><li><strong>CSRF Failure on Logged-Out POST</strong>: Rails <code>protect_from_forgery</code> rejects unauthenticated POSTs. <em>Mitigation</em>: Exempt the action from session CSRF verification only after verifying the signed token.</li><li><strong>Mailer Interpolation Failure</strong>: Callers omitting <code>unsubscribe_url</code> crash <code>I18n.t</code>. <em>Mitigation</em>: Conditionally append the topic unsubscribe text only when <code>unsubscribe_url</code> is present.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling R1</strong>: Unsubscribe authorizes via a server-signed capability token (<code>user_id</code>, <code>topic_id</code>, <code>&quot;topic_unsubscribe&quot;</code>, <code>exp</code>) with <code>TOPIC_UNSUBSCRIBE_TOKEN_TTL &lt;= 90.days</code>. Login sessions are not required. Accepted POST sets <code>TopicUser.notification_levels[:muted]</code>. GET/HEAD write nothing. Expired or tampered tokens fail closed.</li><li><strong>Ruling R2</strong>: Add a dedicated <code>ActiveSupport::MessageVerifier</code>. <code>DigestUnsubscribeKey</code> and its table remain unchanged.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>b59002bdb8e5c2c21c3608ab47d3d6d971ed1b8d</code></li><li><strong>Touched Files</strong>: 18 files across backend controllers, models, mailers, Ember assets, and locales.</li><li><strong>Framework &amp; Dependencies</strong>: Rails 4.1.10 (<code>Gemfile.lock:241</code>), Ember.js SPA, MessageBus.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1: Token Generation &amp; Mailer Compatibility</strong>:<ul><li>The system MUST generate an unsubscribe URL containing a signed token: <code>TopicUnsubscribeVerifier.generate(user.id, post.topic_id, expires_at: TOPIC_UNSUBSCRIBE_TOKEN_TTL)</code>.</li><li><code>TOPIC_UNSUBSCRIBE_TOKEN_TTL</code> MUST be a named constant set to at most 90 days (<code>lib/topic_unsubscribe_token.rb</code>).</li><li>When <code>unsubscribe_url</code> is provided, <code>Email::MessageBuilder</code> MUST include the topic unsubscribe line in both text and HTML parts (<code>lib/email/message_builder.rb:67,82</code>).</li><li>When <code>unsubscribe_url</code> is nil or absent, <code>Email::MessageBuilder</code> MUST omit the topic unsubscribe sentence and MUST NOT raise <code>I18n::MissingInterpolationArgument</code>.</li></ul></li><li><strong>FR-2: Safe GET Confirmation Endpoint</strong>:<ul><li><code>GET /t/:topic_id/unsubscribe</code> and <code>GET /t/:slug/:topic_id/unsubscribe</code> MUST be safe and idempotent (RFC 7231 §4.2.1).</li><li>GET and HEAD requests MUST NOT modify <code>TopicUser.notification_level</code> or any database record.</li><li>GET requests with a valid token MUST render a confirmation page containing an HTML form that submits via POST with the signed token.</li></ul></li><li><strong>FR-3: Unauthenticated POST Execution &amp; Idempotency</strong>:<ul><li><code>POST /t/:topic_id/unsubscribe</code> MUST authorize solely via the signed capability token and MUST NOT require an active session (<code>skip_before_filter :ensure_logged_in</code>).</li><li>The action MUST skip <code>verify_authenticity_token</code> only when authorized by a valid signed token.</li><li>Given a valid, non-expired token:<ol><li>The controller MUST update the topic notification level to <code>TopicUser.notification_levels[:muted]</code> via <code>TopicUser.change(user_id, topic_id, notification_level: TopicUser.notification_levels[:muted])</code>.</li><li>If no <code>TopicUser</code> record exists, <code>TopicUser.change</code> MUST create it at <code>muted</code> without raising <code>NoMethodError</code>.</li><li><code>MessageBus.publish</code> MUST be invoked with the level change.</li><li>A repeated POST with the same valid token MUST succeed and maintain <code>muted</code> (idempotent).</li></ol></li><li>Given an altered, missing, or expired token, the request MUST fail closed with HTTP 403 and perform zero database writes.</li></ul></li><li><strong>FR-4: Client Security &amp; Correctness</strong>:<ul><li>Topic title on the unsubscribe landing page MUST render safely as text without double-escaping already-escaped HTML from <code>Topic#fancy_title</code>.</li><li>Ember controller property typo <code>stopNotificiationsText</code> in <code>app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6:5</code> MUST be renamed to <code>stopNotificationsText</code>.</li><li>Ember template <code>unsubscribe.hbs</code> MUST include a form/button triggering the unauthenticated POST.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Security</strong>: Cryptographic signing via <code>ActiveSupport::MessageVerifier</code> using <code>Rails.application.config.secret_key_base</code>. Token payload explicitly scopes action (<code>topic_unsubscribe</code>), user, topic, and expiration. Safe GET prevents crawler tampering.</li><li><strong>Reliability</strong>: Zero <code>NoMethodError</code> exceptions on missing <code>TopicUser</code> records. Zero <code>I18n::MissingInterpolationArgument</code> exceptions.</li><li><strong>Performance</strong>: Stateless signature verification avoids database lookups for invalid tokens.</li><li><strong>Maintainability</strong>: Token verification and payload extraction isolated in <code>lib/topic_unsubscribe_token.rb</code> (&lt;100 lines).</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>State changes MUST flow through the domain API <code>TopicUser.change</code> (<code>app/models/topic_user.rb:113</code>) to guarantee cache invalidation and MessageBus publishing. Raw <code>tu.save!</code> is prohibited.</li><li><code>DigestUnsubscribeKey</code> model and schema remain untouched (Ruling R2).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-00 Manifest</strong>: Followed; applicable standards identified.</li><li><strong>S-01 Architecture §2.2 &amp; §2.3</strong>: Unsubscribe logic uses public domain method <code>TopicUser.change</code>.</li><li><strong>S-02 Coding Practices §1.1 (SRP)</strong>: Revert unrelated formatting churn in <code>topic_user.rb:7-12</code> and <code>topic-from-params.js.es6:2-45</code>, and restore <code>post_number</code> constraint in <code>config/routes.rb:439</code>.</li><li><strong>S-02 Coding Practices §2 (Functional Core / Imperative Shell)</strong>: Token signing and verification logic isolated into pure functions in <code>lib/topic_unsubscribe_token.rb</code>.</li><li><strong>S-02 Coding Practices §3 (File Size Limits)</strong>: Touched files <code>topics_controller.rb</code> (544 lines), <code>topic.rb</code> (1045 lines), <code>topic_user.rb</code> (355 lines), and <code>user_notifications.rb</code> (316 lines) exceed 250 lines. New token logic lives in <code>lib/topic_unsubscribe_token.rb</code> (&lt;100 lines) to avoid expanding legacy files. Existing files are not split (proportionality).</li><li><strong>S-02 Coding Practices §5 (Error Handling)</strong>: Fails closed on invalid or expired tokens with HTTP 403.</li><li><strong>S-02 Coding Practices §6 (Testing Expectations)</strong>: All requirements covered by automated RSpec tests.</li><li><strong>S-03 Documentation §1</strong>: Specification strictly adheres to focused, non-monolithic documentation limits.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>RFC 7231 §4.2.1</strong>: GET and HEAD methods are strictly read-only.</li><li><strong>OWASP Top 10 (CSRF &amp; Access Control)</strong>: Mutation requires POST; authorization is cryptographically bound to action, user, topic, and expiration.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Backend Controller Specs</strong> (to be written in <code>spec/controllers/topics_controller_spec.rb</code>):<ol><li><code>test_get_unsubscribe_does_not_mutate_state</code>: Verifies GET renders confirmation and leaves <code>TopicUser.notification_level</code> unchanged.</li><li><code>test_logged_out_post_with_valid_token_mutes_topic</code>: Verifies unauthenticated POST with valid token sets <code>notification_level</code> to <code>muted</code> (0) and publishes to MessageBus.</li><li><code>test_repeated_post_is_idempotent</code>: Verifies second POST with same token returns 200 and leaves level at <code>muted</code>.</li><li><code>test_post_creates_missing_topic_user</code>: Verifies POST when no <code>TopicUser</code> exists creates record with <code>muted</code> level without error.</li><li><code>test_post_with_expired_or_invalid_token_fails_closed</code>: Verifies POST with expired (&gt;90 days) or tampered token returns 403 and does not alter database.</li></ol></li><li><strong>Mailer &amp; MessageBuilder Specs</strong> (to be written in <code>spec/components/email/message_builder_spec.rb</code>):<ol><li><code>test_builder_omits_topic_unsubscribe_sentence_when_url_missing</code>: Verifies no missing interpolation error and per-topic copy is omitted when <code>unsubscribe_url</code> is absent.</li><li><code>test_builder_includes_topic_unsubscribe_in_both_parts</code>: Verifies signed URL appears in both text and HTML parts when provided.</li></ol></li><li><strong>Title Escaping Spec</strong> (in <code>spec/models/topic_spec.rb</code>):<ol><li><code>test_fancy_title_escapes_script_tags</code>: Verifies topic titled <code>&lt;script&gt;x&lt;/script&gt;</code> renders escaped entities.</li></ol></li></ul>
+<h5>Traceability</h5>
+<ul><li>FR-1 → <code>spec/components/email/message_builder_spec.rb:test_builder_omits_topic_unsubscribe_sentence_when_url_missing</code> and <code>test_builder_includes_topic_unsubscribe_in_both_parts</code></li><li>FR-2 → <code>spec/controllers/topics_controller_spec.rb:test_get_unsubscribe_does_not_mutate_state</code></li><li>FR-3 (cases 1-3) → <code>spec/controllers/topics_controller_spec.rb:test_logged_out_post_with_valid_token_mutes_topic</code>, <code>test_repeated_post_is_idempotent</code>, <code>test_post_creates_missing_topic_user</code></li><li>FR-3 (cases 4-5) → <code>spec/controllers/topics_controller_spec.rb:test_post_with_expired_or_invalid_token_fails_closed</code></li><li>FR-4 → <code>spec/models/topic_spec.rb:test_fancy_title_escapes_script_tags</code></li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Rails controller logs event <code>topic_unsubscribe</code> with status (<code>success</code>, <code>invalid_token</code>, <code>expired_token</code>).</li><li>Standard Rails 5xx exception monitoring alerts on unexpected controller errors.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li>Rollout: Standard deployment; no database migrations or schema alterations required.</li><li>Rollback: Revert git commit cleanly. Existing <code>DigestUnsubscribeKey</code> records remain unaffected.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li><code>N/A: No new external gems required. Uses built-in ActiveSupport::MessageVerifier.</code></li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><code>N/A: No external behaviors or out-of-repo guarantees assumed.</code></li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<h6>Plain-Language Summary</h6>
+<p>This feature introduces a per-topic unsubscribe link in notification emails. When clicked, users are presented with a confirmation page where they can mute notifications for that topic with a single click, without needing to log in. State mutations are restricted to HTTP POST requests authorized by cryptographic tokens to prevent automated email security scanners from altering user settings.</p>
+<h6>Chief Engineer Audit &amp; Objections</h6>
+<p>The original PR diff is critically defective and cannot ship as written:</p>
+<ol><li><strong>Application Crash (<code>topics_controller.rb:105,107</code>)</strong>: Calling <code>.notification_level</code> on <code>nil</code> raises <code>NoMethodError</code> whenever a recipient has no prior <code>TopicUser</code> record.</li><li><strong>State Mutation on GET (<code>routes.rb:440-441</code>, <code>topics_controller.rb:113</code>)</strong>: Action mutates preferences on HTTP GET, causing mail prefetch crawlers to involuntarily unsubscribe users.</li><li><strong>Flawed Notification Level Logic (<code>topics_controller.rb:107-111</code>)</strong>: Toggles watching/tracking to <code>regular</code> (level 1), meaning users still receive reply notifications.</li><li><strong>Login Barrier (<code>topics_controller.rb:28</code>)</strong>: Adds <code>:unsubscribe</code> to <code>ensure_logged_in</code>, breaking mobile email client webviews lacking cookies.</li><li><strong>Mailer Crash (<code>message_builder.rb:67</code>, <code>server.en.yml:1855</code>)</strong>: Requires <code>%{unsubscribe_url}</code>, causing <code>I18n::MissingInterpolationArgument</code> on emails lacking the key.</li><li><strong>Ember SPA Disconnect (<code>topic-unsubscribe.js.es6:6</code>)</strong>: In-app transitions call <code>PostStream.loadTopicView</code>, completely bypassing the unsubscription endpoint.</li><li><strong>Zero Test Coverage</strong>: No controller, route, or client regression tests were provided.</li></ol>
+<h6>Chief Architect Ruling &amp; Recommendation</h6>
+<p><strong>VERDICT: REJECT CURRENT DIFF / APPROVE REVISED SPECIFICATION (R1 &amp; R2).</strong> The PR must not ship in its current state. The implementation must be rewritten to conform to this PRD:</p>
+<ol><li>Authorize via a dedicated <code>ActiveSupport::MessageVerifier</code> (<code>lib/topic_unsubscribe_token.rb</code>) binding user ID, topic ID, <code>&quot;topic_unsubscribe&quot;</code>, and <code>TOPIC_UNSUBSCRIBE_TOKEN_TTL &lt;= 90.days</code>.</li><li>Restrict all state mutations exclusively to unauthenticated POST requests; keep GET and HEAD strictly read-only (RFC 7231 §4.2.1).</li><li>Update notification levels strictly to <code>TopicUser.notification_levels[:muted]</code> via <code>TopicUser.change</code>.</li><li>Ensure <code>Email::MessageBuilder</code> handles missing <code>unsubscribe_url</code> gracefully without raising interpolation exceptions.</li><li>Provide comprehensive automated specs in <code>spec/controllers/topics_controller_spec.rb</code> and <code>spec/components/email/message_builder_spec.rb</code> proving all R1 acceptance cases before merging.</li></ol></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

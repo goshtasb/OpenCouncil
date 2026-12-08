@@ -1,0 +1,13 @@
+{
+  "id": "20261117012717-charge-retries",
+  "slug": "charge-retries",
+  "repoPath": "/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.LsxIVw/app",
+  "worktreePath": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.LsxIVw/h/projects/app-1dcc3c59/worktree",
+  "baseRef": "main",
+  "baseSha": "9e07ebf9e9f75fb297cbda93e812c7cc380cfb97",
+  "maxRounds": 10,
+  "signoffRevisions": 2,
+  "tiebreakRound": 7,
+  "createdAt": "2026-11-17T01:27:17.922Z",
+  "profile": "full"
+}

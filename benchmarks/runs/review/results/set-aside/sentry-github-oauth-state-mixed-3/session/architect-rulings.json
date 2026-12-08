@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "When GitHubInstallation finds no Integration row for the installationid (integration.py:481), should setup (a) fail closed, (b) verify ownership through GET /user/installations with the user's OAuth token (mirroring githubenterprise/integration.py:375), or (c) stay fail-open as written?",
+    "ruling": "When Integration.objects.get(externalid=installationid) raises Integration.DoesNotExist in GitHubInstallation.dispatch, OAuthLoginView MUST already have bound this attempt's OAuth access token in pipeline state only (never Integration.metadata and never logs), and dispatch MUST GET /user/installations with that token and call pipeline.nextstep() only if a returned installation has str(id) == str(installationid); a missing token, non-2xx, parse failure, or absent id MUST return error(request, self.activeorganization) and leave no OrganizationIntegration, asserted by a responses-mocked test in tests/sentry/integrations/github/testintegration.py for both a payload that contains the id and one that does not. — Outcome-Wrapped Guards: a missing webhook row is not authorization, and the sender.login compare cannot run until that row exists, so the bind fails closed unless GitHub confirms this user owns the installation (root-cause closure; same control as githubenterprise/integration.py /user/installations)."
+  }
+]

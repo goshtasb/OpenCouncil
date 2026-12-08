@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Does the Council rule that GitHub App installation must fail-closed when the Integration record does not yet exist in the database (e.g., when the asynchronous webhook is delayed), or must the pipeline synchronously fetch installation and sender details from the GitHub API using the App JWT?",
+    "ruling": "GitHubInstallation.dispatch MUST call pipeline.nextstep() only after this request has stored a successful synchronous authorization result that the OAuth-authenticated GitHub user can access installationid (HTTP 200 from the user-token installation lookup for that id); when Integration is missing, that lookup fails or times out, or the lookup was not run, the view MUST return error(), and except Integration.DoesNotExist: return pipeline.nextstep() is non-compliant. Compliance tests: Integration.DoesNotExist with a non-200 user-installation response renders sentry/integrations/github-integration-failed.html and does not advance; Integration.DoesNotExist with HTTP 200 on that lookup may advance with no webhook row and no metadata[\"sender\"] read. — Outcome-Wrapped Guards require a missing or unverified authorization to fail closed before the link outcome. Root-Cause Closures require the proof to be the authenticated user's access fetched in-request, because a webhook-built sender row is only an async cache and an App-JWT installation fetch does not identify the installing user."
+  },
+  {
+    "id": 2,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Does the Council rule that OAuth authorization in GitHubIntegrationProvider must reuse sentry.identity.oauth2.OAuth2LoginView with a cryptographically secure, per-session state token (secrets.tokenhex()) to prevent CSRF, rather than the static pipeline.signature?",
+    "ruling": "The GitHub installation pipeline MUST run the authorize redirect and token exchange through sentry.identity.oauth2.OAuth2LoginView and OAuth2CallbackView for GitHubIdentityProvider, and the state parameter MUST be a fresh secrets.tokenhex(32) value written with pipeline.bindstate before the redirect and checked with hmac.comparedigest against the callback state before any access-token request; a mismatch MUST return error(). Where those views cannot accept an injected state, a GitHub-local PipelineView may only bind and check this nonce and MUST call the existing exchange method, and a test MUST show two setup requests emit different state values and that a callback whose state equals pipeline.signature uses the failure template and performs zero access-token POSTs. — RFC 6749 §10.12 requires an unguessable per-request CSRF nonce bound to the session. Single Source of Truth forbids the parallel parseqsl exchange added beside sentry.identity.oauth2."
+  }
+]

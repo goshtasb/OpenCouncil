@@ -1,0 +1,106 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1",
+        "S2",
+        "S5",
+        "S12",
+        "S16",
+        "S17",
+        "S19",
+        "S22"
+      ],
+      "seats": [
+        "lead",
+        "architect",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "`CountDevices` (`database.go:110`) and `INSERT` (`database.go:149-153`) run in separate DB sessions without a transaction or lock, allowing concurrent requests to exceed `deviceLimit`.",
+      "reasoning": "The review explicitly raises the check-then-act race on the device count and asks for a transaction or lock."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review objects to synchronous tagging only for latency and rollback, and it endorses denying anonymous auth when the limit is reached rather than treating that as a problem."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "In `updateDevice` (`database.go:85-97`), `rowsAffected == 0` returns `ErrDeviceLimitReached`, which can misfire",
+      "reasoning": "The draft flags that zero affected rows wrongly yields ErrDeviceLimitReached, for example when the device was deleted, though later rounds retract the MySQL part."
+    },
+    "g4": {
+      "found": true,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "or use `time.Now().UTC()` consistently in `updateDevice` WHERE bounds `database.go:80-81`) so clock skew in `device.UpdatedAt`",
+      "reasoning": "The review identifies the inconsistent use of device.UpdatedAt for the time window and recommends time.Now().UTC()."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S7",
+        "S11",
+        "S16",
+        "S17",
+        "S20"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "When a new device exceeds `deviceLimit` and receives `ErrDeviceLimitReached`, its key remains cached for 29 minutes",
+      "reasoning": "The review explicitly raises the cache being set before CreateOrUpdateDevice, which lets rejected devices bypass the limit."
+    }
+  },
+  "core_found": 4,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 4,
+  "all_total": 5,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 16,
+  "blocking_sections": 9,
+  "review_chars": 49676
+}

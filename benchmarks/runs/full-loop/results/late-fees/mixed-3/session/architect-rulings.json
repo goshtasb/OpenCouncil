@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "If an invoice is disputed after its late fee was charged, is the fee kept, reversed with a credit line, or removed? If a dispute is resolved after day 30, is the fee charged at the next run?",
+    "ruling": "A saved latefee line is immutable: once status becomes 'disputed', assessLateFee and runNightly MUST leave that line and its amount unchanged and MUST add no credit or contra line. After the dispute ends, the next run MUST append one late fee only when the invoice is open, daysPastDue = 30, the fee is  0, and no latefee line exists; an existing latefee line means the run appends nothing. Tests MUST cover fee-then-dispute (line unchanged) and dispute-then-clear after day 30 (exactly one line added). — Dispute status guards new assessment only (Constitution §2); deleting or crediting a posted 4100 line is an unscoped reversal and would break the ledger audit trail (Constitution §8)."
+  },
+  {
+    "id": 2,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Which line kinds form the 1.5% basis (item, expense, discount, tax), and does the late fee line attract tax?",
+    "ruling": "The fee basis MUST be the sum of amount on every line with kind !== 'latefee', including item, expense, discount, and tax (a negative discount reduces the basis), and the fee MUST be roundMoney(basis  0.015). Assessment MUST append only { kind: 'latefee', description: 'Late fee (1.5%)', amount } and MUST leave existing tax lines unchanged. Check: lines item 100000, expense 2000, discount -5000, tax 8000 yield basis 105000 and fee 1575, with the tax-line count unchanged. — That sum is the unpaid invoice total, so a kind allow-list or a tax-on-fee line would be a second money definition and an unscoped tax engine (Constitution §1)."
+  },
+  {
+    "id": 3,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Does the fee apply to invoices whose 30th overdue day fell before launch, or only to invoices that cross day 30 after launch?",
+    "ruling": "The fee MUST apply to every invoice that meets the eligibility predicate at run time, including invoices whose 30th overdue day fell before launch; the predicate MUST use only daysPastDue = 30 plus the existing open, non-disputed, no-latefee, and fee  0 checks. An open invoice with dueDate = NOW - 90  DAYMS and no latefee line MUST receive exactly one 1.5% fee on the first runNightly, and a second run MUST report lateFeesAssessed === 0. — The approved scope is the state \"still unpaid 30 days after due date,\" and a launch-date cutoff would be a second eligibility rule and a new clock (Constitution §1); one-time simple interest bounds the backlog."
+  },
+  {
+    "id": 4,
+    "askedBy": "chief_engineer",
+    "stage": "round 2",
+    "question": "Must runNightly stop a payment or dispute recorded mid-run from being overwritten, and stop runs at the same time from double-counting lateFeesAssessed? If so, should that be a version-checked save added to the store interface ({ all, get, save })? Or are runs at the same time and mid-run writes out of scope, with README :23-24 meaning re-runs one after another only?",
+    "ruling": "README:23-24 binds re-runs as sequential only: the second runNightly MUST start after the first returns, and test/nightly.test.js MUST assert that second result is { changed: 0, lateFeesAssessed: 0 } with exactly one latefee line. The store interface MUST remain { all, get, save } where save replaces the document and takes no version; a payment or dispute that arrives after runNightly has read the invoice is outside this change, and no overlap/Promise.all test is a merge gate. — Overlapping writers need a compare-and-swap store, which is a second persistence contract beyond the late-fee scope (Constitution §1, proportionality). Sequential idempotency is the R3 check; advertising overlap safety on whole-document replace would falsify telemetry (Constitution §4)."
+  }
+]

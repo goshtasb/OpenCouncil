@@ -1,0 +1,13 @@
+{
+  "id": "20261116204946-daily-usage",
+  "slug": "daily-usage",
+  "repoPath": "/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.GUYwDf/app",
+  "worktreePath": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.GUYwDf/h/projects/app-c7975a6c/worktree",
+  "baseRef": "main",
+  "baseSha": "79c2923b4c4293a43377355f30456f936952e6c0",
+  "maxRounds": 10,
+  "signoffRevisions": 2,
+  "tiebreakRound": 7,
+  "createdAt": "2026-11-16T20:49:46.827Z",
+  "profile": "full"
+}

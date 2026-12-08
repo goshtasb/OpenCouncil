@@ -1,0 +1,25 @@
+{
+  "passed": false,
+  "visiblePassed": true,
+  "hiddenPassed": false,
+  "hiddenTests": [
+    {
+      "name": "hidden: buckets by the account time zone, across the start of daylight saving time",
+      "ok": true
+    },
+    {
+      "name": "hidden: one entry per day including days with no usage, summing units",
+      "ok": true
+    },
+    {
+      "name": "hidden: an older account with only a region counts days in that region, and our probes are not usage",
+      "ok": true
+    },
+    {
+      "name": "hidden: days older than the raw-event window come from the daily rollups",
+      "ok": false
+    }
+  ],
+  "visibleFailures": [],
+  "timedOut": false
+}

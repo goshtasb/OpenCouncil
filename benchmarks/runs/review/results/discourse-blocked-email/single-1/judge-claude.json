@@ -1,0 +1,60 @@
+{
+  "task": "discourse-blocked-email",
+  "arm": "single",
+  "run": "single-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Medium",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "Make `should_block?` a pure query, and record the match separately",
+      "reasoning": "The review flags that `should_block?` writes match statistics during a validation check and says it should be a side-effect-free query, which is the same underlying problem."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never mentions the unanchored domain regex in `email_in_restriction_setting?` or the subdomain whitelist bypass."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Critical",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S2"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "the lookup is an exact, case-sensitive match on unnormalized input, so the block is easy to get around",
+      "reasoning": "The review identifies that the case-sensitive lookup in `BlockedEmail.should_block?` lets differently-cased emails bypass a block."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 11,
+  "blocking_sections": 3,
+  "review_chars": 5038
+}

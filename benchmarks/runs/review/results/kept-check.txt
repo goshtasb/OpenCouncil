@@ -1,0 +1,35 @@
+Check of runs judged before the checkout fix, 2026-11-15T18:02:52.749Z
+
+3 of 23 judged runs kept; 20 set aside to re-run. Make logs with a failed tree check: none.
+
+kept calcom-2fa-backup-codes mixed 2: reviewed the PR's exact diff
+kept calcom-2fa-backup-codes single 1: reviewed the PR's exact diff
+kept calcom-2fa-backup-codes single 2: reviewed the PR's exact diff
+could not build a checkout of calcom-async-appstore-import to compare against: fatal: hardlink different from source at '/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/vk-NS2zYi/app/.git/objects/pack/tmp_pack_UpKpTc'
+SET ASIDE calcom-async-appstore-import mixed 1: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE calcom-async-appstore-import mixed 2: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE calcom-async-appstore-import single 2: no checkout to compare against (moved to set-aside/, will be re-run)
+could not build a checkout of discourse-blocked-email to compare against: fatal: failed to copy file to '/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/vk-aNE3oN/app/.git/objects/b0/56590f304e1876de0375cb2eec450940cfd47b': No such file or directory
+SET ASIDE discourse-blocked-email mixed 2: no checkout to compare against (moved to set-aside/, will be re-run)
+could not build a checkout of discourse-topic-unsubscribe to compare against: and retry with 'git restore --source=HEAD :/'
+SET ASIDE discourse-topic-unsubscribe mixed 2: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE discourse-topic-unsubscribe single 2: no checkout to compare against (moved to set-aside/, will be re-run)
+could not build a checkout of grafana-anonymous-device-limit to compare against: fatal: hardlink different from source at '/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/vk-ydVhYk/app/.git/objects/pack/tmp_pack_jLMHjp'
+SET ASIDE grafana-anonymous-device-limit mixed 2: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE grafana-anonymous-device-limit mixed 3: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE grafana-anonymous-device-limit single 2: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE grafana-anonymous-device-limit single 3: no checkout to compare against (moved to set-aside/, will be re-run)
+could not build a checkout of keycloak-authz-crypto-provider to compare against: fatal: failed to copy file to '/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/vk-c96DPx/app/.git/objects/1c/fb528d839c113d907ee982d18c767dfe5c9bd2': No such file or directory
+SET ASIDE keycloak-authz-crypto-provider mixed 2: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE keycloak-authz-crypto-provider single 2: no checkout to compare against (moved to set-aside/, will be re-run)
+could not build a checkout of keycloak-idp-login-cache to compare against: fatal: failed to copy file to '/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/vk-THRAdD/app/.git/objects/40/b1932ea9e759220d97c0ba24e038607365b7bb': No such file or directory
+SET ASIDE keycloak-idp-login-cache mixed 2: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE keycloak-idp-login-cache single 2: no checkout to compare against (moved to set-aside/, will be re-run)
+could not build a checkout of sentry-audit-log-pagination to compare against: fatal: failed to copy file to '/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/vk-ZSMp8C/app/.git/objects/1b/aaf8f95c4d576b6c92dca1e01f6255d01372b1': No such file or directory
+SET ASIDE sentry-audit-log-pagination mixed 3: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE sentry-audit-log-pagination single 3: no checkout to compare against (moved to set-aside/, will be re-run)
+could not build a checkout of sentry-github-oauth-state to compare against: fatal: failed to copy file to '/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/vk-Nx79NM/app/.git/objects/2d/4be2289dc6eee0c0288b3bc744f32f6f51caa4': No such file or directory
+SET ASIDE sentry-github-oauth-state mixed 2: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE sentry-github-oauth-state mixed 3: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE sentry-github-oauth-state single 2: no checkout to compare against (moved to set-aside/, will be re-run)
+SET ASIDE sentry-github-oauth-state single 3: no checkout to compare against (moved to set-aside/, will be re-run)

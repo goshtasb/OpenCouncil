@@ -1,0 +1,162 @@
+[
+  {
+    "id": "S1",
+    "seat": "lead",
+    "kind": "Lead PM first draft (plan-v1.md)",
+    "blocking": false,
+    "summary": false,
+    "chars": 17539
+  },
+  {
+    "id": "S2",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, text before the objections",
+    "blocking": false,
+    "summary": false,
+    "chars": 35
+  },
+  {
+    "id": "S3",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 1907
+  },
+  {
+    "id": "S4",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 1126
+  },
+  {
+    "id": "S5",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 817
+  },
+  {
+    "id": "S6",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 1261
+  },
+  {
+    "id": "S7",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 710
+  },
+  {
+    "id": "S8",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 636
+  },
+  {
+    "id": "S9",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, notes",
+    "blocking": false,
+    "summary": false,
+    "chars": 567
+  },
+  {
+    "id": "S10",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-02, text before the objections",
+    "blocking": false,
+    "summary": false,
+    "chars": 388
+  },
+  {
+    "id": "S11",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-02, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 1678
+  },
+  {
+    "id": "S12",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-02, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 921
+  },
+  {
+    "id": "S13",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-02, notes",
+    "blocking": false,
+    "summary": false,
+    "chars": 233
+  },
+  {
+    "id": "S14",
+    "seat": "architect",
+    "kind": "Chief Architect tiebreak-01",
+    "blocking": false,
+    "summary": false,
+    "chars": 3600
+  },
+  {
+    "id": "S15",
+    "seat": "lead",
+    "kind": "Lead PM final draft (plan-v2.md)",
+    "blocking": false,
+    "summary": false,
+    "chars": 16865
+  },
+  {
+    "id": "S16",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 531
+  },
+  {
+    "id": "S17",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 423
+  },
+  {
+    "id": "S18",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 402
+  },
+  {
+    "id": "S19",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 442
+  },
+  {
+    "id": "S20",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 213
+  }
+]

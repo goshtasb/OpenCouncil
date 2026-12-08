@@ -1,0 +1,23 @@
+{
+  "round": 7,
+  "verdict": "RETHINK",
+  "requiredConcerns": 2,
+  "advisoryConcerns": 0,
+  "concerns": [
+    {
+      "id": 1,
+      "type": "REQUIRED",
+      "principle": "Checklist point 4 (Testing & Release Engineering) and point 6 (ISO/IEC/IEEE 29148)",
+      "description": "The new rollover predicate dt.getUTCFullYear() === y && dt.getUTCDate() === d compares UTC numbers with regex captures, which are strings, so 2026 === \"2026\" and 1 === \"01\" are both false and every well-formed ISO instant, including the unexpired Z and +02:00 acceptances, is expired before targetEpoch is computed. Convert each captured component with Number or parseInt(..., 10) before Date.UTC and before those strict equality checks."
+    },
+    {
+      "id": 2,
+      "type": "REQUIRED",
+      "principle": "Checklist point 5 (GDPR/CCPA, ISO/IEC 27701 retention and deletion)",
+      "description": "The new retention sentence says expiring a coupon permanently purges userUses, but the Immediate Campaign Expiration runbook only sets expiresAt: 0 and returns the rest of the record, identifiers included. State that deleting the coupon:<CODE record purges tallies and that setting expiresAt retains them; erasure remains the runbook that rebuilds userUses without that user."
+    }
+  ],
+  "summary": "The v5 gaps (Z and offset instants, trimmed-code redemption, and a userUses erasure runbook) are closed, but sign-off is withheld until ISO calendar checks coerce captured components to numbers and retention stops treating expiration as deletion.",
+  "planSha256": "1aa61a494a68df38dee4f0885d974a4a94f1284f7bf985d782ec1ffb1f12aca2",
+  "replySha256": "43118b25700541a950833da568f2aa1e6c9d381aeaa67b80c6bb05f15dedf902"
+}

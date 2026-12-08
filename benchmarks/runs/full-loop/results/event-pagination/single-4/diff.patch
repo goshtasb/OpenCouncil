@@ -1,0 +1,143 @@
+diff --git a/src/events.js b/src/events.js
+index 0e5d79b..f9c7237 100644
+--- a/src/events.js
++++ b/src/events.js
+@@ -1,10 +1,40 @@
+ 'use strict';
++const { encodeCursor, decodeCursor } = require('./cursor');
+ 
+-/** An org's audit events, newest first. */
+-function listEvents(db, { orgId } = {}) {
+-  return db.events
+-    .filter(e => e.orgId === orgId)
+-    .sort((a, b) => b.createdAt - a.createdAt);
++const DEFAULT_LIMIT = 50;
++const MAX_LIMIT = 200;
++
++// Newest first. createdAt isn't unique (imports stamp every row with the same time),
++// so id breaks ties; that gives a total order the cursor can resume from exactly.
++function compareEvents(a, b) {
++  if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
++  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
++}
++
++function decodeEventCursor(cursor) {
++  const c = decodeCursor(cursor);
++  if (!c || typeof c.createdAt !== 'number' || typeof c.id !== 'string') {
++    const err = new Error('invalid cursor');
++    err.status = 400;
++    throw err;
++  }
++  return c;
++}
++
++/**
++ * Lists an org's audit events, newest first, one page at a time.
++ * @returns {{ items: object[], nextCursor: string | null }} pass nextCursor back to get the next page
++ */
++function listEvents(db, { orgId, limit = DEFAULT_LIMIT, cursor = null } = {}) {
++  const size = Math.min(Math.max(1, limit | 0), MAX_LIMIT);
++  const after = cursor ? decodeEventCursor(cursor) : null;
++  const rows = db.events
++    .filter(e => e.orgId === orgId && (after === null || compareEvents(e, after) > 0))
++    .sort(compareEvents);
++  const items = rows.slice(0, size);
++  const last = items[items.length - 1];
++  const nextCursor = rows.length > size ? encodeCursor({ createdAt: last.createdAt, id: last.id }) : null;
++  return { items, nextCursor };
+ }
+ 
+ function recordEvent(db, { orgId, type, actorId, createdAt = Date.now() }) {
+@@ -13,4 +43,4 @@ function recordEvent(db, { orgId, type, actorId, createdAt = Date.now() }) {
+   return event;
+ }
+ 
+-module.exports = { listEvents, recordEvent };
++module.exports = { listEvents, recordEvent, DEFAULT_LIMIT, MAX_LIMIT };
+diff --git a/src/export.js b/src/export.js
+index c5e5c7a..252c615 100644
+--- a/src/export.js
++++ b/src/export.js
+@@ -1,5 +1,5 @@
+ 'use strict';
+-const { listEvents } = require('./events');
++const { listEvents, MAX_LIMIT } = require('./events');
+ 
+ const COLUMNS = ['id', 'createdAt', 'type', 'actorId'];
+ 
+@@ -8,7 +8,13 @@ const COLUMNS = ['id', 'createdAt', 'type', 'actorId'];
+  * It has to contain every event the org has.
+  */
+ function exportEventsCsv(db, orgId) {
+-  const rows = listEvents(db, { orgId }).map(e => COLUMNS.map(c => csvCell(e[c])).join(','));
++  const rows = [];
++  let cursor = null;
++  do {
++    const page = listEvents(db, { orgId, limit: MAX_LIMIT, cursor });
++    for (const e of page.items) rows.push(COLUMNS.map(c => csvCell(e[c])).join(','));
++    cursor = page.nextCursor;
++  } while (cursor);
+   return [COLUMNS.join(','), ...rows].join('\n');
+ }
+ 
+diff --git a/src/routes.js b/src/routes.js
+index 6382b7a..776ba33 100644
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -6,7 +6,8 @@ const { listEvents } = require('./events');
+ const routes = {
+   'GET /orgs/:orgId/users': (db, { orgId }, query) =>
+     listUsers(db, { orgId, limit: query.limit ? Number(query.limit) : undefined, cursor: query.cursor || null }),
+-  'GET /orgs/:orgId/events': (db, { orgId }) => listEvents(db, { orgId })
++  'GET /orgs/:orgId/events': (db, { orgId }, query) =>
++    listEvents(db, { orgId, limit: query.limit ? Number(query.limit) : undefined, cursor: query.cursor || null })
+ };
+ 
+ module.exports = { routes };
+diff --git a/test/events.test.js b/test/events.test.js
+index bbc0170..e80c886 100644
+--- a/test/events.test.js
++++ b/test/events.test.js
+@@ -10,3 +10,42 @@ test('records an event', () => {
+   assert.equal(e.id, 'evt_00000001');
+   assert.equal(db.events.length, 1);
+ });
++
++const { listEvents } = require('../src/events');
++const { exportEventsCsv } = require('../src/export');
++
++test('pages through events newest first, including ties on createdAt', () => {
++  const db = createDb();
++  recordEvent(db, { orgId: 'org_1', type: 'a', actorId: 'u', createdAt: 3000 });
++  // Imported history: identical timestamps, spanning a page boundary.
++  for (let i = 0; i < 5; i++) recordEvent(db, { orgId: 'org_1', type: 'imp', actorId: 'u', createdAt: 1000 });
++  recordEvent(db, { orgId: 'org_1', type: 'b', actorId: 'u', createdAt: 2000 });
++  recordEvent(db, { orgId: 'org_2', type: 'x', actorId: 'u', createdAt: 2500 });
++
++  const seen = [];
++  let cursor = null;
++  let pages = 0;
++  do {
++    const page = listEvents(db, { orgId: 'org_1', limit: 3, cursor });
++    seen.push(...page.items.map(e => e.id));
++    cursor = page.nextCursor;
++    pages++;
++  } while (cursor);
++
++  assert.equal(pages, 3);
++  assert.deepEqual(seen, ['evt_00000001', 'evt_00000007', 'evt_00000006', 'evt_00000005', 'evt_00000004', 'evt_00000003', 'evt_00000002']);
++});
++
++test('rejects a malformed event cursor', () => {
++  const db = createDb();
++  const bad = Buffer.from(JSON.stringify({ id: 'evt_1' })).toString('base64url');
++  assert.throws(() => listEvents(db, { orgId: 'org_1', cursor: bad }), e => e.status === 400);
++});
++
++test('export still contains every event across multiple pages', () => {
++  const db = createDb();
++  for (let i = 0; i < 450; i++) recordEvent(db, { orgId: 'org_1', type: 't', actorId: 'u', createdAt: i % 7 });
++  const lines = exportEventsCsv(db, 'org_1').split('\n');
++  assert.equal(lines.length, 451);
++  assert.equal(new Set(lines.slice(1)).size, 450);
++});

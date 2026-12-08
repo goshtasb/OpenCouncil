@@ -29,3 +29,6 @@ dist/
 
 # Recorded sessions used as test fixtures keep their timeline.
 !test/fixtures/**/HISTORY.log
+
+# Benchmark run logs are the recorded evidence. The *.log rule above must not drop them.
+!benchmarks/runs/**/*.log

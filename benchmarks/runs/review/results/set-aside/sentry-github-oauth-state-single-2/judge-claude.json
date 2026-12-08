@@ -1,0 +1,60 @@
+{
+  "task": "sentry-github-oauth-state",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never raises a null or None dereference when the github_authenticated_user state is missing; S3 is about skipping the installer check when the Integration does not exist, which is a different problem."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "the OAuth `state` is the same for every user, so it gives no CSRF protection.",
+      "reasoning": "S1 says pipeline.signature is a static value and recommends a per-request random token from secrets.token_hex()."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S2"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`integration.metadata[\"sender\"][\"login\"]` raises a `KeyError` when there is no `sender`.",
+      "reasoning": "S2 identifies the unchecked sender key access, which raises a KeyError for integrations created without sender metadata."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 12,
+  "blocking_sections": 5,
+  "review_chars": 5956
+}

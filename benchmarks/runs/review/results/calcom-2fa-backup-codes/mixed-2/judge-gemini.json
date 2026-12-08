@@ -1,0 +1,94 @@
+{
+  "task": "calcom-2fa-backup-codes",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "style",
+      "core": false,
+      "sections": [
+        "S1",
+        "S13"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "Rename default export in `apps/web/components/auth/BackupCode.tsx:7` from `TwoFactor` to `BackupCode`.",
+      "reasoning": "Sections S1 and S13 explicitly identify that the component exported from BackupCode.tsx is named TwoFactor and require renaming it to BackupCode."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "Although the review discusses missing encryption key errors in disable.ts, it never points out that the error message text erroneously says 'backup code login'."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review discusses hyphen stripping and type validation for backup codes, but never mentions case-sensitivity or uppercase hex input failing indexOf()."
+    },
+    "g4": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S4",
+        "S9",
+        "S12",
+        "S13",
+        "S15"
+      ],
+      "seats": [
+        "engineer",
+        "architect",
+        "lead"
+      ],
+      "blocking": true,
+      "quote": "The same backup code can be used twice by two logins sent at once, and saves can overwrite each other.",
+      "reasoning": "Sections S4, S9, S12, S13, and S15 identify the race condition in next-auth-options.ts where backupCodes are read, decrypted, and updated unconditionally in memory, allowing concurrent requests to reuse the same code."
+    },
+    "g5": {
+      "found": true,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [
+        "S1",
+        "S13"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "invoke `onEnable()` + full state/form reset (including `URL.revokeObjectURL` and `form.reset()`) whether closed via `backup-codes-close` or dialog `onOpenChange`.",
+      "reasoning": "Sections S1 and S13 require revoking the backup codes Object URL (backupCodesUrl) via URL.revokeObjectURL when the modal is dismissed or reset."
+    }
+  },
+  "core_found": 2,
+  "core_total": 4,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 3,
+  "all_total": 5,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 20,
+  "blocking_sections": 7,
+  "review_chars": 46723
+}

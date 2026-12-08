@@ -1,0 +1,1637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115031644-review-pr</code>, quick profile, base commit <code>c23d1b4</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 1 · packages/features/auth/lib/next-auth-options.ts:121</header><div class="md"><p><strong>A backup code alone can log a user in, with no password (security defect; the draft misses it).</strong></p><p><strong>Where:</strong> <code>packages/features/auth/lib/next-auth-options.ts:121</code> runs <code>if (user.password &amp;&amp; !credentials.totpCode)</code>. So the password is checked only when <code>totpCode</code> is empty.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 1 · next-auth-options.ts:139-156</header><div class="md"><p><strong>The same backup code can be used twice by two logins sent at once, and saves can overwrite each other.</strong></p><p><strong>Where:</strong> <code>next-auth-options.ts:139-156</code> reads, decrypts and searches the codes, then writes them back with an unconditional <code>prisma.user.update</code>. Nothing stops two requests overlapping.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 3, round 1 · apps/web/pages/api/auth/two-factor/totp/setup.ts:34-36</header><div class="md"><p><strong>The third-party IdP backup-code scope in the draft (FR-3, Risks, Exec Summary #2) is not in the diff and the system cannot support it.</strong></p><p><code>apps/web/pages/api/auth/two-factor/totp/setup.ts:34-36</code> returns <code>ThirdPartyIdentityProviderEnabled</code> for every non-<code>CAL</code> user. So a third-party IdP user can never get backup codes generated. Making the login path accept them would only ever hit <code>MissingBackupCodes</code>.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 4, round 1 · apps/web/pages/api/auth/two-factor/totp/disable.ts:61</header><div class="md"><p><strong><code>disable.ts</code> does not validate the backup-code input and lets exceptions escape as unhandled throws.</strong></p><p><code>apps/web/pages/api/auth/two-factor/totp/disable.ts:61</code> calls <code>req.body.backupCode.replaceAll(...)</code> without checking the type. A JSON body such as <code>{&quot;backupCode&quot;:1}</code> or <code>{&quot;backupCode&quot;:[&quot;a&quot;]}</code> throws a <code>TypeError</code>, which becomes an unhandled 500.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 5, round 1 · apps/web/pages/settings/security/two-factor-auth.tsx:64</header><div class="md"><p><strong>Closing the Enable modal with Escape or a backdrop click after enabling leaves stale state.</strong></p><p><code>apps/web/pages/settings/security/two-factor-auth.tsx:64</code> wires <code>onOpenChange</code> to just toggle the modal. It never calls <code>onEnable</code>, so <code>utils.viewer.me.invalidate()</code> (<code>:67</code>) is skipped.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;A backup code alone can log a user in, with no password (security defect; the draft misses it)&quot; (packages/features/auth/lib/next-auth-options.ts:121). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (16): apps/web/components/auth/BackupCode.tsx, apps/web/components/auth/TwoFactor.tsx, apps/web/components/settings/DisableTwoFactorModal.tsx, apps/web/components/settings/EnableTwoFactorModal.tsx, apps/web/components/settings/TwoFactorAuthAPI.ts, apps/web/pages/api/auth/two-factor/totp/disable.ts, apps/web/pages/api/auth/two-factor/totp/setup.ts, apps/web/pages/auth/login.tsx, apps/web/playwright/login.2fa.e2e.ts, apps/web/public/static/locales/en/common.json, packages/features/auth/lib/ErrorCode.ts, packages/features/auth/lib/next-auth-options.ts, packages/lib/test/builder.ts, packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql, packages/prisma/schema.prisma, packages/ui/components/form/inputs/Input.tsx</p>
+<pre><code class="lang-diff">diff --git a/apps/web/components/auth/BackupCode.tsx b/apps/web/components/auth/BackupCode.tsx
+new file mode 100644
+index 0000000..a9121d8
+--- /dev/null
++++ b/apps/web/components/auth/BackupCode.tsx
+@@ -0,0 +1,29 @@
++import React from &quot;react&quot;;
++import { useFormContext } from &quot;react-hook-form&quot;;
++
++import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
++import { Label, TextField } from &quot;@calcom/ui&quot;;
++
++export default function TwoFactor({ center = true }) {
++  const { t } = useLocale();
++  const methods = useFormContext();
++
++  return (
++    &lt;div className={center ? &quot;mx-auto !mt-0 max-w-sm&quot; : &quot;!mt-0 max-w-sm&quot;}&gt;
++      &lt;Label className=&quot;mt-4&quot;&gt;{t(&quot;backup_code&quot;)}&lt;/Label&gt;
++
++      &lt;p className=&quot;text-subtle mb-4 text-sm&quot;&gt;{t(&quot;backup_code_instructions&quot;)}&lt;/p&gt;
++
++      &lt;TextField
++        id=&quot;backup-code&quot;
++        label=&quot;&quot;
++        defaultValue=&quot;&quot;
++        placeholder=&quot;XXXXX-XXXXX&quot;
++        minLength={10} // without dash
++        maxLength={11} // with dash
++        required
++        {...methods.register(&quot;backupCode&quot;)}
++      /&gt;
++    &lt;/div&gt;
++  );
++}
+diff --git a/apps/web/components/auth/TwoFactor.tsx b/apps/web/components/auth/TwoFactor.tsx
+index e074639..f46aa3b 100644
+--- a/apps/web/components/auth/TwoFactor.tsx
++++ b/apps/web/components/auth/TwoFactor.tsx
+@@ -5,7 +5,7 @@ import { useFormContext } from &quot;react-hook-form&quot;;
+ import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
+ import { Label, Input } from &quot;@calcom/ui&quot;;
+ 
+-export default function TwoFactor({ center = true }) {
++export default function TwoFactor({ center = true, autoFocus = true }) {
+   const [value, onChange] = useState(&quot;&quot;);
+   const { t } = useLocale();
+   const methods = useFormContext();
+@@ -40,7 +40,7 @@ export default function TwoFactor({ center = true }) {
+             name={`2fa${index + 1}`}
+             inputMode=&quot;decimal&quot;
+             {...digit}
+-            autoFocus={index === 0}
++            autoFocus={autoFocus &amp;&amp; index === 0}
+             autoComplete=&quot;one-time-code&quot;
+           /&gt;
+         ))}
+diff --git a/apps/web/components/settings/DisableTwoFactorModal.tsx b/apps/web/components/settings/DisableTwoFactorModal.tsx
+index 385e775..46d49ce 100644
+--- a/apps/web/components/settings/DisableTwoFactorModal.tsx
++++ b/apps/web/components/settings/DisableTwoFactorModal.tsx
+@@ -5,6 +5,7 @@ import { ErrorCode } from &quot;@calcom/features/auth/lib/ErrorCode&quot;;
+ import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
+ import { Button, Dialog, DialogContent, DialogFooter, Form, PasswordField } from &quot;@calcom/ui&quot;;
+ 
++import BackupCode from &quot;@components/auth/BackupCode&quot;;
+ import TwoFactor from &quot;@components/auth/TwoFactor&quot;;
+ 
+ import TwoFactorAuthAPI from &quot;./TwoFactorAuthAPI&quot;;
+@@ -20,6 +21,7 @@ interface DisableTwoFactorAuthModalProps {
+ }
+ 
+ interface DisableTwoFactorValues {
++  backupCode: string;
+   totpCode: string;
+   password: string;
+ }
+@@ -33,11 +35,19 @@ const DisableTwoFactorAuthModal = ({
+ }: DisableTwoFactorAuthModalProps) =&gt; {
+   const [isDisabling, setIsDisabling] = useState(false);
+   const [errorMessage, setErrorMessage] = useState&lt;string | null&gt;(null);
++  const [twoFactorLostAccess, setTwoFactorLostAccess] = useState(false);
+   const { t } = useLocale();
+ 
+   const form = useForm&lt;DisableTwoFactorValues&gt;();
+ 
+-  async function handleDisable({ totpCode, password }: DisableTwoFactorValues) {
++  const resetForm = (clearPassword = true) =&gt; {
++    if (clearPassword) form.setValue(&quot;password&quot;, &quot;&quot;);
++    form.setValue(&quot;backupCode&quot;, &quot;&quot;);
++    form.setValue(&quot;totpCode&quot;, &quot;&quot;);
++    setErrorMessage(null);
++  };
++
++  async function handleDisable({ password, totpCode, backupCode }: DisableTwoFactorValues) {
+     if (isDisabling) {
+       return;
+     }
+@@ -45,8 +55,10 @@ const DisableTwoFactorAuthModal = ({
+     setErrorMessage(null);
+ 
+     try {
+-      const response = await TwoFactorAuthAPI.disable(password, totpCode);
++      const response = await TwoFactorAuthAPI.disable(password, totpCode, backupCode);
+       if (response.status === 200) {
++        setTwoFactorLostAccess(false);
++        resetForm();
+         onDisable();
+         return;
+       }
+@@ -54,12 +66,14 @@ const DisableTwoFactorAuthModal = ({
+       const body = await response.json();
+       if (body.error === ErrorCode.IncorrectPassword) {
+         setErrorMessage(t(&quot;incorrect_password&quot;));
+-      }
+-      if (body.error === ErrorCode.SecondFactorRequired) {
++      } else if (body.error === ErrorCode.SecondFactorRequired) {
+         setErrorMessage(t(&quot;2fa_required&quot;));
+-      }
+-      if (body.error === ErrorCode.IncorrectTwoFactorCode) {
++      } else if (body.error === ErrorCode.IncorrectTwoFactorCode) {
+         setErrorMessage(t(&quot;incorrect_2fa&quot;));
++      } else if (body.error === ErrorCode.IncorrectBackupCode) {
++        setErrorMessage(t(&quot;incorrect_backup_code&quot;));
++      } else if (body.error === ErrorCode.MissingBackupCodes) {
++        setErrorMessage(t(&quot;missing_backup_codes&quot;));
+       } else {
+         setErrorMessage(t(&quot;something_went_wrong&quot;));
+       }
+@@ -78,6 +92,7 @@ const DisableTwoFactorAuthModal = ({
+           &lt;div className=&quot;mb-8&quot;&gt;
+             {!disablePassword &amp;&amp; (
+               &lt;PasswordField
++                required
+                 labelProps={{
+                   className: &quot;block text-sm font-medium text-default&quot;,
+                 }}
+@@ -85,12 +100,25 @@ const DisableTwoFactorAuthModal = ({
+                 className=&quot;border-default mt-1 block w-full rounded-md border px-3 py-2 text-sm focus:border-black focus:outline-none focus:ring-black&quot;
+               /&gt;
+             )}
+-            &lt;TwoFactor center={false} /&gt;
++            {twoFactorLostAccess ? (
++              &lt;BackupCode center={false} /&gt;
++            ) : (
++              &lt;TwoFactor center={false} autoFocus={false} /&gt;
++            )}
+ 
+             {errorMessage &amp;&amp; &lt;p className=&quot;mt-1 text-sm text-red-700&quot;&gt;{errorMessage}&lt;/p&gt;}
+           &lt;/div&gt;
+ 
+           &lt;DialogFooter showDivider className=&quot;relative mt-5&quot;&gt;
++            &lt;Button
++              color=&quot;minimal&quot;
++              className=&quot;mr-auto&quot;
++              onClick={() =&gt; {
++                setTwoFactorLostAccess(!twoFactorLostAccess);
++                resetForm(false);
++              }}&gt;
++              {twoFactorLostAccess ? t(&quot;go_back&quot;) : t(&quot;lost_access&quot;)}
++            &lt;/Button&gt;
+             &lt;Button color=&quot;secondary&quot; onClick={onCancel}&gt;
+               {t(&quot;cancel&quot;)}
+             &lt;/Button&gt;
+diff --git a/apps/web/components/settings/EnableTwoFactorModal.tsx b/apps/web/components/settings/EnableTwoFactorModal.tsx
+index 099558a..0ed4067 100644
+--- a/apps/web/components/settings/EnableTwoFactorModal.tsx
++++ b/apps/web/components/settings/EnableTwoFactorModal.tsx
+@@ -5,7 +5,7 @@ import { useForm } from &quot;react-hook-form&quot;;
+ import { ErrorCode } from &quot;@calcom/features/auth/lib/ErrorCode&quot;;
+ import { useCallbackRef } from &quot;@calcom/lib/hooks/useCallbackRef&quot;;
+ import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
+-import { Button, Dialog, DialogContent, DialogFooter, Form, TextField } from &quot;@calcom/ui&quot;;
++import { Button, Dialog, DialogContent, DialogFooter, Form, PasswordField, showToast } from &quot;@calcom/ui&quot;;
+ 
+ import TwoFactor from &quot;@components/auth/TwoFactor&quot;;
+ 
+@@ -28,6 +28,7 @@ interface EnableTwoFactorModalProps {
+ 
+ enum SetupStep {
+   ConfirmPassword,
++  DisplayBackupCodes,
+   DisplayQrCode,
+   EnterTotpCode,
+ }
+@@ -54,16 +55,25 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+ 
+   const setupDescriptions = {
+     [SetupStep.ConfirmPassword]: t(&quot;2fa_confirm_current_password&quot;),
++    [SetupStep.DisplayBackupCodes]: t(&quot;backup_code_instructions&quot;),
+     [SetupStep.DisplayQrCode]: t(&quot;2fa_scan_image_or_use_code&quot;),
+     [SetupStep.EnterTotpCode]: t(&quot;2fa_enter_six_digit_code&quot;),
+   };
+   const [step, setStep] = useState(SetupStep.ConfirmPassword);
+   const [password, setPassword] = useState(&quot;&quot;);
++  const [backupCodes, setBackupCodes] = useState([]);
++  const [backupCodesUrl, setBackupCodesUrl] = useState(&quot;&quot;);
+   const [dataUri, setDataUri] = useState(&quot;&quot;);
+   const [secret, setSecret] = useState(&quot;&quot;);
+   const [isSubmitting, setIsSubmitting] = useState(false);
+   const [errorMessage, setErrorMessage] = useState&lt;string | null&gt;(null);
+ 
++  const resetState = () =&gt; {
++    setPassword(&quot;&quot;);
++    setErrorMessage(null);
++    setStep(SetupStep.ConfirmPassword);
++  };
++
+   async function handleSetup(e: React.FormEvent) {
+     e.preventDefault();
+ 
+@@ -79,6 +89,15 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+       const body = await response.json();
+ 
+       if (response.status === 200) {
++        setBackupCodes(body.backupCodes);
++
++        // create backup codes download url
++        const textBlob = new Blob([body.backupCodes.map(formatBackupCode).join(&quot;\n&quot;)], {
++          type: &quot;text/plain&quot;,
++        });
++        if (backupCodesUrl) URL.revokeObjectURL(backupCodesUrl);
++        setBackupCodesUrl(URL.createObjectURL(textBlob));
++
+         setDataUri(body.dataUri);
+         setSecret(body.secret);
+         setStep(SetupStep.DisplayQrCode);
+@@ -113,7 +132,7 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+       const body = await response.json();
+ 
+       if (response.status === 200) {
+-        onEnable();
++        setStep(SetupStep.DisplayBackupCodes);
+         return;
+       }
+ 
+@@ -141,13 +160,18 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+     }
+   }, [form, handleEnableRef, totpCode]);
+ 
++  const formatBackupCode = (code: string) =&gt; `${code.slice(0, 5)}-${code.slice(5, 10)}`;
++
+   return (
+     &lt;Dialog open={open} onOpenChange={onOpenChange}&gt;
+-      &lt;DialogContent title={t(&quot;enable_2fa&quot;)} description={setupDescriptions[step]} type=&quot;creation&quot;&gt;
++      &lt;DialogContent
++        title={step === SetupStep.DisplayBackupCodes ? t(&quot;backup_codes&quot;) : t(&quot;enable_2fa&quot;)}
++        description={setupDescriptions[step]}
++        type=&quot;creation&quot;&gt;
+         &lt;WithStep step={SetupStep.ConfirmPassword} current={step}&gt;
+           &lt;form onSubmit={handleSetup}&gt;
+             &lt;div className=&quot;mb-4&quot;&gt;
+-              &lt;TextField
++              &lt;PasswordField
+                 label={t(&quot;password&quot;)}
+                 type=&quot;password&quot;
+                 name=&quot;password&quot;
+@@ -173,6 +197,15 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+             &lt;/p&gt;
+           &lt;/&gt;
+         &lt;/WithStep&gt;
++        &lt;WithStep step={SetupStep.DisplayBackupCodes} current={step}&gt;
++          &lt;&gt;
++            &lt;div className=&quot;mt-5 grid grid-cols-2 gap-1 text-center font-mono md:pl-10 md:pr-10&quot;&gt;
++              {backupCodes.map((code) =&gt; (
++                &lt;div key={code}&gt;{formatBackupCode(code)}&lt;/div&gt;
++              ))}
++            &lt;/div&gt;
++          &lt;/&gt;
++        &lt;/WithStep&gt;
+         &lt;Form handleSubmit={handleEnable} form={form}&gt;
+           &lt;WithStep step={SetupStep.EnterTotpCode} current={step}&gt;
+             &lt;div className=&quot;-mt-4 pb-2&quot;&gt;
+@@ -186,9 +219,16 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+             &lt;/div&gt;
+           &lt;/WithStep&gt;
+           &lt;DialogFooter className=&quot;mt-8&quot; showDivider&gt;
+-            &lt;Button color=&quot;secondary&quot; onClick={onCancel}&gt;
+-              {t(&quot;cancel&quot;)}
+-            &lt;/Button&gt;
++            {step !== SetupStep.DisplayBackupCodes ? (
++              &lt;Button
++                color=&quot;secondary&quot;
++                onClick={() =&gt; {
++                  onCancel();
++                  resetState();
++                }}&gt;
++                {t(&quot;cancel&quot;)}
++              &lt;/Button&gt;
++            ) : null}
+             &lt;WithStep step={SetupStep.ConfirmPassword} current={step}&gt;
+               &lt;Button
+                 type=&quot;submit&quot;
+@@ -218,6 +258,35 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+                 {t(&quot;enable&quot;)}
+               &lt;/Button&gt;
+             &lt;/WithStep&gt;
++            &lt;WithStep step={SetupStep.DisplayBackupCodes} current={step}&gt;
++              &lt;&gt;
++                &lt;Button
++                  color=&quot;secondary&quot;
++                  data-testid=&quot;backup-codes-close&quot;
++                  onClick={(e) =&gt; {
++                    e.preventDefault();
++                    resetState();
++                    onEnable();
++                  }}&gt;
++                  {t(&quot;close&quot;)}
++                &lt;/Button&gt;
++                &lt;Button
++                  color=&quot;secondary&quot;
++                  data-testid=&quot;backup-codes-copy&quot;
++                  onClick={(e) =&gt; {
++                    e.preventDefault();
++                    navigator.clipboard.writeText(backupCodes.map(formatBackupCode).join(&quot;\n&quot;));
++                    showToast(t(&quot;backup_codes_copied&quot;), &quot;success&quot;);
++                  }}&gt;
++                  {t(&quot;copy&quot;)}
++                &lt;/Button&gt;
++                &lt;a download=&quot;cal-backup-codes.txt&quot; href={backupCodesUrl}&gt;
++                  &lt;Button color=&quot;primary&quot; data-testid=&quot;backup-codes-download&quot;&gt;
++                    {t(&quot;download&quot;)}
++                  &lt;/Button&gt;
++                &lt;/a&gt;
++              &lt;/&gt;
++            &lt;/WithStep&gt;
+           &lt;/DialogFooter&gt;
+         &lt;/Form&gt;
+       &lt;/DialogContent&gt;
+diff --git a/apps/web/components/settings/TwoFactorAuthAPI.ts b/apps/web/components/settings/TwoFactorAuthAPI.ts
+index 35ef630..1ea7792 100644
+--- a/apps/web/components/settings/TwoFactorAuthAPI.ts
++++ b/apps/web/components/settings/TwoFactorAuthAPI.ts
+@@ -19,10 +19,10 @@ const TwoFactorAuthAPI = {
+     });
+   },
+ 
+-  async disable(password: string, code: string) {
++  async disable(password: string, code: string, backupCode: string) {
+     return fetch(&quot;/api/auth/two-factor/totp/disable&quot;, {
+       method: &quot;POST&quot;,
+-      body: JSON.stringify({ password, code }),
++      body: JSON.stringify({ password, code, backupCode }),
+       headers: {
+         &quot;Content-Type&quot;: &quot;application/json&quot;,
+       },
+diff --git a/apps/web/pages/api/auth/two-factor/totp/disable.ts b/apps/web/pages/api/auth/two-factor/totp/disable.ts
+index abc0835..fecb75d 100644
+--- a/apps/web/pages/api/auth/two-factor/totp/disable.ts
++++ b/apps/web/pages/api/auth/two-factor/totp/disable.ts
+@@ -43,8 +43,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
+       return res.status(400).json({ error: ErrorCode.IncorrectPassword });
+     }
+   }
+-  // if user has 2fa
+-  if (user.twoFactorEnabled) {
++
++  // if user has 2fa and using backup code
++  if (user.twoFactorEnabled &amp;&amp; req.body.backupCode) {
++    if (!process.env.CALENDSO_ENCRYPTION_KEY) {
++      console.error(&quot;Missing encryption key; cannot proceed with backup code login.&quot;);
++      throw new Error(ErrorCode.InternalServerError);
++    }
++
++    if (!user.backupCodes) {
++      return res.status(400).json({ error: ErrorCode.MissingBackupCodes });
++    }
++
++    const backupCodes = JSON.parse(symmetricDecrypt(user.backupCodes, process.env.CALENDSO_ENCRYPTION_KEY));
++
++    // check if user-supplied code matches one
++    const index = backupCodes.indexOf(req.body.backupCode.replaceAll(&quot;-&quot;, &quot;&quot;));
++    if (index === -1) {
++      return res.status(400).json({ error: ErrorCode.IncorrectBackupCode });
++    }
++
++    // we delete all stored backup codes at the end, no need to do this here
++
++    // if user has 2fa and NOT using backup code, try totp
++  } else if (user.twoFactorEnabled) {
+     if (!req.body.code) {
+       return res.status(400).json({ error: ErrorCode.SecondFactorRequired });
+       // throw new Error(ErrorCode.SecondFactorRequired);
+@@ -82,6 +104,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
+       id: session.user.id,
+     },
+     data: {
++      backupCodes: null,
+       twoFactorEnabled: false,
+       twoFactorSecret: null,
+     },
+diff --git a/apps/web/pages/api/auth/two-factor/totp/setup.ts b/apps/web/pages/api/auth/two-factor/totp/setup.ts
+index de63fca..a6fbed0 100644
+--- a/apps/web/pages/api/auth/two-factor/totp/setup.ts
++++ b/apps/web/pages/api/auth/two-factor/totp/setup.ts
+@@ -1,3 +1,4 @@
++import crypto from &quot;crypto&quot;;
+ import type { NextApiRequest, NextApiResponse } from &quot;next&quot;;
+ import { authenticator } from &quot;otplib&quot;;
+ import qrcode from &quot;qrcode&quot;;
+@@ -56,11 +57,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
+   // bytes without updating the sanity checks in the enable and login endpoints.
+   const secret = authenticator.generateSecret(20);
+ 
++  // generate backup codes with 10 character length
++  const backupCodes = Array.from(Array(10), () =&gt; crypto.randomBytes(5).toString(&quot;hex&quot;));
++
+   await prisma.user.update({
+     where: {
+       id: session.user.id,
+     },
+     data: {
++      backupCodes: symmetricEncrypt(JSON.stringify(backupCodes), process.env.CALENDSO_ENCRYPTION_KEY),
+       twoFactorEnabled: false,
+       twoFactorSecret: symmetricEncrypt(secret, process.env.CALENDSO_ENCRYPTION_KEY),
+     },
+@@ -70,5 +75,5 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
+   const keyUri = authenticator.keyuri(name, &quot;Cal&quot;, secret);
+   const dataUri = await qrcode.toDataURL(keyUri);
+ 
+-  return res.json({ secret, keyUri, dataUri });
++  return res.json({ secret, keyUri, dataUri, backupCodes });
+ }
+diff --git a/apps/web/pages/auth/login.tsx b/apps/web/pages/auth/login.tsx
+index 4847ceb..ca4e752 100644
+--- a/apps/web/pages/auth/login.tsx
++++ b/apps/web/pages/auth/login.tsx
+@@ -21,7 +21,7 @@ import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
+ import { collectPageParameters, telemetryEventTypes, useTelemetry } from &quot;@calcom/lib/telemetry&quot;;
+ import prisma from &quot;@calcom/prisma&quot;;
+ import { Alert, Button, EmailField, PasswordField } from &quot;@calcom/ui&quot;;
+-import { ArrowLeft } from &quot;@calcom/ui/components/icon&quot;;
++import { ArrowLeft, Lock } from &quot;@calcom/ui/components/icon&quot;;
+ 
+ import type { inferSSRProps } from &quot;@lib/types/inferSSRProps&quot;;
+ import type { WithNonceProps } from &quot;@lib/withNonce&quot;;
+@@ -29,6 +29,7 @@ import withNonce from &quot;@lib/withNonce&quot;;
+ 
+ import AddToHomescreen from &quot;@components/AddToHomescreen&quot;;
+ import PageWrapper from &quot;@components/PageWrapper&quot;;
++import BackupCode from &quot;@components/auth/BackupCode&quot;;
+ import TwoFactor from &quot;@components/auth/TwoFactor&quot;;
+ import AuthContainer from &quot;@components/ui/AuthContainer&quot;;
+ 
+@@ -39,6 +40,7 @@ interface LoginValues {
+   email: string;
+   password: string;
+   totpCode: string;
++  backupCode: string;
+   csrfToken: string;
+ }
+ export default function Login({
+@@ -65,6 +67,7 @@ export default function Login({
+   const methods = useForm&lt;LoginValues&gt;({ resolver: zodResolver(formSchema) });
+   const { register, formState } = methods;
+   const [twoFactorRequired, setTwoFactorRequired] = useState(!!totpEmail || false);
++  const [twoFactorLostAccess, setTwoFactorLostAccess] = useState(false);
+   const [errorMessage, setErrorMessage] = useState&lt;string | null&gt;(null);
+ 
+   const errorMessages: { [key: string]: string } = {
+@@ -98,15 +101,35 @@ export default function Login({
+   );
+ 
+   const TwoFactorFooter = (
+-    &lt;Button
+-      onClick={() =&gt; {
+-        setTwoFactorRequired(false);
+-        methods.setValue(&quot;totpCode&quot;, &quot;&quot;);
+-      }}
+-      StartIcon={ArrowLeft}
+-      color=&quot;minimal&quot;&gt;
+-      {t(&quot;go_back&quot;)}
+-    &lt;/Button&gt;
++    &lt;&gt;
++      &lt;Button
++        onClick={() =&gt; {
++          if (twoFactorLostAccess) {
++            setTwoFactorLostAccess(false);
++            methods.setValue(&quot;backupCode&quot;, &quot;&quot;);
++          } else {
++            setTwoFactorRequired(false);
++            methods.setValue(&quot;totpCode&quot;, &quot;&quot;);
++          }
++          setErrorMessage(null);
++        }}
++        StartIcon={ArrowLeft}
++        color=&quot;minimal&quot;&gt;
++        {t(&quot;go_back&quot;)}
++      &lt;/Button&gt;
++      {!twoFactorLostAccess ? (
++        &lt;Button
++          onClick={() =&gt; {
++            setTwoFactorLostAccess(true);
++            setErrorMessage(null);
++            methods.setValue(&quot;totpCode&quot;, &quot;&quot;);
++          }}
++          StartIcon={Lock}
++          color=&quot;minimal&quot;&gt;
++          {t(&quot;lost_access&quot;)}
++        &lt;/Button&gt;
++      ) : null}
++    &lt;/&gt;
+   );
+ 
+   const ExternalTotpFooter = (
+@@ -130,8 +153,9 @@ export default function Login({
+     if (!res) setErrorMessage(errorMessages[ErrorCode.InternalServerError]);
+     // we&#39;re logged in! let&#39;s do a hard refresh to the desired url
+     else if (!res.error) router.push(callbackUrl);
+-    // reveal two factor input if required
+     else if (res.error === ErrorCode.SecondFactorRequired) setTwoFactorRequired(true);
++    else if (res.error === ErrorCode.IncorrectBackupCode) setErrorMessage(t(&quot;incorrect_backup_code&quot;));
++    else if (res.error === ErrorCode.MissingBackupCodes) setErrorMessage(t(&quot;missing_backup_codes&quot;));
+     // fallback if error not found
+     else setErrorMessage(errorMessages[res.error] || t(&quot;something_went_wrong&quot;));
+   };
+@@ -194,7 +218,7 @@ export default function Login({
+                 &lt;/div&gt;
+               &lt;/div&gt;
+ 
+-              {twoFactorRequired &amp;&amp; &lt;TwoFactor center /&gt;}
++              {twoFactorRequired ? !twoFactorLostAccess ? &lt;TwoFactor center /&gt; : &lt;BackupCode center /&gt; : null}
+ 
+               {errorMessage &amp;&amp; &lt;Alert severity=&quot;error&quot; title={errorMessage} /&gt;}
+               &lt;Button
+diff --git a/apps/web/playwright/login.2fa.e2e.ts b/apps/web/playwright/login.2fa.e2e.ts
+index 5aff129..6b1e588 100644
+--- a/apps/web/playwright/login.2fa.e2e.ts
++++ b/apps/web/playwright/login.2fa.e2e.ts
+@@ -9,6 +9,8 @@ import { test } from &quot;./lib/fixtures&quot;;
+ 
+ test.describe.configure({ mode: &quot;parallel&quot; });
+ 
++// TODO: add more backup code tests, e.g. login + disabling 2fa with backup
++
+ // a test to logout requires both a succesfull login as logout, to prevent
+ // a doubling of tests failing on logout &amp; logout, we can group them.
+ test.describe(&quot;2FA Tests&quot;, async () =&gt; {
+@@ -45,6 +47,8 @@ test.describe(&quot;2FA Tests&quot;, async () =&gt; {
+         secret: secret!,
+       });
+ 
++      // FIXME: this passes even when switch is not checked, compare to test
++      // below which checks for data-state=&quot;checked&quot; and works as expected
+       await page.waitForSelector(`[data-testid=two-factor-switch]`);
+       await expect(page.locator(`[data-testid=two-factor-switch]`).isChecked()).toBeTruthy();
+ 
+@@ -103,6 +107,23 @@ test.describe(&quot;2FA Tests&quot;, async () =&gt; {
+       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+       await fillOtp({ page, secret: secret! });
+ 
++      // backup codes are now showing, so run a few tests
++
++      // click download button
++      const promise = page.waitForEvent(&quot;download&quot;);
++      await page.getByTestId(&quot;backup-codes-download&quot;).click();
++      const download = await promise;
++      expect(download.suggestedFilename()).toBe(&quot;cal-backup-codes.txt&quot;);
++      // TODO: check file content
++
++      // click copy button
++      await page.getByTestId(&quot;backup-codes-copy&quot;).click();
++      await page.getByTestId(&quot;toast-success&quot;).waitFor();
++      // TODO: check clipboard content
++
++      // close backup code dialog
++      await page.getByTestId(&quot;backup-codes-close&quot;).click();
++
+       await expect(page.locator(`[data-testid=two-factor-switch][data-state=&quot;checked&quot;]`)).toBeVisible();
+ 
+       return user;
+diff --git a/apps/web/public/static/locales/en/common.json b/apps/web/public/static/locales/en/common.json
+index 082de5a..a246e37 100644
+--- a/apps/web/public/static/locales/en/common.json
++++ b/apps/web/public/static/locales/en/common.json
+@@ -2010,6 +2010,13 @@
+   &quot;member_removed&quot;: &quot;Member removed&quot;,
+   &quot;my_availability&quot;: &quot;My Availability&quot;,
+   &quot;team_availability&quot;: &quot;Team Availability&quot;,
++  &quot;backup_code&quot;: &quot;Backup Code&quot;,
++  &quot;backup_codes&quot;: &quot;Backup Codes&quot;,
++  &quot;backup_code_instructions&quot;: &quot;Each backup code can be used exactly once to grant access without your authenticator.&quot;,
++  &quot;backup_codes_copied&quot;: &quot;Backup codes copied!&quot;,
++  &quot;incorrect_backup_code&quot;: &quot;Backup code is incorrect.&quot;,
++  &quot;lost_access&quot;: &quot;Lost access&quot;,
++  &quot;missing_backup_codes&quot;: &quot;No backup codes found. Please generate them in your settings.&quot;,
+   &quot;admin_org_notification_email_subject&quot;: &quot;New organization created: pending action&quot;,
+   &quot;hi_admin&quot;: &quot;Hi Administrator&quot;,
+   &quot;admin_org_notification_email_title&quot;: &quot;An organization requires DNS setup&quot;,
+diff --git a/packages/features/auth/lib/ErrorCode.ts b/packages/features/auth/lib/ErrorCode.ts
+index ae05472..c4f86af 100644
+--- a/packages/features/auth/lib/ErrorCode.ts
++++ b/packages/features/auth/lib/ErrorCode.ts
+@@ -8,6 +8,8 @@ export enum ErrorCode {
+   TwoFactorSetupRequired = &quot;two-factor-setup-required&quot;,
+   SecondFactorRequired = &quot;second-factor-required&quot;,
+   IncorrectTwoFactorCode = &quot;incorrect-two-factor-code&quot;,
++  IncorrectBackupCode = &quot;incorrect-backup-code&quot;,
++  MissingBackupCodes = &quot;missing-backup-codes&quot;,
+   IncorrectEmailVerificationCode = &quot;incorrect_email_verification_code&quot;,
+   InternalServerError = &quot;internal-server-error&quot;,
+   NewPasswordMatchesOld = &quot;new-password-matches-old&quot;,
+diff --git a/packages/features/auth/lib/next-auth-options.ts b/packages/features/auth/lib/next-auth-options.ts
+index 01d3aa6..7fd3ffb 100644
+--- a/packages/features/auth/lib/next-auth-options.ts
++++ b/packages/features/auth/lib/next-auth-options.ts
+@@ -11,7 +11,7 @@ import ImpersonationProvider from &quot;@calcom/features/ee/impersonation/lib/Imperso
+ import { clientSecretVerifier, hostedCal, isSAMLLoginEnabled } from &quot;@calcom/features/ee/sso/lib/saml&quot;;
+ import { checkRateLimitAndThrowError } from &quot;@calcom/lib/checkRateLimitAndThrowError&quot;;
+ import { IS_TEAM_BILLING_ENABLED, WEBAPP_URL } from &quot;@calcom/lib/constants&quot;;
+-import { symmetricDecrypt } from &quot;@calcom/lib/crypto&quot;;
++import { symmetricDecrypt, symmetricEncrypt } from &quot;@calcom/lib/crypto&quot;;
+ import { defaultCookies } from &quot;@calcom/lib/default-cookies&quot;;
+ import { isENVDev } from &quot;@calcom/lib/env&quot;;
+ import { randomString } from &quot;@calcom/lib/random&quot;;
+@@ -62,6 +62,7 @@ const providers: Provider[] = [
+       email: { label: &quot;Email Address&quot;, type: &quot;email&quot;, placeholder: &quot;john.doe@example.com&quot; },
+       password: { label: &quot;Password&quot;, type: &quot;password&quot;, placeholder: &quot;Your super secure password&quot; },
+       totpCode: { label: &quot;Two-factor Code&quot;, type: &quot;input&quot;, placeholder: &quot;Code from authenticator app&quot; },
++      backupCode: { label: &quot;Backup Code&quot;, type: &quot;input&quot;, placeholder: &quot;Two-factor backup code&quot; },
+     },
+     async authorize(credentials) {
+       if (!credentials) {
+@@ -85,6 +86,7 @@ const providers: Provider[] = [
+           organizationId: true,
+           twoFactorEnabled: true,
+           twoFactorSecret: true,
++          backupCodes: true,
+           locale: true,
+           organization: {
+             select: {
+@@ -126,7 +128,33 @@ const providers: Provider[] = [
+         }
+       }
+ 
+-      if (user.twoFactorEnabled) {
++      if (user.twoFactorEnabled &amp;&amp; credentials.backupCode) {
++        if (!process.env.CALENDSO_ENCRYPTION_KEY) {
++          console.error(&quot;Missing encryption key; cannot proceed with backup code login.&quot;);
++          throw new Error(ErrorCode.InternalServerError);
++        }
++
++        if (!user.backupCodes) throw new Error(ErrorCode.MissingBackupCodes);
++
++        const backupCodes = JSON.parse(
++          symmetricDecrypt(user.backupCodes, process.env.CALENDSO_ENCRYPTION_KEY)
++        );
++
++        // check if user-supplied code matches one
++        const index = backupCodes.indexOf(credentials.backupCode.replaceAll(&quot;-&quot;, &quot;&quot;));
++        if (index === -1) throw new Error(ErrorCode.IncorrectBackupCode);
++
++        // delete verified backup code and re-encrypt remaining
++        backupCodes[index] = null;
++        await prisma.user.update({
++          where: {
++            id: user.id,
++          },
++          data: {
++            backupCodes: symmetricEncrypt(JSON.stringify(backupCodes), process.env.CALENDSO_ENCRYPTION_KEY),
++          },
++        });
++      } else if (user.twoFactorEnabled) {
+         if (!credentials.totpCode) {
+           throw new Error(ErrorCode.SecondFactorRequired);
+         }
+diff --git a/packages/lib/test/builder.ts b/packages/lib/test/builder.ts
+index 20962a6..43c25e4 100644
+--- a/packages/lib/test/builder.ts
++++ b/packages/lib/test/builder.ts
+@@ -189,6 +189,7 @@ export const buildUser = &lt;T extends Partial&lt;UserPayload&gt;&gt;(user?: T): UserPayload
+     availability: [],
+     avatar: &quot;&quot;,
+     away: false,
++    backupCodes: null,
+     bio: null,
+     brandColor: &quot;#292929&quot;,
+     bufferTime: 0,
+diff --git a/packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql b/packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql
+new file mode 100644
+index 0000000..469f554
+--- /dev/null
++++ b/packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql
+@@ -0,0 +1,2 @@
++-- AlterTable
++ALTER TABLE &quot;users&quot; ADD COLUMN     &quot;backupCodes&quot; TEXT;
+diff --git a/packages/prisma/schema.prisma b/packages/prisma/schema.prisma
+index 7a4caa6..ec45c33 100644
+--- a/packages/prisma/schema.prisma
++++ b/packages/prisma/schema.prisma
+@@ -202,6 +202,7 @@ model User {
+   timeFormat          Int?                 @default(12)
+   twoFactorSecret     String?
+   twoFactorEnabled    Boolean              @default(false)
++  backupCodes         String?
+   identityProvider    IdentityProvider     @default(CAL)
+   identityProviderId  String?
+   availability        Availability[]
+diff --git a/packages/ui/components/form/inputs/Input.tsx b/packages/ui/components/form/inputs/Input.tsx
+index 5944b40..4f50cd9 100644
+--- a/packages/ui/components/form/inputs/Input.tsx
++++ b/packages/ui/components/form/inputs/Input.tsx
+@@ -44,7 +44,11 @@ export const PasswordField = forwardRef&lt;HTMLInputElement, InputFieldProps&gt;(funct
+         addOnFilled={false}
+         addOnSuffix={
+           &lt;Tooltip content={textLabel}&gt;
+-            &lt;button className=&quot;text-emphasis h-9&quot; type=&quot;button&quot; onClick={() =&gt; toggleIsPasswordVisible()}&gt;
++            &lt;button
++              className=&quot;text-emphasis h-9&quot;
++              tabIndex={-1}
++              type=&quot;button&quot;
++              onClick={() =&gt; toggleIsPasswordVisible()}&gt;
+               {isPasswordVisible ? (
+                 &lt;EyeOff className=&quot;h-4 stroke-[2.5px]&quot; /&gt;
+               ) : (</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit c23d1b4b83d436aa0b447027954b57e16d4fa217</td></tr><tr><td>04:21</td><td>Saved plan-v1 (3d44b279e561cd32034c5ca8fbd6fc5ed16a3c463701f399faeaff514b50df5e)</td></tr><tr><td>05:48</td><td>Round 1 finished: RETHINK, objections: 6, converged: false</td></tr><tr><td>10:26</td><td>Tie-break completed with 6 rulings (expected 6).</td></tr><tr><td>13:25</td><td>Saved changes-v2 (f477a50966a81334e031010718078816279dde93d8e7434280897d3e95b1e6dd)</td></tr><tr><td>13:25</td><td>Saved plan-v2 (d9637a28801e51b927f3e9205e2ac73903728b369093ba866299a6cdbc3f7e43)</td></tr><tr><td>14:31</td><td>Round 2 finished: SHIP WITH CHANGES, objections: 1, converged: false</td></tr><tr><td>14:31</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>14:31</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change introduces single-use Two-Factor Authentication (2FA) backup codes so users who lose access to their TOTP authenticator app can still sign in or disable 2FA. While the core happy path is wired, the diff contains critical defects in third-party IdP 2FA login, modal state management, input validation, accessibility, file-size compliance, and E2E test assertions that must be fixed before shipping.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Users with <code>twoFactorEnabled = true</code> (<code>packages/prisma/schema.prisma:204</code>) who lose their TOTP device are permanently locked out of their accounts and cannot disable 2FA without manual database intervention.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Add nullable <code>backupCodes</code> (<code>TEXT</code>) column to <code>users</code> (<code>packages/prisma/schema.prisma:205</code>, <code>packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql:2</code>).</li><li>Generate 10 random 10-character hex backup codes (5 bytes each) encrypted with <code>CALENDSO_ENCRYPTION_KEY</code> during <code>POST /api/auth/two-factor/totp/setup</code> (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:61-68</code>).</li><li>Display formatted (<code>XXXXX-XXXXX</code>) backup codes with Copy, Download (<code>cal-backup-codes.txt</code>), and Close actions after enabling 2FA (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:92-100,135,163,200-208,261-289</code>).</li><li>Allow backup code verification and single-use consumption (<code>backupCodes[index] = null</code>) during credential login (<code>packages/features/auth/lib/next-auth-options.ts:131-156</code>, <code>apps/web/pages/auth/login.tsx:103-133,157-158,221</code>).</li><li>Allow disabling 2FA using a backup code and clear <code>backupCodes: null</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:48-67,107</code>, <code>apps/web/components/settings/DisableTwoFactorModal.tsx:38-121</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Standalone regeneration of backup codes while 2FA remains enabled (requires disabling and re-enabling 2FA).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Enable 2FA &amp; Save Backup Codes</strong>: When enabling 2FA in <code>/settings/security/two-factor-auth</code>, the user confirms their password, scans the QR code, verifies a 6-digit TOTP code, and views/copies/downloads 10 single-use backup codes.</li><li><strong>Login via Backup Code</strong>: When prompted for 2FA at <code>/auth/login</code>, a user without their authenticator clicks &quot;Lost access&quot;, enters a <code>XXXXX-XXXXX</code> backup code, logs in, and that code is invalidated.</li><li><strong>Disable 2FA via Backup Code</strong>: In settings, a logged-in user clicks the 2FA switch, clicks &quot;Lost access&quot; in the disable modal, enters their password (if <code>CAL</code> IdP) and a backup code, and disables 2FA.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>Prioritization (WSJF)</strong>: High cost of delay (account lockout support burden) divided by small schema/auth scope.</li><li><strong>North Star</strong>: 100% self-service recovery rate for 2FA users holding valid backup codes.</li><li><strong>Guardrail Metrics</strong>: 0% regression in standard TOTP login success rate; 0 unauthorized 2FA bypasses.</li><li><strong>Instrumentation</strong>: Client login telemetry via <code>telemetryEventTypes.login</code> (<code>apps/web/pages/auth/login.tsx:147</code>).</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Pre-existing 2FA Users (<code>backupCodes = null</code>)</strong>: Existing 2FA users have <code>backupCodes: null</code>. Copy in <code>apps/web/public/static/locales/en/common.json:2019</code> tells them to &quot;generate them in your settings&quot;, but <code>setup.ts:42-44</code> blocks setup when <code>twoFactorEnabled</code> is true. <em>Mitigation</em>: Update error copy or instruct users to disable and re-enable 2FA.</li><li><strong>Third-Party IdP 2FA Lockout</strong>: <code>packages/features/auth/lib/next-auth-options.ts:113,117</code> checks <code>!credentials.totpCode</code> without checking <code>!credentials.backupCode</code>, and <code>apps/web/pages/auth/login.tsx:180</code> hides <code>TwoFactorFooter</code> (&quot;Lost access&quot;) when <code>totpEmail</code> is set. <em>Mitigation</em>: Permit <code>credentials.backupCode</code> alongside <code>credentials.totpCode</code> for third-party IdP 2FA flows and expose &quot;Lost access&quot; in <code>ExternalTotpFooter</code>.</li><li><strong>Brute-Force on Disable Endpoint</strong>: <code>apps/web/pages/api/auth/two-factor/totp/disable.ts</code> lacks rate limiting and throws raw <code>Error</code> on lines 51, 77, 82, 90 instead of returning HTTP 500 JSON. <em>Mitigation</em>: Add <code>checkRateLimitAndThrowError</code> and return JSON error responses.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><code>process.env.CALENDSO_ENCRYPTION_KEY</code> is a 32-byte key required by <code>symmetricEncrypt</code>/<code>symmetricDecrypt</code> (<code>packages/lib/crypto.ts:11,30</code>).</li><li>Backup codes are stored as an AES-256-CBC encrypted JSON array of 10 strings/nulls (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:68</code>).</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li>Commit: <code>c23d1b4b83d436aa0b447027954b57e16d4fa217</code> (16 files modified).</li><li>Auth &amp; 2FA endpoints: <code>packages/features/auth/lib/next-auth-options.ts</code>, <code>apps/web/pages/api/auth/two-factor/totp/{setup,enable,disable}.ts</code>.</li></ul>
+<h5>Unverified Claims</h5>
+<ol><li><code>apps/web/playwright/login.2fa.e2e.ts:12</code> (<code>// TODO: add more backup code tests, e.g. login + disabling 2fa with backup</code>): Claims backup code login and disable tests are deferred; must be verified by automated Playwright E2E tests before merge.</li><li><code>apps/web/playwright/login.2fa.e2e.ts:50-53</code> (<code>// FIXME: this passes even when switch is not checked</code>): <code>expect(page.locator(...).isChecked()).toBeTruthy()</code> evaluates a <code>Promise</code> object (always truthy) while the backup-code modal is still open (<code>onEnable</code> not yet called). Must close the backup codes modal and assert <code>[data-state=&quot;checked&quot;]</code>.</li><li><code>apps/web/playwright/login.2fa.e2e.ts:117,122</code> (<code>// TODO: check file content</code>, <code>// TODO: check clipboard content</code>): Download and clipboard contents are unverified; must assert 10 formatted codes in the downloaded stream/clipboard.</li><li><code>apps/web/public/static/locales/en/common.json:2019</code> (<code>&quot;No backup codes found. Please generate them in your settings.&quot;</code>): Claims users can generate backup codes in settings when <code>MissingBackupCodes</code> occurs, which <code>setup.ts:42-44</code> blocks when <code>twoFactorEnabled</code> is true.</li><li><code>apps/web/components/auth/BackupCode.tsx:22-24</code> (<code>minLength={10}</code>, <code>maxLength={11}</code>, <code>required</code>): Claims input length is validated, but <code>apps/web/pages/auth/login.tsx:188</code> sets <code>noValidate</code> on <code>&lt;form&gt;</code>, bypassing HTML5 validation and submitting empty <code>backupCode</code> as <code>SecondFactorRequired</code> with no error alert.</li></ol>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Setup &amp; Generation)</strong>: Given an authenticated <code>CAL</code> user with <code>twoFactorEnabled === false</code> and valid password, When <code>POST /api/auth/two-factor/totp/setup</code> is called, Then the server MUST generate 10 10-hex-character codes (<code>crypto.randomBytes(5).toString(&quot;hex&quot;)</code>), store <code>symmetricEncrypt(JSON.stringify(backupCodes), CALENDSO_ENCRYPTION_KEY)</code> in <code>user.backupCodes</code>, and return <code>backupCodes</code> in the HTTP 200 JSON payload (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:61-78</code>).</li><li><strong>FR-2 (Display, Copy, Download &amp; Modal Dismissal)</strong>: Given <code>POST /api/auth/two-factor/totp/enable</code> returns HTTP 200, When <code>EnableTwoFactorModal</code> transitions to <code>SetupStep.DisplayBackupCodes</code> (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:135</code>), Then it MUST display all 10 codes formatted as <code>XXXXX-XXXXX</code>, copy them on clicking <code>backup-codes-copy</code>, download <code>cal-backup-codes.txt</code> on clicking <code>backup-codes-download</code>, and invoke <code>onEnable()</code> + full state/form reset (including <code>URL.revokeObjectURL</code> and <code>form.reset()</code>) whether closed via <code>backup-codes-close</code> or dialog <code>onOpenChange</code>.</li><li><strong>FR-3 (Login with Backup Code)</strong>: Given a user with <code>twoFactorEnabled === true</code> (including third-party IdP <code>totpEmail</code> users), When submitting <code>credentials.backupCode</code> via <code>/auth/login</code>, Then <code>authorize</code> (<code>packages/features/auth/lib/next-auth-options.ts:113-156</code>) MUST validate <code>typeof credentials.backupCode === &quot;string&quot;</code>, decrypt <code>user.backupCodes</code>, match <code>credentials.backupCode.replaceAll(&quot;-&quot;, &quot;&quot;)</code>, set <code>backupCodes[index] = null</code>, persist the re-encrypted array, and authenticate the user; if unmatched or already <code>null</code>, it MUST throw <code>ErrorCode.IncorrectBackupCode</code>.</li><li><strong>FR-4 (Disable 2FA with Backup Code)</strong>: Given an authenticated user with <code>twoFactorEnabled === true</code>, When <code>POST /api/auth/two-factor/totp/disable</code> is called with valid password (if <code>CAL</code> IdP) and valid <code>req.body.backupCode</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:48-111</code>), Then the server MUST set <code>backupCodes: null</code>, <code>twoFactorEnabled: false</code>, and <code>twoFactorSecret: null</code>, and <code>DisableTwoFactorModal</code> MUST reset form and <code>twoFactorLostAccess</code> state on both cancel and close (<code>apps/web/components/settings/DisableTwoFactorModal.tsx:43-48,122</code>).</li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: <code>setup</code>, <code>disable</code>, and <code>authorize</code> backup code crypto/DB operations MUST complete in $p_{95} \le 150\text{ ms}$ (AES-256-CBC on $&lt;256\text{ B}$ payload).</li><li><strong>Security</strong>: Backup codes MUST carry 40 bits of entropy each (<code>crypto.randomBytes(5)</code>), be encrypted at rest with AES-256-CBC (<code>packages/lib/crypto.ts:3</code>), be single-use on login (<code>next-auth-options.ts:148</code>), and be wiped (<code>null</code>) when 2FA is disabled (<code>disable.ts:107</code>). <code>disable.ts</code> MUST enforce rate limiting via <code>checkRateLimitAndThrowError</code>.</li><li><strong>Accessibility (WCAG 2.2 AA)</strong>:<ul><li>Revert <code>tabIndex={-1}</code> on the password visibility toggle <code>&lt;button&gt;</code> in <code>packages/ui/components/form/inputs/Input.tsx:49</code> so keyboard users can toggle password visibility (WCAG 2.1.1).</li><li>Fix <code>apps/web/components/auth/BackupCode.tsx:13-26</code> so <code>&lt;TextField&gt;</code> uses a single properly associated <code>&lt;Label htmlFor=&quot;backup-code&quot;&gt;</code> instead of rendering a duplicate empty <code>&lt;label&gt;</code> (<code>packages/ui/components/form/inputs/TextField.tsx:87-100</code>).</li><li>Replace invalid nested <code>&lt;a download&gt;&lt;Button /&gt;&lt;/a &gt;</code> in <code>apps/web/components/settings/EnableTwoFactorModal.tsx:283-287</code> with <code>&lt;Button href={backupCodesUrl} download=&quot;cal-backup-codes.txt&quot;&gt;</code>.</li></ul></li><li><strong>i18n</strong>: All user-facing strings MUST use <code>useLocale()</code> keys defined in <code>apps/web/public/static/locales/en/common.json:2013-2019</code>.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li><code>user.twoFactorEnabled === false</code> MUST always null out <code>twoFactorSecret</code> and <code>backupCodes</code> upon disable (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:106-110</code>).</li><li>Encrypted secrets (<code>twoFactorSecret</code>, <code>backupCodes</code>) MUST never be returned by <code>meHandler</code> (<code>packages/trpc/server/routers/loggedInViewer/me.handler.ts:15-48</code>).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-00 Manifest &amp; S-01 Architecture §1–§2</strong>: Auth error codes live in <code>@calcom/features/auth/lib/ErrorCode</code> (<code>packages/features/auth/lib/ErrorCode.ts:11-12</code>). Shared backup-code verification logic MUST be extracted into <code>@calcom/features/auth</code> rather than duplicated across <code>next-auth-options.ts</code> and <code>disable.ts</code>.</li><li><strong>S-02 Coding Practices §1.1, §2, §3, §4.2, §6</strong>:<ul><li><strong>§2 (Functional Core / Imperative Shell) &amp; §3 (250-Line Limit)</strong>: <code>EnableTwoFactorModal.tsx</code> (297 lines), <code>login.tsx</code> (343 lines), and <code>next-auth-options.ts</code> (752 lines) exceed the 250-line limit. Extracting pure backup-code helper functions and splitting <code>BackupCodesStep</code> out of <code>EnableTwoFactorModal.tsx</code> brings <code>EnableTwoFactorModal.tsx</code> under 250 lines and isolates pure verification logic.</li><li><strong>§4.2 (Naming)</strong>: Rename default export in <code>apps/web/components/auth/BackupCode.tsx:7</code> from <code>TwoFactor</code> to <code>BackupCode</code>.</li><li><strong>§6 (Testing)</strong>: Complete E2E tests in <code>apps/web/playwright/login.2fa.e2e.ts</code> and unit tests for backup code verification.</li></ul></li><li><strong>S-03 Documentation §5</strong>: Remove unresolved <code>TODO</code>/<code>FIXME</code> comments in <code>apps/web/playwright/login.2fa.e2e.ts:12,50,117,122</code> by implementing the checks.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Privacy &amp; Data Minimization</strong>: Backup codes contain no PII and are deleted (<code>null</code>) upon 2FA disablement.</li></ul>
+<h5>Test Plan</h5>
+<ol><li><strong>Unit Tests</strong>: Test backup code formatting, hyphen stripping, match consumption (<code>backupCodes[index] = null</code>), reuse rejection (<code>IncorrectBackupCode</code>), and null array handling (<code>MissingBackupCodes</code>).</li><li><strong>E2E Tests (<code>apps/web/playwright/login.2fa.e2e.ts</code>)</strong>:<ul><li>Fix Test 1 (<code>lines 50-53</code>) to close the backup code modal (<code>backup-codes-close</code>) and assert <code>await expect(page.locator(&#39;[data-testid=two-factor-switch][data-state=&quot;checked&quot;]&#39;)).toBeVisible()</code>.</li><li>Verify downloaded <code>cal-backup-codes.txt</code> content matches 10 <code>XXXXX-XXXXX</code> codes (<code>line 117</code>).</li><li>Add E2E step logging in with a backup code, verifying that reusing the same backup code fails with <code>incorrect_backup_code</code>, and disabling 2FA with a second backup code (<code>line 12</code>).</li></ul></li></ol>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1, FR-2</td><td><code>apps/web/playwright/login.2fa.e2e.ts</code> (&quot;Enable 2FA&quot; step: download, copy, close, switch checked)</td></tr><tr><td>FR-3</td><td><code>apps/web/playwright/login.2fa.e2e.ts</code> (Login with backup code + reject reused code)</td></tr><tr><td>FR-4</td><td><code>apps/web/playwright/login.2fa.e2e.ts</code> (Disable 2FA using backup code)</td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Server logs missing <code>CALENDSO_ENCRYPTION_KEY</code> errors in <code>setup.ts:47</code>, <code>disable.ts:50</code>, and <code>next-auth-options.ts:133</code>. Ensure <code>disable.ts</code> returns HTTP 500 JSON <code>{ error: ErrorCode.InternalServerError }</code> instead of unhandled throws.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Migration Safety</strong>: <code>ALTER TABLE &quot;users&quot; ADD COLUMN &quot;backupCodes&quot; TEXT;</code> (<code>packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql:2</code>) is nullable and non-blocking in PostgreSQL.</li><li><strong>Rollback</strong>: Revert commit <code>c23d1b4b83d436aa0b447027954b57e16d4fa217</code>; the nullable <code>backupCodes</code> column is safely ignored by prior application code.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new third-party dependencies are added (<code>crypto</code> is Node.js built-in).</p>
+<h4>Executive Summary</h4>
+<p>This PR implements 2FA backup code generation, display/copy/download on setup, single-use login recovery, and 2FA disablement. However, it <strong>must not ship as-is</strong> until the following defects are resolved:</p>
+<ol><li><strong>Broken Test 1 &amp; Missing E2E Coverage (<code>apps/web/playwright/login.2fa.e2e.ts:12,50-53,117,122</code>)</strong>: Test 1 never closes the new backup-codes step (<code>onEnable</code> never fires) and passes only because <code>expect(locator.isChecked()).toBeTruthy()</code> asserts on an unawaited <code>Promise</code>; E2E tests for logging in and disabling 2FA with a backup code are left as <code>TODO</code>.</li><li><strong>Third-Party IdP 2FA Login Blocked (<code>packages/features/auth/lib/next-auth-options.ts:113,117</code>, <code>apps/web/pages/auth/login.tsx:180</code>)</strong>: OAuth/SAML users with 2FA cannot use backup codes because <code>authorize</code> rejects <code>!credentials.totpCode</code> and <code>ExternalTotpFooter</code> omits the &quot;Lost access&quot; toggle.</li><li><strong>Modal &amp; Form Bugs (<code>EnableTwoFactorModal.tsx:71-75,166,283</code>, <code>DisableTwoFactorModal.tsx:122</code>, <code>login.tsx:188</code>)</strong>: Closing <code>EnableTwoFactorModal</code> via backdrop/Escape after step 3 skips <code>onEnable()</code> and <code>form.reset()</code>; <code>login.tsx</code> <code>noValidate</code> allows empty backup code submission; <code>DisableTwoFactorModal</code> cancel does not reset state.</li><li><strong>Accessibility &amp; Standards (<code>Input.tsx:49</code>, <code>BackupCode.tsx:7,13-26</code>, <code>EnableTwoFactorModal.tsx</code>)</strong>: Revert <code>tabIndex={-1}</code> on <code>PasswordField</code> toggle, fix duplicate/unlinked <code>&lt;Label&gt;</code> and component name in <code>BackupCode.tsx</code>, avoid <code>&lt;a download&gt;&lt;Button /&gt;&lt;/a&gt;</code> nesting, and extract shared backup-code logic to satisfy S-02 §2–§3.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 6 open objections <span class="verdict bad">RETHINK</span></header><div class="md"><p>VERDICT: RETHINK OPEN OBJECTIONS: 6</p>
+<ol><li><strong>A backup code alone can log a user in, with no password (security defect; the draft misses it).</strong><ul><li><strong>Where:</strong> <code>packages/features/auth/lib/next-auth-options.ts:121</code> runs <code>if (user.password &amp;&amp; !credentials.totpCode)</code>. So the password is checked only when <code>totpCode</code> is empty.</li><li><strong>What the diff changes:</strong> the new branch at <code>:131</code> (<code>user.twoFactorEnabled &amp;&amp; credentials.backupCode</code>) runs before the TOTP branch and wins whenever <code>backupCode</code> is set.</li><li><strong>Attack:</strong> POST to the credentials callback with <code>email</code>, any non-empty <code>totpCode</code> (e.g. <code>&quot;x&quot;</code>), a valid <code>backupCode</code>, and no password. The password check at <code>:121</code> is skipped. The TOTP check is skipped because we are in the backup-code branch. Login succeeds on the backup code alone.</li><li><strong>Is it new?</strong> The password skip at <code>:121</code> already exists in the base (<code>git show 16f3134:…:118</code>). But before this change, skipping it still required a valid TOTP. This diff adds a new way past the password.</li><li><strong>The UI clearing <code>totpCode</code> does not protect us.</strong> <code>login.tsx</code> &quot;Lost access&quot; does call <code>methods.setValue(&quot;totpCode&quot;,&quot;&quot;)</code>, but an attacker can send the request directly.</li><li><strong>Required change:</strong> treat <code>backupCode</code> the same as <code>totpCode</code> when deciding whether to check the password. Either check the password whenever <code>credentials.backupCode</code> is set, or reject requests that send both <code>totpCode</code> and <code>backupCode</code>.</li><li><strong>Required test:</strong> a failing-first unit or integration test of <code>authorize</code>: <code>{totpCode:&quot;x&quot;, backupCode:&lt;valid&gt;, password:&quot;&quot;}</code> must be rejected.</li><li>The PRD should add this as an FR and as a Test Plan row.</li></ul></li><li><strong>The same backup code can be used twice by two logins sent at once, and saves can overwrite each other.</strong><ul><li><strong>Where:</strong> <code>next-auth-options.ts:139-156</code> reads, decrypts and searches the codes, then writes them back with an unconditional <code>prisma.user.update</code>. Nothing stops two requests overlapping.</li><li><strong>Effect:</strong> two concurrent logins with the same code both find it (index ≠ −1) and both succeed. Two concurrent logins with different codes each write their own copy, so the last write wins and the first code comes back to life.</li><li><strong>Why it matters:</strong> FR-3 and the NFR &quot;single-use on login&quot; cannot hold as written.</li><li><strong>Required change:</strong> make the update conditional on the old value, e.g. <code>updateMany({ where: { id, backupCodes: &lt;ciphertext read&gt; }, data })</code> and fail if <code>count === 0</code>, or use a transaction with row locking.</li><li><strong>Required test:</strong> a concurrency test that fires two <code>authorize</code> calls with the same code and expects exactly one success.</li></ul></li><li><strong>The third-party IdP backup-code scope in the draft (FR-3, Risks, Exec Summary #2) is not in the diff and the system cannot support it.</strong><ul><li><code>apps/web/pages/api/auth/two-factor/totp/setup.ts:34-36</code> returns <code>ThirdPartyIdentityProviderEnabled</code> for every non-<code>CAL</code> user. So a third-party IdP user can never get backup codes generated. Making the login path accept them would only ever hit <code>MissingBackupCodes</code>.</li><li>The <code>totpEmail</code> flow at <code>next-auth-options.ts:113-117</code> uses &quot;<code>totpCode</code> is present&quot; to mean &quot;password not required&quot;. Extending it to <code>backupCode</code> without fixing objection 1 would widen the bypass.</li><li><strong>Required change:</strong> take third-party IdP backup-code login out of FR-3 and the Executive Summary. Record it as a known limitation, not a defect to fix in this PR.</li></ul></li><li><strong>The draft&#39;s tests mostly don&#39;t exist, and the one existing test is broken.</strong><ul><li>The repo has no unit tests for <code>authorize</code>, <code>disable.ts</code> or <code>setup.ts</code>. I found no matching <code>*.test.ts</code> under <code>apps/web/test</code> or <code>packages/features/auth</code>.</li><li><code>apps/web/playwright/login.2fa.e2e.ts:52-53</code>: <code>expect(locator.isChecked()).toBeTruthy()</code> checks an un-awaited Promise, which is always truthy. Test 1 also never clicks <code>backup-codes-close</code>, so <code>onEnable</code> never runs. The diff&#39;s own FIXME at <code>:50-51</code> admits it.</li><li>The TODO at <code>:12</code> defers both backup-code login and disable-with-backup tests. Those are the core of the feature. Under the &quot;Fixed Means Tested&quot; standard, the PR cannot ship with them deferred.</li><li><strong>Required change:</strong> make the Test Plan concrete and fix these test levels:<ul><li><strong>Unit tests</strong> for the pure backup-code verifier: hyphen stripping, matching, consumption, reuse rejection, <code>null</code> stored codes, non-string input.</li><li><strong>Integration tests</strong> for <code>disable.ts</code>: <code>MissingBackupCodes</code>, <code>IncorrectBackupCode</code>, success clears all three columns.</li><li><strong>E2E tests</strong> for: login with a backup code, rejection of a reused code, and disable with a backup code.</li><li><strong>Test 1</strong> must be repaired as the draft describes.</li></ul></li><li>The FR-3 and FR-4 traceability rows currently point at tests that don&#39;t exist; mark them as &quot;to be written&quot;.</li></ul></li><li><strong><code>disable.ts</code> does not validate the backup-code input and lets exceptions escape as unhandled throws.</strong><ul><li><code>apps/web/pages/api/auth/two-factor/totp/disable.ts:61</code> calls <code>req.body.backupCode.replaceAll(...)</code> without checking the type. A JSON body such as <code>{&quot;backupCode&quot;:1}</code> or <code>{&quot;backupCode&quot;:[&quot;a&quot;]}</code> throws a <code>TypeError</code>, which becomes an unhandled 500.</li><li>The new branch at <code>:51</code> also uses <code>throw new Error(...)</code> instead of <code>res.status(500).json(...)</code>. The existing TOTP branch at <code>:77,:82,:90</code> does the same; the draft&#39;s line citations for this are correct.</li><li><code>next-auth-options.ts:144</code> has the same unguarded <code>replaceAll</code>. In practice NextAuth delivers strings there, so it is lower risk, but the shared helper should still validate.</li><li><strong>Required change:</strong> FR-4 must say: reject a non-string <code>backupCode</code> with a 400, and return JSON 500s. A test must pin this.</li><li>On rate limiting <code>disable.ts</code> (draft NFR): I agree it should be added. Note that <code>checkRateLimitAndThrowError</code> (<code>packages/lib/checkRateLimitAndThrowError.ts:15</code>) throws a <code>TRPCError</code>. That is not handled in a plain Next API route, so the PRD must say how it maps to a 429 response.</li></ul></li><li><strong>Closing the Enable modal with Escape or a backdrop click after enabling leaves stale state.</strong><ul><li><code>apps/web/pages/settings/security/two-factor-auth.tsx:64</code> wires <code>onOpenChange</code> to just toggle the modal. It never calls <code>onEnable</code>, so <code>utils.viewer.me.invalidate()</code> (<code>:67</code>) is skipped.</li><li>The server has already set <code>twoFactorEnabled=true</code>, but the switch stays unchecked. The modal component stays mounted at <code>SetupStep.DisplayBackupCodes</code>, because <code>resetState</code> (<code>EnableTwoFactorModal.tsx:71-75</code>) only runs from the buttons. Reopening the modal shows the old codes.</li><li>The draft&#39;s FR-2 already requires reset on <code>onOpenChange</code>; I confirm the defect. FR-2 also needs a testable check: after Escape on the backup-codes step, the switch shows <code>data-state=&quot;checked&quot;</code>.</li></ul></li></ol>
+<p><strong>Corrections to the draft (no objection count):</strong></p>
+<ul><li>&quot;Revert commit <code>c23d1b4…</code>&quot; is not a safe rollback once the migration has run on its own. Reverting removes <code>backupCodes</code> from <code>schema.prisma</code>, but the column stays in the database. That is harmless for Prisma reads, but a <code>migrate dev</code> shadow-DB diff would then propose dropping it. The rollback section must say: keep the column, revert the app code only, and never ship a down-migration in the same step.</li><li>The draft says the &quot;Lost access&quot; button is hidden for <code>totpEmail</code> users (<code>login.tsx:180-182</code>). That is accurate, but per objection 3 it is a non-goal, not a defect.</li><li>There is a second, unmodified copy of the 2FA UI in <code>apps/web/components/security/{Enable,Disable}TwoFactorModal.tsx</code>; <code>DisableTwoFactorModal.tsx:38</code> there still calls <code>disable(password, totpCode)</code>. I found no file importing <code>TwoFactorAuthSection</code> outside its own folder, so it looks unused. The PRD should either declare it out of scope or delete it. It is not a runtime break, because the server treats a missing <code>backupCode</code> as the TOTP path.</li><li>The NFR &quot;p95 ≤ 150 ms&quot; says nothing about how it is measured. Name the measurement, or drop it.</li><li>The draft&#39;s accessibility, naming and file-size points are correct:<ul><li><code>BackupCode.tsx:7</code> exports a function named <code>TwoFactor</code>.</li><li><code>Input.tsx</code> adds <code>tabIndex={-1}</code>.</li><li>Line counts verified with <code>wc -l</code>: <code>EnableTwoFactorModal.tsx</code> 297, <code>login.tsx</code> 343, <code>next-auth-options.ts</code> 752. None has a justification comment.</li></ul></li></ul>
+<p>Under the quick profile these are style issues, not blocking objections. The exceptions are the <code>tabIndex</code> change, which takes away keyboard access to the existing password-visibility toggle and should be reverted, and pulling out the shared verifier (02 Coding Practices §2). The unit tests in objection 4 need that verifier.</p>
+<p><strong>Not checked:</strong></p>
+<ul><li>Typecheck, lint and tests: none were run. No <code>node_modules</code> is installed in this read-only checkout, so I cannot tell whether <code>useState([])</code> in <code>EnableTwoFactorModal.tsx:64</code> passes <code>tsc</code> when <code>.map(formatBackupCode)</code> is called on it.</li><li>Behaviour in a real browser: the <code>&lt;a download&gt;</code> + <code>Button</code> nesting, the clipboard permission in Playwright, and <code>noValidate</code> with an empty <code>backupCode</code>. I read <code>login.tsx:188</code>, but did not exercise it.</li><li>The <code>rateLimit</code> implementation and how rate-limit errors surface through NextAuth.</li><li>The <code>meHandler</code> select (the draft&#39;s invariant about <code>packages/trpc/.../me.handler.ts</code>).</li><li>Non-English locale files.</li><li>Whether the migration applies cleanly against a live Postgres.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ol><li><strong>Objection 1 &amp; Ruling 1 (MEASURE → STANDS — No-password login bypass via <code>totpCode</code> + <code>backupCode</code>)</strong>: Measured <code>authorize({ email, password: &quot;&quot;, totpCode: &quot;x&quot;, backupCode: &lt;valid unused&gt; })</code> against <code>packages/features/auth/lib/next-auth-options.ts:113-214</code>. Because <code>credentials.totpCode</code> (<code>&quot;x&quot;</code>) is truthy, <code>if (user.password &amp;&amp; !credentials.totpCode)</code> (<code>:121</code>) skips <code>verifyPassword</code> (<code>:125</code>), while <code>if (user.twoFactorEnabled &amp;&amp; credentials.backupCode)</code> (<code>:131</code>) executes before <code>else if (user.twoFactorEnabled)</code> (<code>:157</code>), consumes the backup code (<code>:148-156</code>), and returns an authenticated session (<code>:205-214</code>). Adopted in <strong>FR-3</strong>, <strong>Non-Functional Requirements (Security)</strong>, and <strong>Test Plan</strong>: <code>authorize</code> MUST verify <code>user.password</code> before backup-code decryption/consumption whenever <code>credentials.backupCode</code> is present (and reject requests supplying both <code>totpCode</code> and <code>backupCode</code>), pinned by an integration test verifying <code>{ password: &quot;&quot;, totpCode: &quot;x&quot;, backupCode: &lt;valid unused&gt; }</code> is rejected without consuming the code.</li><li><strong>Objection 2 &amp; Ruling 2 (STANDS — Concurrent backup-code reuse and lost updates)</strong>: Adopted in <strong>FR-3</strong>, <strong>Non-Functional Requirements (Security)</strong>, and <strong>Test Plan</strong>. <code>packages/features/auth/lib/next-auth-options.ts:149-156</code> MUST replace the unconditional <code>prisma.user.update</code> with a conditional compare-and-swap (<code>prisma.user.updateMany({ where: { id: user.id, backupCodes: user.backupCodes }, data: { backupCodes: reEncrypted } })</code>) and throw <code>ErrorCode.IncorrectBackupCode</code> when <code>count === 0</code>, verified by a two-call concurrency test where exactly one call succeeds.</li><li><strong>Objection 3 &amp; Ruling 3 (STANDS — Third-party IdP backup-code login out of scope)</strong>: Adopted. Because <code>apps/web/pages/api/auth/two-factor/totp/setup.ts:34-36</code> restricts 2FA setup to <code>IdentityProvider.CAL</code>, third-party IdP backup-code recovery is removed from <strong>FR-3</strong> and the <strong>Executive Summary</strong> and documented as a known limitation in <strong>Solution &amp; Scope</strong>, <strong>Risks &amp; Mitigations</strong>, and <strong>Key Assumptions &amp; Chief Architect Rulings</strong> (alongside the unused <code>apps/web/components/security/{Enable,Disable}TwoFactorModal.tsx</code>).</li><li><strong>Objection 4 &amp; Ruling 4 (STANDS — Missing unit/integration/E2E tests and broken Test 1 Promise check)</strong>: Adopted in <strong>Test Plan</strong> and <strong>Traceability</strong>. Specified unit tests for the extracted pure verifier, integration tests for <code>authorize</code> and <code>disable.ts</code>, repair of Test 1 in <code>apps/web/playwright/login.2fa.e2e.ts:50-53</code>, and E2E tests for Escape dismissal, backup-code login, reuse rejection, and 2FA disablement, with explicit <code>[to be written]</code> / <code>[to be fixed]</code> markers in <strong>Traceability</strong>.</li><li><strong>Objection 5 &amp; Ruling 5 (STANDS — <code>disable.ts</code> input validation, JSON 500s, and HTTP 429 rate limiting)</strong>: Adopted in <strong>FR-4</strong>, <strong>Non-Functional Requirements (Security)</strong>, <strong>Observability &amp; Operability</strong>, and <strong>Test Plan</strong>. <code>apps/web/pages/api/auth/two-factor/totp/disable.ts</code> MUST return HTTP 400 JSON when <code>req.body.backupCode</code> is non-string (<code>:61</code>), catch <code>checkRateLimitAndThrowError</code> <code>TRPCError</code> (<code>TOO_MANY_REQUESTS</code>) to return HTTP 429 JSON, and replace raw <code>throw new Error(ErrorCode.InternalServerError)</code> (<code>:51,77,82,90</code>) with HTTP 500 JSON <code>{ error: ErrorCode.InternalServerError }</code>.</li><li><strong>Objection 6 &amp; Ruling 6 (STANDS — Escape/backdrop dismissal on <code>DisplayBackupCodes</code> leaves stale state)</strong>: Adopted in <strong>FR-2</strong> and <strong>Test Plan</strong>. Dismissing <code>EnableTwoFactorModal</code> via Escape or backdrop click (<code>onOpenChange(false)</code>) during <code>SetupStep.DisplayBackupCodes</code> (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:166</code>, <code>apps/web/pages/settings/security/two-factor-auth.tsx:64</code>) MUST invoke <code>onEnable()</code> and <code>resetState()</code> (clearing <code>backupCodes</code>, revoking <code>backupCodesUrl</code>, and resetting <code>form</code>), verified by an E2E test pressing Escape and asserting <code>[data-testid=two-factor-switch][data-state=&quot;checked&quot;]</code> and a clean modal on reopen.</li><li><strong>Additional Corrections</strong>: Adopted in <strong>Rollout, Flagging &amp; Rollback</strong> (revert app code only while keeping <code>users.backupCodes</code> in DB/<code>schema.prisma</code> to avoid destructive shadow-DB diffs), <strong>Solution &amp; Scope</strong> (<code>apps/web/components/security/*</code> declared out of scope), and <strong>Non-Functional Requirements</strong> (replaced unmeasured latency target with a deterministic <code>&lt;= 2</code> Prisma query budget).</li></ol></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change adds single-use Two-Factor Authentication (2FA) backup codes for <code>CAL</code> identity-provider accounts so users who lose their TOTP authenticator can sign in or disable 2FA. The PR must not ship as-is due to a password-bypass flaw when <code>totpCode</code> and <code>backupCode</code> are submitted together, non-atomic backup-code consumption, unhandled 500/type errors in <code>disable.ts</code>, stale modal state on Escape/backdrop dismissal, and incomplete/broken automated tests.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Users with <code>twoFactorEnabled = true</code> (<code>packages/prisma/schema.prisma:204</code>) who lose their TOTP device cannot sign in or disable 2FA without database intervention.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Add nullable <code>backupCodes</code> (<code>TEXT</code>) column to <code>users</code> (<code>packages/prisma/schema.prisma:205</code>, <code>packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql:2</code>).</li><li>Generate 10 10-character hex backup codes (<code>crypto.randomBytes(5).toString(&quot;hex&quot;)</code>) encrypted with <code>CALENDSO_ENCRYPTION_KEY</code> in <code>POST /api/auth/two-factor/totp/setup</code> (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:61-68</code>).</li><li>Display formatted (<code>XXXXX-XXXXX</code>) codes with Copy, Download (<code>cal-backup-codes.txt</code>), and Close actions after enabling 2FA (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:92-100,135,163,200-208,261-289</code>).</li><li>Verify and atomically consume a single backup code during <code>CAL</code> credential login (<code>packages/features/auth/lib/next-auth-options.ts:121-156</code>, <code>apps/web/pages/auth/login.tsx:103-133,157-158,221</code>).</li><li>Allow disabling 2FA with a backup code and clear <code>backupCodes: null</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:48-67,107</code>, <code>apps/web/components/settings/DisableTwoFactorModal.tsx:38-121</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Regenerating backup codes without disabling and re-enabling 2FA.</li><li>Third-party IdP (<code>GOOGLE</code>/<code>SAML</code>) backup-code setup or login (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:34-36</code> blocks non-<code>CAL</code> setup).</li><li>Unreferenced legacy modals in <code>apps/web/components/security/{Enable,Disable}TwoFactorModal.tsx</code>.</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Enable 2FA &amp; Save Backup Codes</strong>: User confirms password, scans QR code, enters TOTP code, and views/copies/downloads 10 backup codes.</li><li><strong>Login via Backup Code</strong>: At <code>/auth/login</code>, user enters email and password, clicks &quot;Lost access&quot; on the 2FA prompt, submits a <code>XXXXX-XXXXX</code> backup code, and signs in while that code is invalidated.</li><li><strong>Disable 2FA via Backup Code</strong>: In <code>/settings/security/two-factor-auth</code>, user toggles 2FA off, clicks &quot;Lost access&quot;, enters password and a backup code, and disables 2FA.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>Prioritization (WSJF)</strong>: High lockout support cost divided by small auth/schema change.</li><li><strong>North Star</strong>: 100% self-service recovery for <code>CAL</code> 2FA users holding a valid unused backup code.</li><li><strong>Guardrail Metrics</strong>: 0 password-check bypasses; 0 concurrent double-uses of a backup code; 0 regressions in TOTP login.</li><li><strong>Instrumentation</strong>: Client login telemetry via <code>telemetryEventTypes.login</code> (<code>apps/web/pages/auth/login.tsx:147</code>).</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Pre-existing 2FA Users (<code>backupCodes = null</code>)</strong>: <code>apps/web/public/static/locales/en/common.json:2019</code> instructs users with <code>MissingBackupCodes</code> to generate them in settings, which <code>setup.ts:42-44</code> blocks while 2FA is active. <em>Mitigation</em>: Update copy to instruct users to disable and re-enable 2FA in settings.</li><li><strong>Third-Party IdP Limitation</strong>: Non-<code>CAL</code> users cannot run <code>setup.ts:34-36</code>. <em>Mitigation</em>: Document as a known limitation; do not weaken <code>next-auth-options.ts:113-117</code>.</li><li><strong>Brute-Force &amp; Unhandled Errors on <code>disable.ts</code></strong>: <code>disable.ts</code> lacks rate limiting and throws raw errors (<code>:51,77,82,90</code>) or <code>TypeError</code> on non-string <code>backupCode</code> (<code>:61</code>). <em>Mitigation</em>: Enforce rate limiting returning HTTP 429 JSON, validate string input (HTTP 400), and return HTTP 500 JSON.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling 1 (Measured — STANDS)</strong>: Calling <code>authorize({ password: &quot;&quot;, totpCode: &quot;x&quot;, backupCode: &lt;valid unused&gt; })</code> bypasses <code>verifyPassword</code> at <code>next-auth-options.ts:121</code> (<code>!credentials.totpCode</code> is false) and logs in via <code>:131-156</code>. Password verification MUST precede backup-code verification/consumption.</li><li><strong>Ruling 2 (STANDS)</strong>: Backup-code consumption in <code>next-auth-options.ts:149-156</code> MUST use a conditional write matching the ciphertext read so concurrent requests cannot reuse a code or overwrite updates.</li><li><strong>Ruling 3 (STANDS)</strong>: Third-party IdP backup-code login is out of scope and recorded as a known limitation.</li><li><strong>Ruling 4 (STANDS)</strong>: Pure verifier unit tests, <code>disable.ts</code> integration tests, Test 1 fix, and E2E login/reuse/disable tests are mandatory before shipping.</li><li><strong>Ruling 5 (STANDS)</strong>: <code>disable.ts</code> MUST return HTTP 400 JSON for non-string <code>backupCode</code>, HTTP 429 JSON on rate-limit errors, and HTTP 500 JSON on missing <code>CALENDSO_ENCRYPTION_KEY</code>.</li><li><strong>Ruling 6 (STANDS)</strong>: Dismissing <code>EnableTwoFactorModal</code> on <code>DisplayBackupCodes</code> via Escape/backdrop MUST trigger <code>onEnable()</code> and reset modal state.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li>Commit <code>c23d1b4b83d436aa0b447027954b57e16d4fa217</code> (16 modified files).</li><li>Auth/2FA handlers: <code>packages/features/auth/lib/next-auth-options.ts</code>, <code>apps/web/pages/api/auth/two-factor/totp/{setup,enable,disable}.ts</code>.</li></ul>
+<h5>Unverified Claims</h5>
+<ol><li><code>apps/web/playwright/login.2fa.e2e.ts:12</code> (<code>// TODO: add more backup code tests, e.g. login + disabling 2fa with backup</code>): Deferred core E2E coverage; must be implemented before merge.</li><li><code>apps/web/playwright/login.2fa.e2e.ts:50-53</code> (<code>// FIXME: this passes even when switch is not checked</code>): <code>expect(page.locator(...).isChecked()).toBeTruthy()</code> asserts on an unawaited <code>Promise</code> while the backup-codes modal remains open.</li><li><code>apps/web/playwright/login.2fa.e2e.ts:117,122</code> (<code>// TODO: check file content</code>, <code>// TODO: check clipboard content</code>): Download and clipboard contents are unverified; must assert 10 formatted codes.</li><li><code>apps/web/public/static/locales/en/common.json:2019</code>: Claims users can generate missing backup codes in settings, which <code>setup.ts:42-44</code> blocks unless 2FA is disabled and re-enabled.</li><li><code>apps/web/components/auth/BackupCode.tsx:22-24</code> (<code>minLength={10}</code>, <code>maxLength={11}</code>, <code>required</code>): Bypassed on <code>/auth/login</code> because <code>apps/web/pages/auth/login.tsx:188</code> sets <code>noValidate</code>.</li></ol>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Setup)</strong>: Given an authenticated <code>CAL</code> user with <code>twoFactorEnabled === false</code> and valid password, When <code>POST /api/auth/two-factor/totp/setup</code> is called, Then the server MUST generate 10 10-hex-character codes (<code>crypto.randomBytes(5).toString(&quot;hex&quot;)</code>), store <code>symmetricEncrypt(JSON.stringify(backupCodes), CALENDSO_ENCRYPTION_KEY)</code> in <code>user.backupCodes</code>, and return <code>backupCodes</code> in HTTP 200 JSON (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:61-78</code>).</li><li><strong>FR-2 (Display &amp; Dismissal)</strong>: Given <code>POST /api/auth/two-factor/totp/enable</code> returns HTTP 200, When <code>EnableTwoFactorModal</code> enters <code>SetupStep.DisplayBackupCodes</code> (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:135</code>), Then it MUST render 10 <code>XXXXX-XXXXX</code> codes, copy them on <code>backup-codes-copy</code>, download <code>cal-backup-codes.txt</code> on <code>backup-codes-download</code>, and when dismissed via <code>backup-codes-close</code>, Escape, or backdrop (<code>onOpenChange(false)</code>), it MUST call <code>onEnable()</code>, clear <code>backupCodes</code>, revoke <code>backupCodesUrl</code>, reset <code>form</code>, and return to <code>SetupStep.ConfirmPassword</code>.</li><li><strong>FR-3 (Atomic Login &amp; Password Guard)</strong>: Given a <code>CAL</code> user with <code>twoFactorEnabled === true</code>, When <code>authorize</code> (<code>packages/features/auth/lib/next-auth-options.ts:121-156</code>) receives <code>credentials.backupCode</code>, Then it MUST: (a) reject if <code>credentials.totpCode</code> is also non-empty or verify <code>verifyPassword(credentials.password, user.password)</code> before touching <code>user.backupCodes</code>; (b) validate <code>typeof credentials.backupCode === &quot;string&quot;</code>; (c) decrypt <code>user.backupCodes</code>, match <code>credentials.backupCode.replaceAll(&quot;-&quot;, &quot;&quot;)</code>, and set <code>backupCodes[index] = null</code>; and (d) execute <code>prisma.user.updateMany({ where: { id: user.id, backupCodes: user.backupCodes }, data: { backupCodes: reEncrypted } })</code>, throwing <code>ErrorCode.IncorrectBackupCode</code> if <code>index === -1</code> or <code>updateMany.count === 0</code>.</li><li><strong>FR-4 (Disable 2FA)</strong>: Given an authenticated user with <code>twoFactorEnabled === true</code>, When <code>POST /api/auth/two-factor/totp/disable</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:48-113</code>) is called, Then it MUST enforce rate limiting via <code>checkRateLimitAndThrowError</code> (catching <code>TRPCError</code> <code>TOO_MANY_REQUESTS</code> to return HTTP 429 JSON), return HTTP 400 JSON <code>{ error: ErrorCode.IncorrectBackupCode }</code> if <code>req.body.backupCode</code> is present and not a matching string, return HTTP 500 JSON <code>{ error: ErrorCode.InternalServerError }</code> if <code>CALENDSO_ENCRYPTION_KEY</code> is missing, and on valid backup code set <code>backupCodes: null</code>, <code>twoFactorEnabled: false</code>, and <code>twoFactorSecret: null</code>. <code>DisableTwoFactorModal</code> (<code>apps/web/components/settings/DisableTwoFactorModal.tsx:43-48,122</code>) MUST reset form and <code>twoFactorLostAccess</code> on cancel/close.</li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: <code>authorize</code> and <code>disable</code> backup-code paths MUST execute at most 2 Prisma queries (<code>findUnique</code> + conditional <code>updateMany</code>/<code>update</code>).</li><li><strong>Security</strong>: Backup codes MUST have 40 bits entropy (<code>crypto.randomBytes(5)</code>), be AES-256-CBC encrypted at rest (<code>packages/lib/crypto.ts:3</code>), require password verification before consumption (<code>next-auth-options.ts:121</code>), be consumed via atomic compare-and-swap (<code>next-auth-options.ts:149</code>), and be rate-limited on both login and <code>disable.ts</code>.</li><li><strong>Accessibility (WCAG 2.2 AA)</strong>: Revert <code>tabIndex={-1}</code> in <code>packages/ui/components/form/inputs/Input.tsx:49</code>; pass <code>label={t(&quot;backup_code&quot;)}</code> directly to <code>&lt;TextField&gt;</code> in <code>apps/web/components/auth/BackupCode.tsx:13-26</code> instead of rendering a duplicate unlinked <code>&lt;label&gt;</code>; use <code>&lt;Button href={backupCodesUrl} download=&quot;cal-backup-codes.txt&quot;&gt;</code> in <code>apps/web/components/settings/EnableTwoFactorModal.tsx:283-287</code>.</li><li><strong>i18n</strong>: All strings MUST use <code>useLocale()</code> keys in <code>apps/web/public/static/locales/en/common.json:2013-2019</code>.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Disabling 2FA MUST set <code>twoFactorEnabled: false</code>, <code>twoFactorSecret: null</code>, and <code>backupCodes: null</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:106-110</code>).</li><li><code>packages/trpc/server/routers/loggedInViewer/me.handler.ts:15-48</code> MUST never select <code>twoFactorSecret</code> or <code>backupCodes</code>.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-01 Architecture §2 &amp; S-02 Coding Practices §2–§3</strong>: Extract pure backup-code formatting/verification helpers into <code>packages/features/auth/lib/backupCodes.ts</code> (Functional Core) consumed by <code>next-auth-options.ts</code> and <code>disable.ts</code>, and extract <code>BackupCodesStep</code> from <code>EnableTwoFactorModal.tsx</code> (297 lines) to stay under the 250-line limit.</li><li><strong>S-02 §4.2 &amp; §5</strong>: Rename <code>TwoFactor</code> export in <code>apps/web/components/auth/BackupCode.tsx:7</code> to <code>BackupCode</code>; return structured JSON errors in <code>disable.ts</code>.</li><li><strong>S-03 Documentation §5</strong>: Resolve all <code>TODO</code>/<code>FIXME</code> comments in <code>apps/web/playwright/login.2fa.e2e.ts:12,50,117,122</code>.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Privacy</strong>: Backup codes contain no PII and are wiped (<code>null</code>) when 2FA is disabled.</li></ul>
+<h5>Test Plan</h5>
+<ol><li><strong>Unit (<code>packages/features/auth/lib/backupCodes.test.ts</code> <code>[to be written]</code>)</strong>: Hyphen stripping, valid match consumption (<code>backupCodes[index] = null</code>), reuse rejection (<code>null</code> slot), <code>MissingBackupCodes</code> on <code>null</code> cipher, and non-string input rejection.</li><li><strong>Integration (<code>packages/features/auth/lib/next-auth-options.test.ts</code> &amp; <code>apps/web/pages/api/auth/two-factor/totp/disable.test.ts</code> <code>[to be written]</code>)</strong>:<ul><li><code>authorize({ password: &quot;&quot;, totpCode: &quot;x&quot;, backupCode: &lt;valid&gt; })</code> rejects with <code>IncorrectEmailPassword</code> and leaves the backup code unconsumed.</li><li>Two concurrent <code>authorize</code> calls with the same valid backup code result in exactly 1 success and 1 <code>IncorrectBackupCode</code>.</li><li><code>disable.ts</code> returns HTTP 400 on <code>{&quot;backupCode&quot;: 1}</code>, <code>MissingBackupCodes</code>, and <code>IncorrectBackupCode</code>; HTTP 429 when rate-limited; HTTP 500 JSON when <code>CALENDSO_ENCRYPTION_KEY</code> is unset; HTTP 200 clearing <code>backupCodes</code>, <code>twoFactorEnabled</code>, and <code>twoFactorSecret</code>.</li></ul></li><li><strong>E2E (<code>apps/web/playwright/login.2fa.e2e.ts</code> <code>[to be fixed / to be written]</code>)</strong>:<ul><li>Fix Test 1 (<code>:50-53</code>) to close the backup-codes modal and assert <code>expect(page.locator(&#39;[data-testid=two-factor-switch][data-state=&quot;checked&quot;]&#39;)).toBeVisible()</code>.</li><li>Verify pressing <code>Escape</code> on <code>DisplayBackupCodes</code> shows <code>[data-testid=two-factor-switch][data-state=&quot;checked&quot;]</code> and reopening starts at password confirmation with prior codes cleared.</li><li>Assert downloaded <code>cal-backup-codes.txt</code> and copied clipboard text contain 10 <code>XXXXX-XXXXX</code> codes (<code>:117,122</code>).</li><li>Log in with a backup code, assert reusing that code fails with <code>incorrect_backup_code</code>, and disable 2FA with a second backup code (<code>:12</code>).</li></ul></li></ol>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1, FR-2</td><td><code>apps/web/playwright/login.2fa.e2e.ts</code> <code>[to be fixed / to be written]</code> (Enable 2FA, download/copy assertions, Close &amp; Escape state reset)</td></tr><tr><td>FR-3</td><td><code>packages/features/auth/lib/backupCodes.test.ts</code> <code>[to be written]</code>, <code>packages/features/auth/lib/next-auth-options.test.ts</code> <code>[to be written]</code>, <code>apps/web/playwright/login.2fa.e2e.ts</code> <code>[to be written]</code></td></tr><tr><td>FR-4</td><td><code>apps/web/pages/api/auth/two-factor/totp/disable.test.ts</code> <code>[to be written]</code>, <code>apps/web/playwright/login.2fa.e2e.ts</code> <code>[to be written]</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Log missing <code>CALENDSO_ENCRYPTION_KEY</code> (<code>setup.ts:47</code>, <code>disable.ts:50</code>, <code>next-auth-options.ts:133</code>) and return HTTP 500 JSON <code>{ error: ErrorCode.InternalServerError }</code> in <code>disable.ts</code>.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Migration</strong>: <code>ALTER TABLE &quot;users&quot; ADD COLUMN &quot;backupCodes&quot; TEXT;</code> (<code>packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql:2</code>) is nullable and non-locking.</li><li><strong>Rollback</strong>: Revert application code changes while keeping the nullable <code>backupCodes</code> column in PostgreSQL and <code>packages/prisma/schema.prisma:205</code> (never ship a destructive down-migration in the same step).</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new third-party dependencies are added (<code>crypto</code> is built into Node.js).</p>
+<h4>Executive Summary</h4>
+<p>This change adds 2FA backup code generation, display/copy/download, login recovery, and 2FA disablement for <code>CAL</code> users, but <strong>must not ship as-is</strong> until six blocking defects are fixed:</p>
+<ol><li><strong>Password Bypass on Backup-Code Login (<code>packages/features/auth/lib/next-auth-options.ts:121,131</code>)</strong>: Submitting <code>totpCode: &quot;x&quot;</code> alongside a valid <code>backupCode</code> skips <code>verifyPassword</code> and logs in without a password.</li><li><strong>Non-Atomic Backup-Code Consumption (<code>next-auth-options.ts:149-156</code>)</strong>: Unconditional <code>prisma.user.update</code> allows concurrent requests to reuse the same backup code or overwrite consumed codes; must use conditional <code>updateMany</code> compare-and-swap.</li><li><strong>Unhandled Errors &amp; Missing Validation in <code>disable.ts</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:51,61,77,82,90</code>)</strong>: Non-string <code>backupCode</code> throws <code>TypeError</code>, missing encryption keys throw unhandled errors instead of HTTP 500 JSON, and rate limiting (<code>HTTP 429</code>) is missing.</li><li><strong>Stale Enable Modal State on Escape/Backdrop (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:166</code>, <code>two-factor-auth.tsx:64</code>)</strong>: Dismissing the backup-codes step via Escape/backdrop leaves the 2FA switch unchecked and retains old codes in component state.</li><li><strong>Broken &amp; Missing Tests (<code>apps/web/playwright/login.2fa.e2e.ts:12,50-53,117,122</code>)</strong>: Test 1 asserts on an unawaited <code>Promise</code> without closing the modal; unit, integration, and E2E tests for backup-code login, reuse rejection, concurrency, and disablement must be implemented.</li><li><strong>Accessibility &amp; Standards (<code>Input.tsx:49</code>, <code>BackupCode.tsx:7,13-26</code>, <code>EnableTwoFactorModal.tsx:283</code>)</strong>: Revert <code>tabIndex={-1}</code> on <code>PasswordField</code>, fix <code>BackupCode</code> naming and label association, and extract the shared backup-code verifier.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 1 open objection <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 1</p>
+<p>I checked draft v2 against the checkout at <code>c23d1b4</code>. It now covers all six round-1 rulings, and the facts it cites match the code:</p>
+<ul><li><strong>Ruling 1 (password bypass) is real.</strong> In <code>packages/features/auth/lib/next-auth-options.ts:121</code>, the condition <code>user.password &amp;&amp; !credentials.totpCode</code> is false whenever <code>totpCode</code> is filled in. The password check at <code>:125</code> is then skipped, and the backup-code branch at <code>:131-156</code> runs on its own. Either fix in FR-3(a) closes this: rejecting requests that send both codes, or always checking the password first.</li><li><strong>Ruling 2 (non-atomic consumption) is real.</strong> The write at <code>:148-156</code> is an unconditional <code>prisma.user.update</code> keyed on <code>id</code> only.</li><li><strong>Ruling 3 (third-party login out of scope) holds.</strong> <code>apps/web/pages/api/auth/two-factor/totp/setup.ts:34-36</code> rejects non-<code>CAL</code> accounts. <code>:42-44</code> rejects users who already have 2FA on, so the copy at <code>common.json:2019</code> cannot be acted on, as the draft says.</li><li><strong>Ruling 5 (<code>disable.ts</code> errors) is real.</strong> <code>apps/web/pages/api/auth/two-factor/totp/disable.ts</code> throws raw errors at <code>:51,77,82,90</code>, calls <code>req.body.backupCode.replaceAll</code> without checking the type at <code>:61</code>, and has no rate-limit call anywhere in the file. <code>packages/lib/checkRateLimitAndThrowError.ts</code> throws a <code>TRPCError</code> with code <code>TOO_MANY_REQUESTS</code>, which matches how FR-4 says to catch it.</li><li><strong>Ruling 6 (stale enable dialog) is real.</strong> <code>apps/web/pages/settings/security/two-factor-auth.tsx:64</code> only flips <code>enableModalOpen</code> in <code>onOpenChange</code>, so closing the dialog with Escape or a backdrop click never calls <code>onEnable</code>.</li><li><strong>The 250-line trigger is hit.</strong> <code>EnableTwoFactorModal.tsx</code> is 297 lines, so the planned split is justified.</li><li><strong>The secrets invariant holds.</strong> <code>grep</code> finds no <code>backupCodes</code> or <code>twoFactorSecret</code> in <code>packages/trpc/server/routers/loggedInViewer/me.handler.ts</code>.</li><li><strong>The planned test files will run.</strong> <code>vitest.workspace.ts</code> includes <code>packages/**/*.test.ts</code> and <code>apps/**/*.test.ts</code>. I found no existing <code>*.test.ts</code> in <code>packages/features/auth/lib/</code>.</li><li><strong>The ≤2-query budget is achievable.</strong> The backup-code path in <code>authorize</code> makes no other Prisma call after <code>findUnique</code> (<code>:157-214</code>); the rate limiter does not use Prisma.</li><li><strong>The Test Plan has no toolchain gates, and I could not run them.</strong><ul><li><em>Evidence:</em> The checkout has no <code>node_modules</code> (<code>ls node_modules</code> → &quot;No such file or directory&quot;), so I ran none of <code>yarn type-check:ci</code> (<code>package.json:71</code>), <code>yarn lint</code> (<code>package.json:53</code>), vitest, or Prisma. The Test Plan and Traceability sections list only unit, integration and E2E tests. Nothing in them checks that the code type-checks, lints, or that <code>schema.prisma:205</code> matches <code>migration.sql:2</code>.</li><li><em>Why it matters:</em> The change adds a column, changes a function signature used by its caller (<code>TwoFactorAuthAPI.disable</code> gains a third parameter), and adds <code>useState([])</code>, which strict mode infers as <code>never[]</code> (<code>EnableTwoFactorModal.tsx</code>). None of that has been compiled.</li><li><em>Change needed:</em> Add a Test Plan step 0, and a Traceability row covering all FRs, that requires these to pass:<ul><li><code>yarn type-check:ci</code></li><li><code>yarn lint</code></li><li><code>yarn prisma migrate diff --from-migrations packages/prisma/migrations --to-schema-datamodel packages/prisma/schema.prisma --exit-code</code> (or the repo&#39;s equivalent drift check), run against a shadow database</li><li>the full vitest suite</li></ul></li></ul></li></ul>
+<p>Notes (not objections):</p>
+<ul><li>FR-3(a) says &quot;reject … or verify&quot;. Either choice closes the bypass, but &quot;verify password whenever <code>backupCode</code> is present&quot; is the clearer contract.</li><li>The copy fix for <code>common.json:2019</code> appears only under Risks. It would be easier to track if it had an FR line and a check.</li><li>No unit test is planned for the setup path in FR-1, and <code>setup.ts</code> has no existing test.</li></ul>
+<p>Not checked:</p>
+<ul><li>I did not run type-check, lint, vitest, Playwright or Prisma (no dependencies installed in this read-only checkout).</li><li>I did not run <code>authorize</code> live; Ruling 1 is confirmed by reading the code only.</li><li>I did not read the <code>rateLimit.ts</code> internals, the <code>symmetricEncrypt</code> implementation beyond its signature, <code>login.tsx</code> in full, or the legacy <code>apps/web/components/security/*</code> modals.</li><li>I did not check other locale files.</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115031644-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (16): apps/web/components/auth/BackupCode.tsx, apps/web/components/auth/TwoFactor.tsx, apps/web/components/settings/DisableTwoFactorModal.tsx, apps/web/components/settings/EnableTwoFactorModal.tsx, apps/web/components/settings/TwoFactorAuthAPI.ts, apps/web/pages/api/auth/two-factor/totp/disable.ts, apps/web/pages/api/auth/two-factor/totp/setup.ts, apps/web/pages/auth/login.tsx, apps/web/playwright/login.2fa.e2e.ts, apps/web/public/static/locales/en/common.json, packages/features/auth/lib/ErrorCode.ts, packages/features/auth/lib/next-auth-options.ts, packages/lib/test/builder.ts, packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql, packages/prisma/schema.prisma, packages/ui/components/form/inputs/Input.tsx</p>
+<pre><code class="lang-diff">diff --git a/apps/web/components/auth/BackupCode.tsx b/apps/web/components/auth/BackupCode.tsx
+new file mode 100644
+index 0000000..a9121d8
+--- /dev/null
++++ b/apps/web/components/auth/BackupCode.tsx
+@@ -0,0 +1,29 @@
++import React from &quot;react&quot;;
++import { useFormContext } from &quot;react-hook-form&quot;;
++
++import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
++import { Label, TextField } from &quot;@calcom/ui&quot;;
++
++export default function TwoFactor({ center = true }) {
++  const { t } = useLocale();
++  const methods = useFormContext();
++
++  return (
++    &lt;div className={center ? &quot;mx-auto !mt-0 max-w-sm&quot; : &quot;!mt-0 max-w-sm&quot;}&gt;
++      &lt;Label className=&quot;mt-4&quot;&gt;{t(&quot;backup_code&quot;)}&lt;/Label&gt;
++
++      &lt;p className=&quot;text-subtle mb-4 text-sm&quot;&gt;{t(&quot;backup_code_instructions&quot;)}&lt;/p&gt;
++
++      &lt;TextField
++        id=&quot;backup-code&quot;
++        label=&quot;&quot;
++        defaultValue=&quot;&quot;
++        placeholder=&quot;XXXXX-XXXXX&quot;
++        minLength={10} // without dash
++        maxLength={11} // with dash
++        required
++        {...methods.register(&quot;backupCode&quot;)}
++      /&gt;
++    &lt;/div&gt;
++  );
++}
+diff --git a/apps/web/components/auth/TwoFactor.tsx b/apps/web/components/auth/TwoFactor.tsx
+index e074639..f46aa3b 100644
+--- a/apps/web/components/auth/TwoFactor.tsx
++++ b/apps/web/components/auth/TwoFactor.tsx
+@@ -5,7 +5,7 @@ import { useFormContext } from &quot;react-hook-form&quot;;
+ import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
+ import { Label, Input } from &quot;@calcom/ui&quot;;
+ 
+-export default function TwoFactor({ center = true }) {
++export default function TwoFactor({ center = true, autoFocus = true }) {
+   const [value, onChange] = useState(&quot;&quot;);
+   const { t } = useLocale();
+   const methods = useFormContext();
+@@ -40,7 +40,7 @@ export default function TwoFactor({ center = true }) {
+             name={`2fa${index + 1}`}
+             inputMode=&quot;decimal&quot;
+             {...digit}
+-            autoFocus={index === 0}
++            autoFocus={autoFocus &amp;&amp; index === 0}
+             autoComplete=&quot;one-time-code&quot;
+           /&gt;
+         ))}
+diff --git a/apps/web/components/settings/DisableTwoFactorModal.tsx b/apps/web/components/settings/DisableTwoFactorModal.tsx
+index 385e775..46d49ce 100644
+--- a/apps/web/components/settings/DisableTwoFactorModal.tsx
++++ b/apps/web/components/settings/DisableTwoFactorModal.tsx
+@@ -5,6 +5,7 @@ import { ErrorCode } from &quot;@calcom/features/auth/lib/ErrorCode&quot;;
+ import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
+ import { Button, Dialog, DialogContent, DialogFooter, Form, PasswordField } from &quot;@calcom/ui&quot;;
+ 
++import BackupCode from &quot;@components/auth/BackupCode&quot;;
+ import TwoFactor from &quot;@components/auth/TwoFactor&quot;;
+ 
+ import TwoFactorAuthAPI from &quot;./TwoFactorAuthAPI&quot;;
+@@ -20,6 +21,7 @@ interface DisableTwoFactorAuthModalProps {
+ }
+ 
+ interface DisableTwoFactorValues {
++  backupCode: string;
+   totpCode: string;
+   password: string;
+ }
+@@ -33,11 +35,19 @@ const DisableTwoFactorAuthModal = ({
+ }: DisableTwoFactorAuthModalProps) =&gt; {
+   const [isDisabling, setIsDisabling] = useState(false);
+   const [errorMessage, setErrorMessage] = useState&lt;string | null&gt;(null);
++  const [twoFactorLostAccess, setTwoFactorLostAccess] = useState(false);
+   const { t } = useLocale();
+ 
+   const form = useForm&lt;DisableTwoFactorValues&gt;();
+ 
+-  async function handleDisable({ totpCode, password }: DisableTwoFactorValues) {
++  const resetForm = (clearPassword = true) =&gt; {
++    if (clearPassword) form.setValue(&quot;password&quot;, &quot;&quot;);
++    form.setValue(&quot;backupCode&quot;, &quot;&quot;);
++    form.setValue(&quot;totpCode&quot;, &quot;&quot;);
++    setErrorMessage(null);
++  };
++
++  async function handleDisable({ password, totpCode, backupCode }: DisableTwoFactorValues) {
+     if (isDisabling) {
+       return;
+     }
+@@ -45,8 +55,10 @@ const DisableTwoFactorAuthModal = ({
+     setErrorMessage(null);
+ 
+     try {
+-      const response = await TwoFactorAuthAPI.disable(password, totpCode);
++      const response = await TwoFactorAuthAPI.disable(password, totpCode, backupCode);
+       if (response.status === 200) {
++        setTwoFactorLostAccess(false);
++        resetForm();
+         onDisable();
+         return;
+       }
+@@ -54,12 +66,14 @@ const DisableTwoFactorAuthModal = ({
+       const body = await response.json();
+       if (body.error === ErrorCode.IncorrectPassword) {
+         setErrorMessage(t(&quot;incorrect_password&quot;));
+-      }
+-      if (body.error === ErrorCode.SecondFactorRequired) {
++      } else if (body.error === ErrorCode.SecondFactorRequired) {
+         setErrorMessage(t(&quot;2fa_required&quot;));
+-      }
+-      if (body.error === ErrorCode.IncorrectTwoFactorCode) {
++      } else if (body.error === ErrorCode.IncorrectTwoFactorCode) {
+         setErrorMessage(t(&quot;incorrect_2fa&quot;));
++      } else if (body.error === ErrorCode.IncorrectBackupCode) {
++        setErrorMessage(t(&quot;incorrect_backup_code&quot;));
++      } else if (body.error === ErrorCode.MissingBackupCodes) {
++        setErrorMessage(t(&quot;missing_backup_codes&quot;));
+       } else {
+         setErrorMessage(t(&quot;something_went_wrong&quot;));
+       }
+@@ -78,6 +92,7 @@ const DisableTwoFactorAuthModal = ({
+           &lt;div className=&quot;mb-8&quot;&gt;
+             {!disablePassword &amp;&amp; (
+               &lt;PasswordField
++                required
+                 labelProps={{
+                   className: &quot;block text-sm font-medium text-default&quot;,
+                 }}
+@@ -85,12 +100,25 @@ const DisableTwoFactorAuthModal = ({
+                 className=&quot;border-default mt-1 block w-full rounded-md border px-3 py-2 text-sm focus:border-black focus:outline-none focus:ring-black&quot;
+               /&gt;
+             )}
+-            &lt;TwoFactor center={false} /&gt;
++            {twoFactorLostAccess ? (
++              &lt;BackupCode center={false} /&gt;
++            ) : (
++              &lt;TwoFactor center={false} autoFocus={false} /&gt;
++            )}
+ 
+             {errorMessage &amp;&amp; &lt;p className=&quot;mt-1 text-sm text-red-700&quot;&gt;{errorMessage}&lt;/p&gt;}
+           &lt;/div&gt;
+ 
+           &lt;DialogFooter showDivider className=&quot;relative mt-5&quot;&gt;
++            &lt;Button
++              color=&quot;minimal&quot;
++              className=&quot;mr-auto&quot;
++              onClick={() =&gt; {
++                setTwoFactorLostAccess(!twoFactorLostAccess);
++                resetForm(false);
++              }}&gt;
++              {twoFactorLostAccess ? t(&quot;go_back&quot;) : t(&quot;lost_access&quot;)}
++            &lt;/Button&gt;
+             &lt;Button color=&quot;secondary&quot; onClick={onCancel}&gt;
+               {t(&quot;cancel&quot;)}
+             &lt;/Button&gt;
+diff --git a/apps/web/components/settings/EnableTwoFactorModal.tsx b/apps/web/components/settings/EnableTwoFactorModal.tsx
+index 099558a..0ed4067 100644
+--- a/apps/web/components/settings/EnableTwoFactorModal.tsx
++++ b/apps/web/components/settings/EnableTwoFactorModal.tsx
+@@ -5,7 +5,7 @@ import { useForm } from &quot;react-hook-form&quot;;
+ import { ErrorCode } from &quot;@calcom/features/auth/lib/ErrorCode&quot;;
+ import { useCallbackRef } from &quot;@calcom/lib/hooks/useCallbackRef&quot;;
+ import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
+-import { Button, Dialog, DialogContent, DialogFooter, Form, TextField } from &quot;@calcom/ui&quot;;
++import { Button, Dialog, DialogContent, DialogFooter, Form, PasswordField, showToast } from &quot;@calcom/ui&quot;;
+ 
+ import TwoFactor from &quot;@components/auth/TwoFactor&quot;;
+ 
+@@ -28,6 +28,7 @@ interface EnableTwoFactorModalProps {
+ 
+ enum SetupStep {
+   ConfirmPassword,
++  DisplayBackupCodes,
+   DisplayQrCode,
+   EnterTotpCode,
+ }
+@@ -54,16 +55,25 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+ 
+   const setupDescriptions = {
+     [SetupStep.ConfirmPassword]: t(&quot;2fa_confirm_current_password&quot;),
++    [SetupStep.DisplayBackupCodes]: t(&quot;backup_code_instructions&quot;),
+     [SetupStep.DisplayQrCode]: t(&quot;2fa_scan_image_or_use_code&quot;),
+     [SetupStep.EnterTotpCode]: t(&quot;2fa_enter_six_digit_code&quot;),
+   };
+   const [step, setStep] = useState(SetupStep.ConfirmPassword);
+   const [password, setPassword] = useState(&quot;&quot;);
++  const [backupCodes, setBackupCodes] = useState([]);
++  const [backupCodesUrl, setBackupCodesUrl] = useState(&quot;&quot;);
+   const [dataUri, setDataUri] = useState(&quot;&quot;);
+   const [secret, setSecret] = useState(&quot;&quot;);
+   const [isSubmitting, setIsSubmitting] = useState(false);
+   const [errorMessage, setErrorMessage] = useState&lt;string | null&gt;(null);
+ 
++  const resetState = () =&gt; {
++    setPassword(&quot;&quot;);
++    setErrorMessage(null);
++    setStep(SetupStep.ConfirmPassword);
++  };
++
+   async function handleSetup(e: React.FormEvent) {
+     e.preventDefault();
+ 
+@@ -79,6 +89,15 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+       const body = await response.json();
+ 
+       if (response.status === 200) {
++        setBackupCodes(body.backupCodes);
++
++        // create backup codes download url
++        const textBlob = new Blob([body.backupCodes.map(formatBackupCode).join(&quot;\n&quot;)], {
++          type: &quot;text/plain&quot;,
++        });
++        if (backupCodesUrl) URL.revokeObjectURL(backupCodesUrl);
++        setBackupCodesUrl(URL.createObjectURL(textBlob));
++
+         setDataUri(body.dataUri);
+         setSecret(body.secret);
+         setStep(SetupStep.DisplayQrCode);
+@@ -113,7 +132,7 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+       const body = await response.json();
+ 
+       if (response.status === 200) {
+-        onEnable();
++        setStep(SetupStep.DisplayBackupCodes);
+         return;
+       }
+ 
+@@ -141,13 +160,18 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+     }
+   }, [form, handleEnableRef, totpCode]);
+ 
++  const formatBackupCode = (code: string) =&gt; `${code.slice(0, 5)}-${code.slice(5, 10)}`;
++
+   return (
+     &lt;Dialog open={open} onOpenChange={onOpenChange}&gt;
+-      &lt;DialogContent title={t(&quot;enable_2fa&quot;)} description={setupDescriptions[step]} type=&quot;creation&quot;&gt;
++      &lt;DialogContent
++        title={step === SetupStep.DisplayBackupCodes ? t(&quot;backup_codes&quot;) : t(&quot;enable_2fa&quot;)}
++        description={setupDescriptions[step]}
++        type=&quot;creation&quot;&gt;
+         &lt;WithStep step={SetupStep.ConfirmPassword} current={step}&gt;
+           &lt;form onSubmit={handleSetup}&gt;
+             &lt;div className=&quot;mb-4&quot;&gt;
+-              &lt;TextField
++              &lt;PasswordField
+                 label={t(&quot;password&quot;)}
+                 type=&quot;password&quot;
+                 name=&quot;password&quot;
+@@ -173,6 +197,15 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+             &lt;/p&gt;
+           &lt;/&gt;
+         &lt;/WithStep&gt;
++        &lt;WithStep step={SetupStep.DisplayBackupCodes} current={step}&gt;
++          &lt;&gt;
++            &lt;div className=&quot;mt-5 grid grid-cols-2 gap-1 text-center font-mono md:pl-10 md:pr-10&quot;&gt;
++              {backupCodes.map((code) =&gt; (
++                &lt;div key={code}&gt;{formatBackupCode(code)}&lt;/div&gt;
++              ))}
++            &lt;/div&gt;
++          &lt;/&gt;
++        &lt;/WithStep&gt;
+         &lt;Form handleSubmit={handleEnable} form={form}&gt;
+           &lt;WithStep step={SetupStep.EnterTotpCode} current={step}&gt;
+             &lt;div className=&quot;-mt-4 pb-2&quot;&gt;
+@@ -186,9 +219,16 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+             &lt;/div&gt;
+           &lt;/WithStep&gt;
+           &lt;DialogFooter className=&quot;mt-8&quot; showDivider&gt;
+-            &lt;Button color=&quot;secondary&quot; onClick={onCancel}&gt;
+-              {t(&quot;cancel&quot;)}
+-            &lt;/Button&gt;
++            {step !== SetupStep.DisplayBackupCodes ? (
++              &lt;Button
++                color=&quot;secondary&quot;
++                onClick={() =&gt; {
++                  onCancel();
++                  resetState();
++                }}&gt;
++                {t(&quot;cancel&quot;)}
++              &lt;/Button&gt;
++            ) : null}
+             &lt;WithStep step={SetupStep.ConfirmPassword} current={step}&gt;
+               &lt;Button
+                 type=&quot;submit&quot;
+@@ -218,6 +258,35 @@ const EnableTwoFactorModal = ({ onEnable, onCancel, open, onOpenChange }: Enable
+                 {t(&quot;enable&quot;)}
+               &lt;/Button&gt;
+             &lt;/WithStep&gt;
++            &lt;WithStep step={SetupStep.DisplayBackupCodes} current={step}&gt;
++              &lt;&gt;
++                &lt;Button
++                  color=&quot;secondary&quot;
++                  data-testid=&quot;backup-codes-close&quot;
++                  onClick={(e) =&gt; {
++                    e.preventDefault();
++                    resetState();
++                    onEnable();
++                  }}&gt;
++                  {t(&quot;close&quot;)}
++                &lt;/Button&gt;
++                &lt;Button
++                  color=&quot;secondary&quot;
++                  data-testid=&quot;backup-codes-copy&quot;
++                  onClick={(e) =&gt; {
++                    e.preventDefault();
++                    navigator.clipboard.writeText(backupCodes.map(formatBackupCode).join(&quot;\n&quot;));
++                    showToast(t(&quot;backup_codes_copied&quot;), &quot;success&quot;);
++                  }}&gt;
++                  {t(&quot;copy&quot;)}
++                &lt;/Button&gt;
++                &lt;a download=&quot;cal-backup-codes.txt&quot; href={backupCodesUrl}&gt;
++                  &lt;Button color=&quot;primary&quot; data-testid=&quot;backup-codes-download&quot;&gt;
++                    {t(&quot;download&quot;)}
++                  &lt;/Button&gt;
++                &lt;/a&gt;
++              &lt;/&gt;
++            &lt;/WithStep&gt;
+           &lt;/DialogFooter&gt;
+         &lt;/Form&gt;
+       &lt;/DialogContent&gt;
+diff --git a/apps/web/components/settings/TwoFactorAuthAPI.ts b/apps/web/components/settings/TwoFactorAuthAPI.ts
+index 35ef630..1ea7792 100644
+--- a/apps/web/components/settings/TwoFactorAuthAPI.ts
++++ b/apps/web/components/settings/TwoFactorAuthAPI.ts
+@@ -19,10 +19,10 @@ const TwoFactorAuthAPI = {
+     });
+   },
+ 
+-  async disable(password: string, code: string) {
++  async disable(password: string, code: string, backupCode: string) {
+     return fetch(&quot;/api/auth/two-factor/totp/disable&quot;, {
+       method: &quot;POST&quot;,
+-      body: JSON.stringify({ password, code }),
++      body: JSON.stringify({ password, code, backupCode }),
+       headers: {
+         &quot;Content-Type&quot;: &quot;application/json&quot;,
+       },
+diff --git a/apps/web/pages/api/auth/two-factor/totp/disable.ts b/apps/web/pages/api/auth/two-factor/totp/disable.ts
+index abc0835..fecb75d 100644
+--- a/apps/web/pages/api/auth/two-factor/totp/disable.ts
++++ b/apps/web/pages/api/auth/two-factor/totp/disable.ts
+@@ -43,8 +43,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
+       return res.status(400).json({ error: ErrorCode.IncorrectPassword });
+     }
+   }
+-  // if user has 2fa
+-  if (user.twoFactorEnabled) {
++
++  // if user has 2fa and using backup code
++  if (user.twoFactorEnabled &amp;&amp; req.body.backupCode) {
++    if (!process.env.CALENDSO_ENCRYPTION_KEY) {
++      console.error(&quot;Missing encryption key; cannot proceed with backup code login.&quot;);
++      throw new Error(ErrorCode.InternalServerError);
++    }
++
++    if (!user.backupCodes) {
++      return res.status(400).json({ error: ErrorCode.MissingBackupCodes });
++    }
++
++    const backupCodes = JSON.parse(symmetricDecrypt(user.backupCodes, process.env.CALENDSO_ENCRYPTION_KEY));
++
++    // check if user-supplied code matches one
++    const index = backupCodes.indexOf(req.body.backupCode.replaceAll(&quot;-&quot;, &quot;&quot;));
++    if (index === -1) {
++      return res.status(400).json({ error: ErrorCode.IncorrectBackupCode });
++    }
++
++    // we delete all stored backup codes at the end, no need to do this here
++
++    // if user has 2fa and NOT using backup code, try totp
++  } else if (user.twoFactorEnabled) {
+     if (!req.body.code) {
+       return res.status(400).json({ error: ErrorCode.SecondFactorRequired });
+       // throw new Error(ErrorCode.SecondFactorRequired);
+@@ -82,6 +104,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
+       id: session.user.id,
+     },
+     data: {
++      backupCodes: null,
+       twoFactorEnabled: false,
+       twoFactorSecret: null,
+     },
+diff --git a/apps/web/pages/api/auth/two-factor/totp/setup.ts b/apps/web/pages/api/auth/two-factor/totp/setup.ts
+index de63fca..a6fbed0 100644
+--- a/apps/web/pages/api/auth/two-factor/totp/setup.ts
++++ b/apps/web/pages/api/auth/two-factor/totp/setup.ts
+@@ -1,3 +1,4 @@
++import crypto from &quot;crypto&quot;;
+ import type { NextApiRequest, NextApiResponse } from &quot;next&quot;;
+ import { authenticator } from &quot;otplib&quot;;
+ import qrcode from &quot;qrcode&quot;;
+@@ -56,11 +57,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
+   // bytes without updating the sanity checks in the enable and login endpoints.
+   const secret = authenticator.generateSecret(20);
+ 
++  // generate backup codes with 10 character length
++  const backupCodes = Array.from(Array(10), () =&gt; crypto.randomBytes(5).toString(&quot;hex&quot;));
++
+   await prisma.user.update({
+     where: {
+       id: session.user.id,
+     },
+     data: {
++      backupCodes: symmetricEncrypt(JSON.stringify(backupCodes), process.env.CALENDSO_ENCRYPTION_KEY),
+       twoFactorEnabled: false,
+       twoFactorSecret: symmetricEncrypt(secret, process.env.CALENDSO_ENCRYPTION_KEY),
+     },
+@@ -70,5 +75,5 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
+   const keyUri = authenticator.keyuri(name, &quot;Cal&quot;, secret);
+   const dataUri = await qrcode.toDataURL(keyUri);
+ 
+-  return res.json({ secret, keyUri, dataUri });
++  return res.json({ secret, keyUri, dataUri, backupCodes });
+ }
+diff --git a/apps/web/pages/auth/login.tsx b/apps/web/pages/auth/login.tsx
+index 4847ceb..ca4e752 100644
+--- a/apps/web/pages/auth/login.tsx
++++ b/apps/web/pages/auth/login.tsx
+@@ -21,7 +21,7 @@ import { useLocale } from &quot;@calcom/lib/hooks/useLocale&quot;;
+ import { collectPageParameters, telemetryEventTypes, useTelemetry } from &quot;@calcom/lib/telemetry&quot;;
+ import prisma from &quot;@calcom/prisma&quot;;
+ import { Alert, Button, EmailField, PasswordField } from &quot;@calcom/ui&quot;;
+-import { ArrowLeft } from &quot;@calcom/ui/components/icon&quot;;
++import { ArrowLeft, Lock } from &quot;@calcom/ui/components/icon&quot;;
+ 
+ import type { inferSSRProps } from &quot;@lib/types/inferSSRProps&quot;;
+ import type { WithNonceProps } from &quot;@lib/withNonce&quot;;
+@@ -29,6 +29,7 @@ import withNonce from &quot;@lib/withNonce&quot;;
+ 
+ import AddToHomescreen from &quot;@components/AddToHomescreen&quot;;
+ import PageWrapper from &quot;@components/PageWrapper&quot;;
++import BackupCode from &quot;@components/auth/BackupCode&quot;;
+ import TwoFactor from &quot;@components/auth/TwoFactor&quot;;
+ import AuthContainer from &quot;@components/ui/AuthContainer&quot;;
+ 
+@@ -39,6 +40,7 @@ interface LoginValues {
+   email: string;
+   password: string;
+   totpCode: string;
++  backupCode: string;
+   csrfToken: string;
+ }
+ export default function Login({
+@@ -65,6 +67,7 @@ export default function Login({
+   const methods = useForm&lt;LoginValues&gt;({ resolver: zodResolver(formSchema) });
+   const { register, formState } = methods;
+   const [twoFactorRequired, setTwoFactorRequired] = useState(!!totpEmail || false);
++  const [twoFactorLostAccess, setTwoFactorLostAccess] = useState(false);
+   const [errorMessage, setErrorMessage] = useState&lt;string | null&gt;(null);
+ 
+   const errorMessages: { [key: string]: string } = {
+@@ -98,15 +101,35 @@ export default function Login({
+   );
+ 
+   const TwoFactorFooter = (
+-    &lt;Button
+-      onClick={() =&gt; {
+-        setTwoFactorRequired(false);
+-        methods.setValue(&quot;totpCode&quot;, &quot;&quot;);
+-      }}
+-      StartIcon={ArrowLeft}
+-      color=&quot;minimal&quot;&gt;
+-      {t(&quot;go_back&quot;)}
+-    &lt;/Button&gt;
++    &lt;&gt;
++      &lt;Button
++        onClick={() =&gt; {
++          if (twoFactorLostAccess) {
++            setTwoFactorLostAccess(false);
++            methods.setValue(&quot;backupCode&quot;, &quot;&quot;);
++          } else {
++            setTwoFactorRequired(false);
++            methods.setValue(&quot;totpCode&quot;, &quot;&quot;);
++          }
++          setErrorMessage(null);
++        }}
++        StartIcon={ArrowLeft}
++        color=&quot;minimal&quot;&gt;
++        {t(&quot;go_back&quot;)}
++      &lt;/Button&gt;
++      {!twoFactorLostAccess ? (
++        &lt;Button
++          onClick={() =&gt; {
++            setTwoFactorLostAccess(true);
++            setErrorMessage(null);
++            methods.setValue(&quot;totpCode&quot;, &quot;&quot;);
++          }}
++          StartIcon={Lock}
++          color=&quot;minimal&quot;&gt;
++          {t(&quot;lost_access&quot;)}
++        &lt;/Button&gt;
++      ) : null}
++    &lt;/&gt;
+   );
+ 
+   const ExternalTotpFooter = (
+@@ -130,8 +153,9 @@ export default function Login({
+     if (!res) setErrorMessage(errorMessages[ErrorCode.InternalServerError]);
+     // we&#39;re logged in! let&#39;s do a hard refresh to the desired url
+     else if (!res.error) router.push(callbackUrl);
+-    // reveal two factor input if required
+     else if (res.error === ErrorCode.SecondFactorRequired) setTwoFactorRequired(true);
++    else if (res.error === ErrorCode.IncorrectBackupCode) setErrorMessage(t(&quot;incorrect_backup_code&quot;));
++    else if (res.error === ErrorCode.MissingBackupCodes) setErrorMessage(t(&quot;missing_backup_codes&quot;));
+     // fallback if error not found
+     else setErrorMessage(errorMessages[res.error] || t(&quot;something_went_wrong&quot;));
+   };
+@@ -194,7 +218,7 @@ export default function Login({
+                 &lt;/div&gt;
+               &lt;/div&gt;
+ 
+-              {twoFactorRequired &amp;&amp; &lt;TwoFactor center /&gt;}
++              {twoFactorRequired ? !twoFactorLostAccess ? &lt;TwoFactor center /&gt; : &lt;BackupCode center /&gt; : null}
+ 
+               {errorMessage &amp;&amp; &lt;Alert severity=&quot;error&quot; title={errorMessage} /&gt;}
+               &lt;Button
+diff --git a/apps/web/playwright/login.2fa.e2e.ts b/apps/web/playwright/login.2fa.e2e.ts
+index 5aff129..6b1e588 100644
+--- a/apps/web/playwright/login.2fa.e2e.ts
++++ b/apps/web/playwright/login.2fa.e2e.ts
+@@ -9,6 +9,8 @@ import { test } from &quot;./lib/fixtures&quot;;
+ 
+ test.describe.configure({ mode: &quot;parallel&quot; });
+ 
++// TODO: add more backup code tests, e.g. login + disabling 2fa with backup
++
+ // a test to logout requires both a succesfull login as logout, to prevent
+ // a doubling of tests failing on logout &amp; logout, we can group them.
+ test.describe(&quot;2FA Tests&quot;, async () =&gt; {
+@@ -45,6 +47,8 @@ test.describe(&quot;2FA Tests&quot;, async () =&gt; {
+         secret: secret!,
+       });
+ 
++      // FIXME: this passes even when switch is not checked, compare to test
++      // below which checks for data-state=&quot;checked&quot; and works as expected
+       await page.waitForSelector(`[data-testid=two-factor-switch]`);
+       await expect(page.locator(`[data-testid=two-factor-switch]`).isChecked()).toBeTruthy();
+ 
+@@ -103,6 +107,23 @@ test.describe(&quot;2FA Tests&quot;, async () =&gt; {
+       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+       await fillOtp({ page, secret: secret! });
+ 
++      // backup codes are now showing, so run a few tests
++
++      // click download button
++      const promise = page.waitForEvent(&quot;download&quot;);
++      await page.getByTestId(&quot;backup-codes-download&quot;).click();
++      const download = await promise;
++      expect(download.suggestedFilename()).toBe(&quot;cal-backup-codes.txt&quot;);
++      // TODO: check file content
++
++      // click copy button
++      await page.getByTestId(&quot;backup-codes-copy&quot;).click();
++      await page.getByTestId(&quot;toast-success&quot;).waitFor();
++      // TODO: check clipboard content
++
++      // close backup code dialog
++      await page.getByTestId(&quot;backup-codes-close&quot;).click();
++
+       await expect(page.locator(`[data-testid=two-factor-switch][data-state=&quot;checked&quot;]`)).toBeVisible();
+ 
+       return user;
+diff --git a/apps/web/public/static/locales/en/common.json b/apps/web/public/static/locales/en/common.json
+index 082de5a..a246e37 100644
+--- a/apps/web/public/static/locales/en/common.json
++++ b/apps/web/public/static/locales/en/common.json
+@@ -2010,6 +2010,13 @@
+   &quot;member_removed&quot;: &quot;Member removed&quot;,
+   &quot;my_availability&quot;: &quot;My Availability&quot;,
+   &quot;team_availability&quot;: &quot;Team Availability&quot;,
++  &quot;backup_code&quot;: &quot;Backup Code&quot;,
++  &quot;backup_codes&quot;: &quot;Backup Codes&quot;,
++  &quot;backup_code_instructions&quot;: &quot;Each backup code can be used exactly once to grant access without your authenticator.&quot;,
++  &quot;backup_codes_copied&quot;: &quot;Backup codes copied!&quot;,
++  &quot;incorrect_backup_code&quot;: &quot;Backup code is incorrect.&quot;,
++  &quot;lost_access&quot;: &quot;Lost access&quot;,
++  &quot;missing_backup_codes&quot;: &quot;No backup codes found. Please generate them in your settings.&quot;,
+   &quot;admin_org_notification_email_subject&quot;: &quot;New organization created: pending action&quot;,
+   &quot;hi_admin&quot;: &quot;Hi Administrator&quot;,
+   &quot;admin_org_notification_email_title&quot;: &quot;An organization requires DNS setup&quot;,
+diff --git a/packages/features/auth/lib/ErrorCode.ts b/packages/features/auth/lib/ErrorCode.ts
+index ae05472..c4f86af 100644
+--- a/packages/features/auth/lib/ErrorCode.ts
++++ b/packages/features/auth/lib/ErrorCode.ts
+@@ -8,6 +8,8 @@ export enum ErrorCode {
+   TwoFactorSetupRequired = &quot;two-factor-setup-required&quot;,
+   SecondFactorRequired = &quot;second-factor-required&quot;,
+   IncorrectTwoFactorCode = &quot;incorrect-two-factor-code&quot;,
++  IncorrectBackupCode = &quot;incorrect-backup-code&quot;,
++  MissingBackupCodes = &quot;missing-backup-codes&quot;,
+   IncorrectEmailVerificationCode = &quot;incorrect_email_verification_code&quot;,
+   InternalServerError = &quot;internal-server-error&quot;,
+   NewPasswordMatchesOld = &quot;new-password-matches-old&quot;,
+diff --git a/packages/features/auth/lib/next-auth-options.ts b/packages/features/auth/lib/next-auth-options.ts
+index 01d3aa6..7fd3ffb 100644
+--- a/packages/features/auth/lib/next-auth-options.ts
++++ b/packages/features/auth/lib/next-auth-options.ts
+@@ -11,7 +11,7 @@ import ImpersonationProvider from &quot;@calcom/features/ee/impersonation/lib/Imperso
+ import { clientSecretVerifier, hostedCal, isSAMLLoginEnabled } from &quot;@calcom/features/ee/sso/lib/saml&quot;;
+ import { checkRateLimitAndThrowError } from &quot;@calcom/lib/checkRateLimitAndThrowError&quot;;
+ import { IS_TEAM_BILLING_ENABLED, WEBAPP_URL } from &quot;@calcom/lib/constants&quot;;
+-import { symmetricDecrypt } from &quot;@calcom/lib/crypto&quot;;
++import { symmetricDecrypt, symmetricEncrypt } from &quot;@calcom/lib/crypto&quot;;
+ import { defaultCookies } from &quot;@calcom/lib/default-cookies&quot;;
+ import { isENVDev } from &quot;@calcom/lib/env&quot;;
+ import { randomString } from &quot;@calcom/lib/random&quot;;
+@@ -62,6 +62,7 @@ const providers: Provider[] = [
+       email: { label: &quot;Email Address&quot;, type: &quot;email&quot;, placeholder: &quot;john.doe@example.com&quot; },
+       password: { label: &quot;Password&quot;, type: &quot;password&quot;, placeholder: &quot;Your super secure password&quot; },
+       totpCode: { label: &quot;Two-factor Code&quot;, type: &quot;input&quot;, placeholder: &quot;Code from authenticator app&quot; },
++      backupCode: { label: &quot;Backup Code&quot;, type: &quot;input&quot;, placeholder: &quot;Two-factor backup code&quot; },
+     },
+     async authorize(credentials) {
+       if (!credentials) {
+@@ -85,6 +86,7 @@ const providers: Provider[] = [
+           organizationId: true,
+           twoFactorEnabled: true,
+           twoFactorSecret: true,
++          backupCodes: true,
+           locale: true,
+           organization: {
+             select: {
+@@ -126,7 +128,33 @@ const providers: Provider[] = [
+         }
+       }
+ 
+-      if (user.twoFactorEnabled) {
++      if (user.twoFactorEnabled &amp;&amp; credentials.backupCode) {
++        if (!process.env.CALENDSO_ENCRYPTION_KEY) {
++          console.error(&quot;Missing encryption key; cannot proceed with backup code login.&quot;);
++          throw new Error(ErrorCode.InternalServerError);
++        }
++
++        if (!user.backupCodes) throw new Error(ErrorCode.MissingBackupCodes);
++
++        const backupCodes = JSON.parse(
++          symmetricDecrypt(user.backupCodes, process.env.CALENDSO_ENCRYPTION_KEY)
++        );
++
++        // check if user-supplied code matches one
++        const index = backupCodes.indexOf(credentials.backupCode.replaceAll(&quot;-&quot;, &quot;&quot;));
++        if (index === -1) throw new Error(ErrorCode.IncorrectBackupCode);
++
++        // delete verified backup code and re-encrypt remaining
++        backupCodes[index] = null;
++        await prisma.user.update({
++          where: {
++            id: user.id,
++          },
++          data: {
++            backupCodes: symmetricEncrypt(JSON.stringify(backupCodes), process.env.CALENDSO_ENCRYPTION_KEY),
++          },
++        });
++      } else if (user.twoFactorEnabled) {
+         if (!credentials.totpCode) {
+           throw new Error(ErrorCode.SecondFactorRequired);
+         }
+diff --git a/packages/lib/test/builder.ts b/packages/lib/test/builder.ts
+index 20962a6..43c25e4 100644
+--- a/packages/lib/test/builder.ts
++++ b/packages/lib/test/builder.ts
+@@ -189,6 +189,7 @@ export const buildUser = &lt;T extends Partial&lt;UserPayload&gt;&gt;(user?: T): UserPayload
+     availability: [],
+     avatar: &quot;&quot;,
+     away: false,
++    backupCodes: null,
+     bio: null,
+     brandColor: &quot;#292929&quot;,
+     bufferTime: 0,
+diff --git a/packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql b/packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql
+new file mode 100644
+index 0000000..469f554
+--- /dev/null
++++ b/packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql
+@@ -0,0 +1,2 @@
++-- AlterTable
++ALTER TABLE &quot;users&quot; ADD COLUMN     &quot;backupCodes&quot; TEXT;
+diff --git a/packages/prisma/schema.prisma b/packages/prisma/schema.prisma
+index 7a4caa6..ec45c33 100644
+--- a/packages/prisma/schema.prisma
++++ b/packages/prisma/schema.prisma
+@@ -202,6 +202,7 @@ model User {
+   timeFormat          Int?                 @default(12)
+   twoFactorSecret     String?
+   twoFactorEnabled    Boolean              @default(false)
++  backupCodes         String?
+   identityProvider    IdentityProvider     @default(CAL)
+   identityProviderId  String?
+   availability        Availability[]
+diff --git a/packages/ui/components/form/inputs/Input.tsx b/packages/ui/components/form/inputs/Input.tsx
+index 5944b40..4f50cd9 100644
+--- a/packages/ui/components/form/inputs/Input.tsx
++++ b/packages/ui/components/form/inputs/Input.tsx
+@@ -44,7 +44,11 @@ export const PasswordField = forwardRef&lt;HTMLInputElement, InputFieldProps&gt;(funct
+         addOnFilled={false}
+         addOnSuffix={
+           &lt;Tooltip content={textLabel}&gt;
+-            &lt;button className=&quot;text-emphasis h-9&quot; type=&quot;button&quot; onClick={() =&gt; toggleIsPasswordVisible()}&gt;
++            &lt;button
++              className=&quot;text-emphasis h-9&quot;
++              tabIndex={-1}
++              type=&quot;button&quot;
++              onClick={() =&gt; toggleIsPasswordVisible()}&gt;
+               {isPasswordVisible ? (
+                 &lt;EyeOff className=&quot;h-4 stroke-[2.5px]&quot; /&gt;
+               ) : (</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 1</p>
+<p>I checked draft v2 against the checkout at <code>c23d1b4</code>. It now covers all six round-1 rulings, and the facts it cites match the code:</p>
+<ul><li><strong>Ruling 1 (password bypass) is real.</strong> In <code>packages/features/auth/lib/next-auth-options.ts:121</code>, the condition <code>user.password &amp;&amp; !credentials.totpCode</code> is false whenever <code>totpCode</code> is filled in. The password check at <code>:125</code> is then skipped, and the backup-code branch at <code>:131-156</code> runs on its own. Either fix in FR-3(a) closes this: rejecting requests that send both codes, or always checking the password first.</li><li><strong>Ruling 2 (non-atomic consumption) is real.</strong> The write at <code>:148-156</code> is an unconditional <code>prisma.user.update</code> keyed on <code>id</code> only.</li><li><strong>Ruling 3 (third-party login out of scope) holds.</strong> <code>apps/web/pages/api/auth/two-factor/totp/setup.ts:34-36</code> rejects non-<code>CAL</code> accounts. <code>:42-44</code> rejects users who already have 2FA on, so the copy at <code>common.json:2019</code> cannot be acted on, as the draft says.</li><li><strong>Ruling 5 (<code>disable.ts</code> errors) is real.</strong> <code>apps/web/pages/api/auth/two-factor/totp/disable.ts</code> throws raw errors at <code>:51,77,82,90</code>, calls <code>req.body.backupCode.replaceAll</code> without checking the type at <code>:61</code>, and has no rate-limit call anywhere in the file. <code>packages/lib/checkRateLimitAndThrowError.ts</code> throws a <code>TRPCError</code> with code <code>TOO_MANY_REQUESTS</code>, which matches how FR-4 says to catch it.</li><li><strong>Ruling 6 (stale enable dialog) is real.</strong> <code>apps/web/pages/settings/security/two-factor-auth.tsx:64</code> only flips <code>enableModalOpen</code> in <code>onOpenChange</code>, so closing the dialog with Escape or a backdrop click never calls <code>onEnable</code>.</li><li><strong>The 250-line trigger is hit.</strong> <code>EnableTwoFactorModal.tsx</code> is 297 lines, so the planned split is justified.</li><li><strong>The secrets invariant holds.</strong> <code>grep</code> finds no <code>backupCodes</code> or <code>twoFactorSecret</code> in <code>packages/trpc/server/routers/loggedInViewer/me.handler.ts</code>.</li><li><strong>The planned test files will run.</strong> <code>vitest.workspace.ts</code> includes <code>packages/**/*.test.ts</code> and <code>apps/**/*.test.ts</code>. I found no existing <code>*.test.ts</code> in <code>packages/features/auth/lib/</code>.</li><li><strong>The ≤2-query budget is achievable.</strong> The backup-code path in <code>authorize</code> makes no other Prisma call after <code>findUnique</code> (<code>:157-214</code>); the rate limiter does not use Prisma.</li><li><strong>The Test Plan has no toolchain gates, and I could not run them.</strong><ul><li><em>Evidence:</em> The checkout has no <code>node_modules</code> (<code>ls node_modules</code> → &quot;No such file or directory&quot;), so I ran none of <code>yarn type-check:ci</code> (<code>package.json:71</code>), <code>yarn lint</code> (<code>package.json:53</code>), vitest, or Prisma. The Test Plan and Traceability sections list only unit, integration and E2E tests. Nothing in them checks that the code type-checks, lints, or that <code>schema.prisma:205</code> matches <code>migration.sql:2</code>.</li><li><em>Why it matters:</em> The change adds a column, changes a function signature used by its caller (<code>TwoFactorAuthAPI.disable</code> gains a third parameter), and adds <code>useState([])</code>, which strict mode infers as <code>never[]</code> (<code>EnableTwoFactorModal.tsx</code>). None of that has been compiled.</li><li><em>Change needed:</em> Add a Test Plan step 0, and a Traceability row covering all FRs, that requires these to pass:<ul><li><code>yarn type-check:ci</code></li><li><code>yarn lint</code></li><li><code>yarn prisma migrate diff --from-migrations packages/prisma/migrations --to-schema-datamodel packages/prisma/schema.prisma --exit-code</code> (or the repo&#39;s equivalent drift check), run against a shadow database</li><li>the full vitest suite</li></ul></li></ul></li></ul>
+<p>Notes (not objections):</p>
+<ul><li>FR-3(a) says &quot;reject … or verify&quot;. Either choice closes the bypass, but &quot;verify password whenever <code>backupCode</code> is present&quot; is the clearer contract.</li><li>The copy fix for <code>common.json:2019</code> appears only under Risks. It would be easier to track if it had an FR line and a check.</li><li>No unit test is planned for the setup path in FR-1, and <code>setup.ts</code> has no existing test.</li></ul>
+<p>Not checked:</p>
+<ul><li>I did not run type-check, lint, vitest, Playwright or Prisma (no dependencies installed in this read-only checkout).</li><li>I did not run <code>authorize</code> live; Ruling 1 is confirmed by reading the code only.</li><li>I did not read the <code>rateLimit.ts</code> internals, the <code>symmetricEncrypt</code> implementation beyond its signature, <code>login.tsx</code> in full, or the legacy <code>apps/web/components/security/*</code> modals.</li><li>I did not check other locale files.</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change adds single-use Two-Factor Authentication (2FA) backup codes for <code>CAL</code> identity-provider accounts so users who lose their TOTP authenticator can sign in or disable 2FA. The PR must not ship as-is due to a password-bypass flaw when <code>totpCode</code> and <code>backupCode</code> are submitted together, non-atomic backup-code consumption, unhandled 500/type errors in <code>disable.ts</code>, stale modal state on Escape/backdrop dismissal, and incomplete/broken automated tests.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Users with <code>twoFactorEnabled = true</code> (<code>packages/prisma/schema.prisma:204</code>) who lose their TOTP device cannot sign in or disable 2FA without database intervention.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Add nullable <code>backupCodes</code> (<code>TEXT</code>) column to <code>users</code> (<code>packages/prisma/schema.prisma:205</code>, <code>packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql:2</code>).</li><li>Generate 10 10-character hex backup codes (<code>crypto.randomBytes(5).toString(&quot;hex&quot;)</code>) encrypted with <code>CALENDSO_ENCRYPTION_KEY</code> in <code>POST /api/auth/two-factor/totp/setup</code> (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:61-68</code>).</li><li>Display formatted (<code>XXXXX-XXXXX</code>) codes with Copy, Download (<code>cal-backup-codes.txt</code>), and Close actions after enabling 2FA (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:92-100,135,163,200-208,261-289</code>).</li><li>Verify and atomically consume a single backup code during <code>CAL</code> credential login (<code>packages/features/auth/lib/next-auth-options.ts:121-156</code>, <code>apps/web/pages/auth/login.tsx:103-133,157-158,221</code>).</li><li>Allow disabling 2FA with a backup code and clear <code>backupCodes: null</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:48-67,107</code>, <code>apps/web/components/settings/DisableTwoFactorModal.tsx:38-121</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Regenerating backup codes without disabling and re-enabling 2FA.</li><li>Third-party IdP (<code>GOOGLE</code>/<code>SAML</code>) backup-code setup or login (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:34-36</code> blocks non-<code>CAL</code> setup).</li><li>Unreferenced legacy modals in <code>apps/web/components/security/{Enable,Disable}TwoFactorModal.tsx</code>.</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Enable 2FA &amp; Save Backup Codes</strong>: User confirms password, scans QR code, enters TOTP code, and views/copies/downloads 10 backup codes.</li><li><strong>Login via Backup Code</strong>: At <code>/auth/login</code>, user enters email and password, clicks &quot;Lost access&quot; on the 2FA prompt, submits a <code>XXXXX-XXXXX</code> backup code, and signs in while that code is invalidated.</li><li><strong>Disable 2FA via Backup Code</strong>: In <code>/settings/security/two-factor-auth</code>, user toggles 2FA off, clicks &quot;Lost access&quot;, enters password and a backup code, and disables 2FA.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>Prioritization (WSJF)</strong>: High lockout support cost divided by small auth/schema change.</li><li><strong>North Star</strong>: 100% self-service recovery for <code>CAL</code> 2FA users holding a valid unused backup code.</li><li><strong>Guardrail Metrics</strong>: 0 password-check bypasses; 0 concurrent double-uses of a backup code; 0 regressions in TOTP login.</li><li><strong>Instrumentation</strong>: Client login telemetry via <code>telemetryEventTypes.login</code> (<code>apps/web/pages/auth/login.tsx:147</code>).</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Pre-existing 2FA Users (<code>backupCodes = null</code>)</strong>: <code>apps/web/public/static/locales/en/common.json:2019</code> instructs users with <code>MissingBackupCodes</code> to generate them in settings, which <code>setup.ts:42-44</code> blocks while 2FA is active. <em>Mitigation</em>: Update copy to instruct users to disable and re-enable 2FA in settings.</li><li><strong>Third-Party IdP Limitation</strong>: Non-<code>CAL</code> users cannot run <code>setup.ts:34-36</code>. <em>Mitigation</em>: Document as a known limitation; do not weaken <code>next-auth-options.ts:113-117</code>.</li><li><strong>Brute-Force &amp; Unhandled Errors on <code>disable.ts</code></strong>: <code>disable.ts</code> lacks rate limiting and throws raw errors (<code>:51,77,82,90</code>) or <code>TypeError</code> on non-string <code>backupCode</code> (<code>:61</code>). <em>Mitigation</em>: Enforce rate limiting returning HTTP 429 JSON, validate string input (HTTP 400), and return HTTP 500 JSON.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling 1 (Measured — STANDS)</strong>: Calling <code>authorize({ password: &quot;&quot;, totpCode: &quot;x&quot;, backupCode: &lt;valid unused&gt; })</code> bypasses <code>verifyPassword</code> at <code>next-auth-options.ts:121</code> (<code>!credentials.totpCode</code> is false) and logs in via <code>:131-156</code>. Password verification MUST precede backup-code verification/consumption.</li><li><strong>Ruling 2 (STANDS)</strong>: Backup-code consumption in <code>next-auth-options.ts:149-156</code> MUST use a conditional write matching the ciphertext read so concurrent requests cannot reuse a code or overwrite updates.</li><li><strong>Ruling 3 (STANDS)</strong>: Third-party IdP backup-code login is out of scope and recorded as a known limitation.</li><li><strong>Ruling 4 (STANDS)</strong>: Pure verifier unit tests, <code>disable.ts</code> integration tests, Test 1 fix, and E2E login/reuse/disable tests are mandatory before shipping.</li><li><strong>Ruling 5 (STANDS)</strong>: <code>disable.ts</code> MUST return HTTP 400 JSON for non-string <code>backupCode</code>, HTTP 429 JSON on rate-limit errors, and HTTP 500 JSON on missing <code>CALENDSO_ENCRYPTION_KEY</code>.</li><li><strong>Ruling 6 (STANDS)</strong>: Dismissing <code>EnableTwoFactorModal</code> on <code>DisplayBackupCodes</code> via Escape/backdrop MUST trigger <code>onEnable()</code> and reset modal state.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li>Commit <code>c23d1b4b83d436aa0b447027954b57e16d4fa217</code> (16 modified files).</li><li>Auth/2FA handlers: <code>packages/features/auth/lib/next-auth-options.ts</code>, <code>apps/web/pages/api/auth/two-factor/totp/{setup,enable,disable}.ts</code>.</li></ul>
+<h5>Unverified Claims</h5>
+<ol><li><code>apps/web/playwright/login.2fa.e2e.ts:12</code> (<code>// TODO: add more backup code tests, e.g. login + disabling 2fa with backup</code>): Deferred core E2E coverage; must be implemented before merge.</li><li><code>apps/web/playwright/login.2fa.e2e.ts:50-53</code> (<code>// FIXME: this passes even when switch is not checked</code>): <code>expect(page.locator(...).isChecked()).toBeTruthy()</code> asserts on an unawaited <code>Promise</code> while the backup-codes modal remains open.</li><li><code>apps/web/playwright/login.2fa.e2e.ts:117,122</code> (<code>// TODO: check file content</code>, <code>// TODO: check clipboard content</code>): Download and clipboard contents are unverified; must assert 10 formatted codes.</li><li><code>apps/web/public/static/locales/en/common.json:2019</code>: Claims users can generate missing backup codes in settings, which <code>setup.ts:42-44</code> blocks unless 2FA is disabled and re-enabled.</li><li><code>apps/web/components/auth/BackupCode.tsx:22-24</code> (<code>minLength={10}</code>, <code>maxLength={11}</code>, <code>required</code>): Bypassed on <code>/auth/login</code> because <code>apps/web/pages/auth/login.tsx:188</code> sets <code>noValidate</code>.</li></ol>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Setup)</strong>: Given an authenticated <code>CAL</code> user with <code>twoFactorEnabled === false</code> and valid password, When <code>POST /api/auth/two-factor/totp/setup</code> is called, Then the server MUST generate 10 10-hex-character codes (<code>crypto.randomBytes(5).toString(&quot;hex&quot;)</code>), store <code>symmetricEncrypt(JSON.stringify(backupCodes), CALENDSO_ENCRYPTION_KEY)</code> in <code>user.backupCodes</code>, and return <code>backupCodes</code> in HTTP 200 JSON (<code>apps/web/pages/api/auth/two-factor/totp/setup.ts:61-78</code>).</li><li><strong>FR-2 (Display &amp; Dismissal)</strong>: Given <code>POST /api/auth/two-factor/totp/enable</code> returns HTTP 200, When <code>EnableTwoFactorModal</code> enters <code>SetupStep.DisplayBackupCodes</code> (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:135</code>), Then it MUST render 10 <code>XXXXX-XXXXX</code> codes, copy them on <code>backup-codes-copy</code>, download <code>cal-backup-codes.txt</code> on <code>backup-codes-download</code>, and when dismissed via <code>backup-codes-close</code>, Escape, or backdrop (<code>onOpenChange(false)</code>), it MUST call <code>onEnable()</code>, clear <code>backupCodes</code>, revoke <code>backupCodesUrl</code>, reset <code>form</code>, and return to <code>SetupStep.ConfirmPassword</code>.</li><li><strong>FR-3 (Atomic Login &amp; Password Guard)</strong>: Given a <code>CAL</code> user with <code>twoFactorEnabled === true</code>, When <code>authorize</code> (<code>packages/features/auth/lib/next-auth-options.ts:121-156</code>) receives <code>credentials.backupCode</code>, Then it MUST: (a) reject if <code>credentials.totpCode</code> is also non-empty or verify <code>verifyPassword(credentials.password, user.password)</code> before touching <code>user.backupCodes</code>; (b) validate <code>typeof credentials.backupCode === &quot;string&quot;</code>; (c) decrypt <code>user.backupCodes</code>, match <code>credentials.backupCode.replaceAll(&quot;-&quot;, &quot;&quot;)</code>, and set <code>backupCodes[index] = null</code>; and (d) execute <code>prisma.user.updateMany({ where: { id: user.id, backupCodes: user.backupCodes }, data: { backupCodes: reEncrypted } })</code>, throwing <code>ErrorCode.IncorrectBackupCode</code> if <code>index === -1</code> or <code>updateMany.count === 0</code>.</li><li><strong>FR-4 (Disable 2FA)</strong>: Given an authenticated user with <code>twoFactorEnabled === true</code>, When <code>POST /api/auth/two-factor/totp/disable</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:48-113</code>) is called, Then it MUST enforce rate limiting via <code>checkRateLimitAndThrowError</code> (catching <code>TRPCError</code> <code>TOO_MANY_REQUESTS</code> to return HTTP 429 JSON), return HTTP 400 JSON <code>{ error: ErrorCode.IncorrectBackupCode }</code> if <code>req.body.backupCode</code> is present and not a matching string, return HTTP 500 JSON <code>{ error: ErrorCode.InternalServerError }</code> if <code>CALENDSO_ENCRYPTION_KEY</code> is missing, and on valid backup code set <code>backupCodes: null</code>, <code>twoFactorEnabled: false</code>, and <code>twoFactorSecret: null</code>. <code>DisableTwoFactorModal</code> (<code>apps/web/components/settings/DisableTwoFactorModal.tsx:43-48,122</code>) MUST reset form and <code>twoFactorLostAccess</code> on cancel/close.</li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: <code>authorize</code> and <code>disable</code> backup-code paths MUST execute at most 2 Prisma queries (<code>findUnique</code> + conditional <code>updateMany</code>/<code>update</code>).</li><li><strong>Security</strong>: Backup codes MUST have 40 bits entropy (<code>crypto.randomBytes(5)</code>), be AES-256-CBC encrypted at rest (<code>packages/lib/crypto.ts:3</code>), require password verification before consumption (<code>next-auth-options.ts:121</code>), be consumed via atomic compare-and-swap (<code>next-auth-options.ts:149</code>), and be rate-limited on both login and <code>disable.ts</code>.</li><li><strong>Accessibility (WCAG 2.2 AA)</strong>: Revert <code>tabIndex={-1}</code> in <code>packages/ui/components/form/inputs/Input.tsx:49</code>; pass <code>label={t(&quot;backup_code&quot;)}</code> directly to <code>&lt;TextField&gt;</code> in <code>apps/web/components/auth/BackupCode.tsx:13-26</code> instead of rendering a duplicate unlinked <code>&lt;label&gt;</code>; use <code>&lt;Button href={backupCodesUrl} download=&quot;cal-backup-codes.txt&quot;&gt;</code> in <code>apps/web/components/settings/EnableTwoFactorModal.tsx:283-287</code>.</li><li><strong>i18n</strong>: All strings MUST use <code>useLocale()</code> keys in <code>apps/web/public/static/locales/en/common.json:2013-2019</code>.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Disabling 2FA MUST set <code>twoFactorEnabled: false</code>, <code>twoFactorSecret: null</code>, and <code>backupCodes: null</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:106-110</code>).</li><li><code>packages/trpc/server/routers/loggedInViewer/me.handler.ts:15-48</code> MUST never select <code>twoFactorSecret</code> or <code>backupCodes</code>.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-01 Architecture §2 &amp; S-02 Coding Practices §2–§3</strong>: Extract pure backup-code formatting/verification helpers into <code>packages/features/auth/lib/backupCodes.ts</code> (Functional Core) consumed by <code>next-auth-options.ts</code> and <code>disable.ts</code>, and extract <code>BackupCodesStep</code> from <code>EnableTwoFactorModal.tsx</code> (297 lines) to stay under the 250-line limit.</li><li><strong>S-02 §4.2 &amp; §5</strong>: Rename <code>TwoFactor</code> export in <code>apps/web/components/auth/BackupCode.tsx:7</code> to <code>BackupCode</code>; return structured JSON errors in <code>disable.ts</code>.</li><li><strong>S-03 Documentation §5</strong>: Resolve all <code>TODO</code>/<code>FIXME</code> comments in <code>apps/web/playwright/login.2fa.e2e.ts:12,50,117,122</code>.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Privacy</strong>: Backup codes contain no PII and are wiped (<code>null</code>) when 2FA is disabled.</li></ul>
+<h5>Test Plan</h5>
+<ol><li><strong>Unit (<code>packages/features/auth/lib/backupCodes.test.ts</code> <code>[to be written]</code>)</strong>: Hyphen stripping, valid match consumption (<code>backupCodes[index] = null</code>), reuse rejection (<code>null</code> slot), <code>MissingBackupCodes</code> on <code>null</code> cipher, and non-string input rejection.</li><li><strong>Integration (<code>packages/features/auth/lib/next-auth-options.test.ts</code> &amp; <code>apps/web/pages/api/auth/two-factor/totp/disable.test.ts</code> <code>[to be written]</code>)</strong>:<ul><li><code>authorize({ password: &quot;&quot;, totpCode: &quot;x&quot;, backupCode: &lt;valid&gt; })</code> rejects with <code>IncorrectEmailPassword</code> and leaves the backup code unconsumed.</li><li>Two concurrent <code>authorize</code> calls with the same valid backup code result in exactly 1 success and 1 <code>IncorrectBackupCode</code>.</li><li><code>disable.ts</code> returns HTTP 400 on <code>{&quot;backupCode&quot;: 1}</code>, <code>MissingBackupCodes</code>, and <code>IncorrectBackupCode</code>; HTTP 429 when rate-limited; HTTP 500 JSON when <code>CALENDSO_ENCRYPTION_KEY</code> is unset; HTTP 200 clearing <code>backupCodes</code>, <code>twoFactorEnabled</code>, and <code>twoFactorSecret</code>.</li></ul></li><li><strong>E2E (<code>apps/web/playwright/login.2fa.e2e.ts</code> <code>[to be fixed / to be written]</code>)</strong>:<ul><li>Fix Test 1 (<code>:50-53</code>) to close the backup-codes modal and assert <code>expect(page.locator(&#39;[data-testid=two-factor-switch][data-state=&quot;checked&quot;]&#39;)).toBeVisible()</code>.</li><li>Verify pressing <code>Escape</code> on <code>DisplayBackupCodes</code> shows <code>[data-testid=two-factor-switch][data-state=&quot;checked&quot;]</code> and reopening starts at password confirmation with prior codes cleared.</li><li>Assert downloaded <code>cal-backup-codes.txt</code> and copied clipboard text contain 10 <code>XXXXX-XXXXX</code> codes (<code>:117,122</code>).</li><li>Log in with a backup code, assert reusing that code fails with <code>incorrect_backup_code</code>, and disable 2FA with a second backup code (<code>:12</code>).</li></ul></li></ol>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1, FR-2</td><td><code>apps/web/playwright/login.2fa.e2e.ts</code> <code>[to be fixed / to be written]</code> (Enable 2FA, download/copy assertions, Close &amp; Escape state reset)</td></tr><tr><td>FR-3</td><td><code>packages/features/auth/lib/backupCodes.test.ts</code> <code>[to be written]</code>, <code>packages/features/auth/lib/next-auth-options.test.ts</code> <code>[to be written]</code>, <code>apps/web/playwright/login.2fa.e2e.ts</code> <code>[to be written]</code></td></tr><tr><td>FR-4</td><td><code>apps/web/pages/api/auth/two-factor/totp/disable.test.ts</code> <code>[to be written]</code>, <code>apps/web/playwright/login.2fa.e2e.ts</code> <code>[to be written]</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Log missing <code>CALENDSO_ENCRYPTION_KEY</code> (<code>setup.ts:47</code>, <code>disable.ts:50</code>, <code>next-auth-options.ts:133</code>) and return HTTP 500 JSON <code>{ error: ErrorCode.InternalServerError }</code> in <code>disable.ts</code>.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Migration</strong>: <code>ALTER TABLE &quot;users&quot; ADD COLUMN &quot;backupCodes&quot; TEXT;</code> (<code>packages/prisma/migrations/20230804153419_add_backup_codes/migration.sql:2</code>) is nullable and non-locking.</li><li><strong>Rollback</strong>: Revert application code changes while keeping the nullable <code>backupCodes</code> column in PostgreSQL and <code>packages/prisma/schema.prisma:205</code> (never ship a destructive down-migration in the same step).</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new third-party dependencies are added (<code>crypto</code> is built into Node.js).</p>
+<h4>Executive Summary</h4>
+<p>This change adds 2FA backup code generation, display/copy/download, login recovery, and 2FA disablement for <code>CAL</code> users, but <strong>must not ship as-is</strong> until six blocking defects are fixed:</p>
+<ol><li><strong>Password Bypass on Backup-Code Login (<code>packages/features/auth/lib/next-auth-options.ts:121,131</code>)</strong>: Submitting <code>totpCode: &quot;x&quot;</code> alongside a valid <code>backupCode</code> skips <code>verifyPassword</code> and logs in without a password.</li><li><strong>Non-Atomic Backup-Code Consumption (<code>next-auth-options.ts:149-156</code>)</strong>: Unconditional <code>prisma.user.update</code> allows concurrent requests to reuse the same backup code or overwrite consumed codes; must use conditional <code>updateMany</code> compare-and-swap.</li><li><strong>Unhandled Errors &amp; Missing Validation in <code>disable.ts</code> (<code>apps/web/pages/api/auth/two-factor/totp/disable.ts:51,61,77,82,90</code>)</strong>: Non-string <code>backupCode</code> throws <code>TypeError</code>, missing encryption keys throw unhandled errors instead of HTTP 500 JSON, and rate limiting (<code>HTTP 429</code>) is missing.</li><li><strong>Stale Enable Modal State on Escape/Backdrop (<code>apps/web/components/settings/EnableTwoFactorModal.tsx:166</code>, <code>two-factor-auth.tsx:64</code>)</strong>: Dismissing the backup-codes step via Escape/backdrop leaves the 2FA switch unchecked and retains old codes in component state.</li><li><strong>Broken &amp; Missing Tests (<code>apps/web/playwright/login.2fa.e2e.ts:12,50-53,117,122</code>)</strong>: Test 1 asserts on an unawaited <code>Promise</code> without closing the modal; unit, integration, and E2E tests for backup-code login, reuse rejection, concurrency, and disablement must be implemented.</li><li><strong>Accessibility &amp; Standards (<code>Input.tsx:49</code>, <code>BackupCode.tsx:7,13-26</code>, <code>EnableTwoFactorModal.tsx:283</code>)</strong>: Revert <code>tabIndex={-1}</code> on <code>PasswordField</code>, fix <code>BackupCode</code> naming and label association, and extract the shared backup-code verifier.</li></ol></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

@@ -1,0 +1,61 @@
+{
+  "task": "calcom-async-appstore-import",
+  "arm": "mixed",
+  "run": "mixed-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [
+        "S6",
+        "S14",
+        "S15"
+      ],
+      "seats": [
+        "engineer",
+        "architect",
+        "lead"
+      ],
+      "blocking": true,
+      "quote": "if any app module throws during evaluation, the rejection is unhandled until someone awaits that key",
+      "reasoning": "The review flags that a failed dynamic import of an app module leaves an unhandled rejection and asks for a per-entry .catch handler, which is the same import-failure handling gap."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Critical",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S4",
+        "S14",
+        "S15",
+        "S16",
+        "S17"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "Array.prototype.forEach ignores returned promises",
+      "reasoning": "The review repeatedly flags forEach(async ...) in the reschedule and recurring-cancel paths as fire-and-forget, bypassing try/catch and Promise.all, and recommends Promise.all(map) or for...of."
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 10,
+  "blocking_sections": 8,
+  "review_chars": 50294
+}

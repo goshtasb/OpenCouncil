@@ -1,0 +1,43 @@
+{
+  "round": 1,
+  "expectedObjections": 7,
+  "rulingsCount": 7,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "The diff shows the reschedule forEach callbacks were synchronous on main and the recurring-cancel forEach(async …) in handleCancelBooking.ts was already async, so dropped deleteEvent promises are pre-existing; the new defect is that an async getCalendar rejection now escapes the try in vital/lib/reschedule.ts, wipemycalother/lib/reschedule.ts, and viewer/bookings.tsx. Outcome-Wrapped Guards and ISO/IEC/IEEE 29148 require the Problem Statement, Risks, Summary, FR-2, and FR-3 to separate that baseline from the 2b2b1c0 delta and still close both in the lines this diff touches."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §1.3 (LSP) governs subtype substitution, and getConnectedCalendars already awaits item.calendar, so the LSP citation and the \"sync signature\" framing of FR-4 misstate the contract. The defect the diff adds is CalendarManager.ts:28-29, where getCalendar runs before the app.variant === \"calendar\" filter and a rejection on the discarded promise is unhandled (Outcome-Wrapped Guards); FR-4 must skip that call, type the field as Promise<Calendar | null, and drop the LSP citation."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "FR-1 must name every lookup this type change touches (getCalendar.ts, videoClient.ts:26, handleCancelBooking.ts:589, deletePayment.ts:16, handlePayment.ts:26, viewer/bookings.tsx:967) and guard paymentAppCredential?.app?.dirName with appStore[key]?.(). 02 Coding Practices §6: T-1 passes for both eager and lazy loading, so the plan needs a test that mocks two app modules, imports @calcom/app-store, and asserts only the requested factory loaded."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "No Chief Architect ruling and no Chief Engineer inspection existed when the draft wrote \"DO NOT SHIP / REJECT\" and \"the Chief Engineer's inspection reveals\". 03 Documentation §6 and ISO/IEC/IEEE 42010 require those sentences to be removed and the findings stated as the Lead's claims."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "Google SRE SLI practice, ISO/IEC/IEEE 29148, and Rulings Must Be Checkable: a target with no measurement method is not a requirement. For each of p95, bundle size, the 0.1% alert, and \"no memory leaks\", name an in-repo check (for example next build size for an entry that imports @calcom/app-store, before versus after, with a threshold, and a test where process.on('unhandledRejection') sees zero calls) or delete the item."
+    },
+    {
+      "id": 6,
+      "ruling": "MEASURE",
+      "reason": "Run git ls-files 'packages/app-store/utils/.test.ts' 'packages/features/bookings/test/' 'packages/trpc/server/routers/viewer/.test.' '/CalendarManager.test.ts' and read testMatch in jest.config.ts: paths that are missing or excluded mean rewrite T-1–T-3 onto the Jest setup that actually collects (tests/config/singleton), with injected promise mocks and a yarn type-check / yarn test gate (02 Coding Practices §6); paths that exist and are collected withdraw only the missing-file claim. In both outcomes delete the FR-4 traceability cite of CalendarManager.test.ts, which T-1 never defines (ISO/IEC/IEEE 29148)."
+    },
+    {
+      "id": 7,
+      "ruling": "STANDS",
+      "reason": "Proportionality and the Operator's scope rule: the [appStore] telemetry, the 0.1% alert, and the 800ms SLO are outside the 12-file diff. Move them to \"Follow-ups (not in this change)\" unless a item is the in-repo check required by ruling 5; the unhandled-rejection and eager-import defects remain in this review."
+    }
+  ],
+  "summary": "Do not ship 2b2b1c0 on this draft: separate pre-existing dropped deletions from the new unhandled rejections, specify real lazy factories and an undefined-key guard at every appStore call site, stop discarding getCalendar promises for non-calendar credentials, and replace the invented ruling, unmeasurable NFRs, and unanchored tests with checkable in-repo gates."
+}

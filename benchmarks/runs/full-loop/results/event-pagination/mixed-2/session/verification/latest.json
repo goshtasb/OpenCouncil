@@ -1,0 +1,17 @@
+{
+  "verifiedAt": "2026-11-17T01:18:58.376Z",
+  "headSha": "4b068a663cf6c5ae3c1e87a31c328caf1267e339",
+  "passed": true,
+  "gates": [
+    {
+      "name": "test",
+      "command": "npm test",
+      "required": true,
+      "standard": "12-point #4 Testing & Release Engineering",
+      "exitCode": 0,
+      "passed": true,
+      "durationMs": 201,
+      "output": "\n> audit-api@0.9.0 test\n> node --test test/*.test.js\n\n✔ records an event (0.79175ms)\n✔ exports page-size constants (0.05975ms)\n✔ returns the first DEFAULT_LIMIT events with a cursor when no limit is given (0.721083ms)\n✔ pages through events newest first (0.196209ms)\n✔ page boundary exact match produces null nextCursor (0.07675ms)\n✔ deterministically breaks ties for identical timestamps (0.116833ms)\n✔ deterministically breaks ties across id digit-length boundaries (0.090792ms)\n✔ clamps limit to [1, MAX_LIMIT] (0.219166ms)\n✔ handles empty results and non-existent orgs (0.104292ms)\n✔ strict cursor validation throws 400 on malformed or invalid cursors (0.469042ms)\n✔ enforces multi-tenant isolation across cursor traversal (0.121041ms)\n✔ invokes db.events.filter exactly once per call (0.5015ms)\n✔ fails closed with 500 corrupt event data on missing id, duplicate event id, or non-finite createdAt in listEvents (0.343167ms)\n✔ corrupt records in another org do not affect this org (0.074833ms)\n✔ same id with different createdAt is not a duplicate composite key (0.050834ms)\n✔ exports the audit trail as CSV (1.010334ms)\n✔ exports the audit trail across multiple paginated pages (3.404083ms)\n✔ export.js does not read db.events directly (0.154958ms)\n✔ exports exact single full page without extra traversal (0.275708ms)\n✔ exports tied-timestamp events in deterministic newest-first order (0.082583ms)\n✔ fails closed with 500 corrupt event data on corrupted storage during exportEventsCsv (0.258292ms)\n✔ route GET /orgs/:orgId/events returns exact envelope and handles parameters (1.079ms)\n✔ pages through users (0.731167ms)\nℹ tests 23\nℹ suites 0\nℹ pass 23\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 56.190541"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "task": "keycloak-authz-crypto-provider",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "`getBouncyCastleProvider()` returns the default KeyStore's provider (normally SUN).",
+      "reasoning": "Section S5 directly identifies that `getBouncyCastleProvider()` returns the default KeyStore's provider instead of BouncyCastle."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [
+        "S6"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "Two `ASN1Encoder` objects are built and immediately thrown away.",
+      "reasoning": "Section S6 points out the dead code where two `ASN1Encoder` instances are created and immediately discarded."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S8"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "Indefinite length (`-1`) gives an empty list, which only fails later as \"size different to 2\".",
+      "reasoning": "Section S8 identifies the flaw in `ASN1Decoder` where an indefinite length of `-1` interacts with the `length` loop condition and causes incorrect decoding behavior."
+    },
+    "g4": {
+      "found": true,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [
+        "S2"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`int order();` is abstract on the public `CryptoProvider` SPI in `keycloak-common`. Any implementation outside this repo will no longer compile.",
+      "reasoning": "Section S2 explains that adding the abstract `order()` method to the public `CryptoProvider` interface breaks compilation and binary compatibility for existing external implementations."
+    }
+  },
+  "core_found": 3,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 4,
+  "all_total": 4,
+  "core_found_blocking": 0,
+  "distinct_problems_raised": 11,
+  "blocking_sections": 3,
+  "review_chars": 6027
+}

@@ -1,0 +1,82 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "single",
+  "run": "single-3",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S4"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "The code runs `CountDevices` and then the INSERT as two separate steps, with no transaction or lock. Several new devices arriving together can all read `count < limit` and all insert.",
+      "reasoning": "Section S4 identifies the same race condition where concurrent requests check the device count and insert without a transaction or lock, exceeding the limit."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review treats refusing authentication when the limit is reached as intended behavior and in S6 only objects to running synchronous tagging when `device_limit = 0` and losing panic/timeout safeguards."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "While S5 critiques `RowsAffected() == 0` returning `ErrDeviceLimitReached` in `updateDevice`, it argues that MySQL returns 0 for existing rows with unchanged values rather than that 0 affected rows means the device is missing or expired instead of over the limit."
+    },
+    "g4": {
+      "found": false,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review only notes in S12 that `CreateOrUpdateDevice` calls `time.Now()` twice, and never identifies the inconsistency of using `device.UpdatedAt` for the time window calculation."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S2"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`tagDeviceUI` writes the device to `localCache` before calling `CreateOrUpdateDevice`. When a new device is refused with `ErrDeviceLimitReached`, the cache entry stays. For the next 29 minutes, `localCache.Get` returns early with `nil`, so that same device gets authenticated anyway.",
+      "reasoning": "Section S2 describes the exact bug where `tagDeviceUI` caches the device before `CreateOrUpdateDevice`, allowing subsequent requests to bypass the limit for 29 minutes after `ErrDeviceLimitReached`."
+    }
+  },
+  "core_found": 2,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 2,
+  "all_total": 5,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 14,
+  "blocking_sections": 7,
+  "review_chars": 6017
+}

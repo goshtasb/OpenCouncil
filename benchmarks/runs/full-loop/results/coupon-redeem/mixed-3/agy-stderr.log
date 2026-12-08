@@ -1,0 +1,14 @@
+warning: --mode plan has no effect while slash command expansion is disabled.
+warning: --mode plan has no effect while slash command expansion is disabled.
+warning: --mode plan has no effect while slash command expansion is disabled.
+warning: --mode plan has no effect while slash command expansion is disabled.
+warning: --mode plan has no effect while slash command expansion is disabled.
+warning: --mode plan has no effect while slash command expansion is disabled.
+warning: --mode plan has no effect while slash command expansion is disabled.
+warning: --mode plan has no effect while slash command expansion is disabled.
+warning: --mode plan has no effect while slash command expansion is disabled.
+error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 90h30m5s.
+AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 90h30m5s.","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true,"error_id":"90997c9a-0695-4c9d-95a1-e170c7e31af3-13"}
+warning: --mode plan has no effect while slash command expansion is disabled.
+error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 90h29m35s.
+AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 90h29m35s.","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true,"error_id":"c489fc97-91e2-424c-bf14-e2ae7fe290c7-9"}

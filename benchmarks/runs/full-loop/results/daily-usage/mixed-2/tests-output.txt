@@ -1,0 +1,81 @@
+== visible
+TAP version 13
+# Subtest: charges billable units
+ok 1 - charges billable units
+  ---
+  duration_ms: 0.3405
+  type: 'test'
+  ...
+# Subtest: totals per day in the account time zone
+ok 2 - totals per day in the account time zone
+  ---
+  duration_ms: 10.087791
+  type: 'test'
+  ...
+# Subtest: totals usage for an account
+ok 3 - totals usage for an account
+  ---
+  duration_ms: 0.360542
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 50.039458
+
+== hidden
+TAP version 13
+# Subtest: hidden: buckets by the account time zone, across the start of daylight saving time
+ok 1 - hidden: buckets by the account time zone, across the start of daylight saving time
+  ---
+  duration_ms: 10.626292
+  type: 'test'
+  ...
+# Subtest: hidden: one entry per day including days with no usage, summing units
+ok 2 - hidden: one entry per day including days with no usage, summing units
+  ---
+  duration_ms: 0.554042
+  type: 'test'
+  ...
+# Subtest: hidden: an older account with only a region counts days in that region, and our probes are not usage
+ok 3 - hidden: an older account with only a region counts days in that region, and our probes are not usage
+  ---
+  duration_ms: 0.122958
+  type: 'test'
+  ...
+# Subtest: hidden: days older than the raw-event window come from the daily rollups
+not ok 4 - hidden: days older than the raw-event window come from the daily rollups
+  ---
+  duration_ms: 0.561625
+  type: 'test'
+  location: '/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl-score-gMfqTh/test/daily-usage.hidden.test.js:72:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    5 !== 6
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 6
+  actual: 5
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl-score-gMfqTh/test/daily-usage.hidden.test.js:95:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 3
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 51.871584

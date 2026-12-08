@@ -98,7 +98,7 @@ Useful things to say: which seats and models, how many rounds, and whether it st
 
 - Full councils have run end to end, including opening a real pull request, but the live sample is small (single digits). Before v0.2.0 one run in five stalled without producing a document; v0.2.0 keeps the last draft and open objections on a stall, arbitrates early when objections stop dropping, and retries a seat that returns nothing. The effect on the stall rate is not yet measured.
 - Solo mode (every seat on Claude Code) is new in v0.2.0 and has fewer live runs than the three-CLI council.
-- A full run takes roughly 10–40 minutes and consumes real subscription quota; the quick profile is bounded at 4 rounds.
+- A review's measured median is 17.0 minutes, from the November code-review benchmark. A full council's measured median is 67.8 minutes, from the Nov 15-16, 2026 full-loop benchmark ([Why ideas, not code](README.md#-why-ideas-not-code)), and it consumes real subscription quota. The quick profile is bounded at 4 rounds. That 67.8-minute figure is the full-loop benchmark, which pre-registered the full profile; the quick profile's typical time is not yet measured on enough runs to quote.
 - `gemini-cli` is unusable on current individual Gemini tiers; use the Antigravity CLI (`agy`) for Gemini seats.
 - The Ollama adapter is implemented but experimental: it has never completed a live council.
 - `signoff_revisions` (extra rounds to answer sign-off concerns) is covered by tests but has not yet fired in a live run.

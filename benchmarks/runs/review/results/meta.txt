@@ -1,0 +1,10 @@
+date: 2026-11-15 10:02 PST
+open-council-cli: 0.3.2
+benchmark commit: 534258bd40abca140daa954dce81f2a943fa709d
+arms: mixed single
+lead (mixed): gemini-3.8-flash-high
+engineer: opus
+architect (mixed): grok-4.7
+solo side seats: sonnet
+judges: claude (claude = opus, gemini = gemini-4-argon-high)
+pre-registered lead (mixed): gemini-4-argon-high

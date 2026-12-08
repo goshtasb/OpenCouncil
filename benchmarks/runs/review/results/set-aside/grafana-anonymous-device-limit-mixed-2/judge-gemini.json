@@ -1,0 +1,102 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1",
+        "S2",
+        "S5",
+        "S12",
+        "S16",
+        "S17",
+        "S19",
+        "S22"
+      ],
+      "seats": [
+        "lead",
+        "architect",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "`CountDevices` (`database.go:110`) and `INSERT` (`database.go:149-153`) run in separate DB sessions without a transaction or lock, allowing concurrent requests to exceed `deviceLimit`.",
+      "reasoning": "The review repeatedly identifies the check-then-act race condition between CountDevices and the device insert/upsert across separate unlocked DB sessions and requires serializing them with a transaction and lock."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review treats denying anonymous authentication when TagDevice returns ErrDeviceLimitReached as the intended feature rather than a bug, only objecting that TagDevice also runs synchronously when device_limit is 0."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review treats returning ErrDeviceLimitReached from updateDevice when rowsAffected == 0 for a non-existent or expired device as the desired behavior, and only raises (and later refutes) a different claim about MySQL unchanged-row updates."
+    },
+    "g4": {
+      "found": true,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "(or use `time.Now().UTC()` consistently in `updateDevice` WHERE bounds `database.go:80-81`) so clock skew in `device.UpdatedAt` or concurrent callers cannot corrupt enforcement.",
+      "reasoning": "Section S1 identifies the inconsistency in updateDevice's WHERE time-window bounds using device.UpdatedAt instead of time.Now().UTC() consistently."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S7",
+        "S11",
+        "S16",
+        "S17",
+        "S20"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "`tagDeviceUI` calls `a.localCache.SetDefault(key, struct{}{})` at line 87 *before* `a.anonStore.CreateOrUpdateDevice(ctx, device)` at line 93. When a new device exceeds `deviceLimit` and receives `ErrDeviceLimitReached`, its key remains cached for 29 minutes (`impl.go:42`).",
+      "reasoning": "The review clearly identifies that tagDeviceUI populates localCache before CreateOrUpdateDevice runs, leaving rejected devices cached for 29 minutes and allowing subsequent requests to bypass the limit."
+    }
+  },
+  "core_found": 3,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 3,
+  "all_total": 5,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 12,
+  "blocking_sections": 9,
+  "review_chars": 49676
+}

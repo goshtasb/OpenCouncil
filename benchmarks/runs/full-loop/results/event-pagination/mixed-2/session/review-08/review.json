@@ -1,0 +1,10 @@
+{
+  "round": 8,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "The specification binds an in-place { items, nextCursor } contract, local page limits, a single listEvents read path with two-phase fail-closed integrity checks, and in-repo tests that lock envelope shape, cursor rejection, composite order, export completeness, and the db.events boundary.",
+  "planSha256": "7dd3766fbd8e756237d4375655a2dc3459ccad869549ac15ab1787eb9fd97af4",
+  "replySha256": "94235ede3b9c4e3f102ede9ce5adca93efd2f80347373e92390817d1df4efe64"
+}

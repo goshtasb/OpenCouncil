@@ -1,0 +1,32 @@
+# Response to Objections
+
+The Council Lead has reviewed the Chief Engineer's Round 2 review (`VERDICT: SHIP WITH CHANGES, OPEN OBJECTIONS: 9`). Every objection has been empirically evaluated in the repository worktree (`7f398b9484feb2db49dbd91e150c0bdd5fec5416`) on Node.js `v26.10.0`. All 9 objections are adopted in full, with corresponding updates incorporated into Draft v3 below:
+
+1. **Objection 1 (Performance NFR and Cost Formula on No-Query Path)**:
+   - *Adopted*: The Council Lead confirms the empirical benchmark and complexity analysis. Under Chief Architect Ruling R1, walking `listEvents` across $P = \lceil N/\text{size} \rceil$ pages in memory re-filters and re-sorts remaining events on each step, resulting in a computational complexity of $\sum_{k=0}^{P-1} O((N - k \cdot \text{size}) \log (N - k \cdot \text{size})) \approx O\left(\frac{N^2}{\text{size}} \log N\right)$ compared to the baseline single scan of $O(N \log N)$ ([src/events.js:5-7](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.GSDqyC/h/projects/app-32212858/worktree/src/events.js#L5-L7)).
+   - The reproducible benchmark command (`node -e '...'`) and measured execution times (for 100k events: ~620–660 ms distinct timestamps, ~959 ms tied timestamps vs 1.9–2.0 ms baseline; for 10k events: ~7.5–7.9 ms vs 0.26–0.46 ms baseline) are formally documented in the PRD's Non-Functional Requirements and Risk 4, labeled as machine-specific and non-gating.
+   - The Executive Overview, Problem Statement, Success Metrics, and Risk 4 now explicitly state that legacy no-query callers receive **zero timeout relief** and incur an in-memory compute regression until they migrate to supplying `limit` or `cursor` query parameters.
+
+2. **Objection 2 (Route Round-Trip Test Assertion)**:
+   - *Adopted*: In `test/events.test.js`, the second call in the pagination round-trip test has been updated to explicitly supply `{ limit: '2', cursor: first.nextCursor }`, proving that page 2 returns items 3 and 4 with a non-null `nextCursor`. A subsequent call with `{ limit: '2', cursor: second.nextCursor }` is added to prove page 3 returns item 5 with `nextCursor: null`. Additionally, a test step verifies that calling with `{ cursor: first.nextCursor }` without `limit` correctly defaults to `DEFAULT_LIMIT = 50`, returning all remaining items (3, 4, 5) with `nextCursor: null`.
+
+3. **Objection 3 (No-Query Multi-Page Exhaustion Test Specification)**:
+   - *Adopted*: `test('routes return full array when query omitted')` is explicitly added to the Automated Test Suite list and Traceability table. The test specification requires seeding at least 401 events for `org_1` (guaranteeing $\ge 3$ pages at `MAX_LIMIT = 200`), introduces tied `createdAt` timestamps spanning page boundaries, and adds `org_2` noise events. It asserts that `Array.isArray(body)` is true, `body.length === 401`, zero `org_2` events are returned, and all events appear in exact `createdAt` DESC, `id` DESC order with zero duplicates or omissions.
+
+4. **Objection 4 (Limit Clamping Test Seed Specification)**:
+   - *Adopted*: `test('enforces limit clamping')` in `test/events.test.js` is updated to explicitly require seeding at least 250 events for `org_1`, ensuring that `limit: 500` clamping to 200 items and default limit yielding 50 items are empirically observable and strictly proven.
+
+5. **Objection 5 (Route Query Parameter Forwarding Parity with `listUsers`)**:
+   - *Adopted*: The route handler signature and invocation in `src/routes.js` are updated to match [src/routes.js:8](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.GSDqyC/h/projects/app-32212858/worktree/src/routes.js#L8) exactly. The handler accepts `(db, { orgId }, query = {})` and branches on `query.limit !== undefined || query.cursor !== undefined`. When present, it forwards arguments via `limit: query.limit ? Number(query.limit) : undefined, cursor: query.cursor || null`. This ensures `{ limit: '' }` forwards `undefined` and defaults to 50 items. An automated test proving `{ limit: '' }` returns the envelope with 50 items is added to the test plan.
+
+6. **Objection 6 (Deprecation Constant Artifact, Test, and SemVer Bump)**:
+   - *Adopted*: `src/routes.js` defines and exports `EVENTS_UNPAGINATED_SUNSET = '2027-06-01T00:00:00Z'` with an accompanying JSDoc `@deprecated` notice. `test/events.test.js` adds `test('exports valid unpaginated route sunset date constant')` asserting the value and valid ISO-8601 parsing. `package.json` specifies a minor version bump from `0.9.0` to `0.10.0` (reflecting an additive, backward-compatible feature under SemVer). The PRD explicitly documents that because route handlers return body payloads directly ([src/routes.js:5](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.GSDqyC/h/projects/app-32212858/worktree/src/routes.js#L5)), this repository cannot deliver in-band HTTP `Sunset` or `Deprecation` response headers.
+
+7. **Objection 7 (Accurate Council Deliberation Status in Executive Summary)**:
+   - *Adopted*: The Council Deliberation & Sign-Off Status section in `# Executive Summary` has been updated to reflect the factual state: Round 3 deliberation incorporates resolutions for all 9 Chief Engineer objections from Round 2 (`VERDICT: SHIP WITH CHANGES, OPEN OBJECTIONS: 9`), alongside Chief Architect Binding Ruling R1.
+
+8. **Objection 8 (Correction of Verification Gates and SOC 2 Citation)**:
+   - *Adopted*: In `## Unverified Claims`, the Operator's timeout claim is reclassified as unverifiable within this repository (`Gate: N/A: Production telemetry external to repository`). The verification gate for `src/export.js:7-8` is reworded to "Export completeness across page boundaries verified in `test/export.test.js`." In Non-Functional Requirements, the incorrect reference to "SOC 2 Trust Services Criteria (CC8.1)" has been removed from the Data Privacy & Governance section.
+
+9. **Objection 9 (Single-Source-of-Truth Cursor Error Factory)**:
+   - *Adopted*: In accordance with Constitution Invariant 1, `src/cursor.js` defines and exports `invalidCursorError()`, constructing an `Error('invalid cursor')` with `status = 400`. `decodeCursor` uses this factory, and `src/events.js` imports and invokes `throw invalidCursorError();` for all schema validation failures, eliminating duplicate error construction and preventing message/status drift.

@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "For a retried request whose key matches one the gateway is still processing (outcome unknown, response not documented in docs/gateway.md), should chargeCustomer treat a non-timeout GatewayError (for example 409) as terminal, as FR-5 says, or must the PRD wait for the gateway's documented behaviour before shipping?",
+    "ruling": "A non-timeout GatewayError on a retried idempotency key, including an undocumented in-flight response such as HTTP 409, is terminal: chargeCustomer rethrows that error on the attempt that produced it and makes no further gateway.charge call, and this ships under FR-5 with the timeout-only allowlist. Compliance: the FR-5 test where the transport returns one non-timeout GatewayError asserts t.calls.length === 1 and rejects with that same error. — Constitution §2 (fail closed) and fixed scope: only the documented GatewayTimeoutError is retryable, so an undocumented payment status stays off the allowlist and is not a ship gate."
+  },
+  {
+    "id": 2,
+    "askedBy": "chief_engineer",
+    "stage": "round 2",
+    "question": "Can chargeCustomer ship automatic retries of a payment write when the only basis for \"a retry doesn't create a second charge\" is the unverifiable claim at docs/gateway.md:16-18, given that no in-repo test can pin gateway deduplication? If yes, what record of that dependency must the PRD carry (for example an ADR residual-risk entry plus a named owner who confirms with the gateway)?",
+    "ruling": "Yes — chargeCustomer may ship timeout-only retries that reuse one idempotency key per call, and the PRD is compliant only when ADR-001 Consequences and the UC-01 row both state that “no second charge” depends on the unverified dedup claim at docs/gateway.md:16-18, the billing test asserts identical Idempotency-Key values across t.calls and does not assert gateway dedup, and no named-owner or gateway-confirmation step is a ship gate. — Constitution §1: docs/gateway.md is the sole in-repo contract for this dependency, and a mock cannot prove an external gateway. Constitution §2: an unknown charge state fails closed by rethrowing, and proportionality forbids an out-of-repo confirmation gate the approved scope cannot check."
+  }
+]

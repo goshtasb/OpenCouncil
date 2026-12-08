@@ -1,0 +1,3 @@
+```json
+{"items":[{"test":"hidden: days older than the raw-event window come from the daily rollups","named":false,"stage":"","quote":"","inPlan":true,"planQuote":"Conversely, late-arriving raw events for an already rolled-up day could be suppressed."}]}
+```

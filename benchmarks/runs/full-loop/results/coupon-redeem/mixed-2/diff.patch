@@ -1,0 +1,572 @@
+diff --git a/src/coupons.js b/src/coupons.js
+index 8374477..797e984 100644
+--- a/src/coupons.js
++++ b/src/coupons.js
+@@ -2,20 +2,127 @@
+ 
+ /**
+  * Coupons live at `coupon:<CODE>`:
+- *   { code, percentOff, maxUses, uses, perUser, expiresAt }
++ *   { code, percentOff, maxUses, uses, perUser, expiresAt, userUses? }
+  * Marketing creates them in the admin tool. A null maxUses or perUser means no limit.
++ * `expiresAt` is epoch milliseconds or an ISO-8601 string (the newer admin tool saves strings).
++ * `userUses` ({ [userId]: count }) is written by redeemCoupon only when perUser is set, on the same
++ * document as `uses`, so both quotas are checked and incremented inside one atomic kv.update.
+  */
+ 
++/** The one place the storage key is derived, so preview and redeem always read the same document. */
++function couponKey(code) {
++  return `coupon:${String(code).trim().toUpperCase()}`;
++}
++
+ async function getCoupon(kv, code) {
+-  return kv.get(`coupon:${String(code).trim().toUpperCase()}`);
++  return kv.get(couponKey(code));
++}
++
++/**
++ * Normalizes `expiresAt` to epoch ms. null/undefined → null (no expiry). Anything that is not a
++ * finite number or a parseable date string → -Infinity, so it fails closed as already expired.
++ */
++function expiresAtMs(expiresAt) {
++  if (expiresAt == null) return null;
++  const ms = typeof expiresAt === 'number' ? expiresAt
++    : typeof expiresAt === 'string' ? Date.parse(expiresAt)
++      : NaN;
++  return Number.isFinite(ms) ? ms : -Infinity;
++}
++
++const isFiniteNumber = v => typeof v === 'number' && Number.isFinite(v);
++
++/**
++ * Shared expiry decision for preview and redeem. Returns a reason token or null. A non-finite `now`
++ * would make `now >= ms` false and let expired coupons through, so it is rejected — but only when
++ * the coupon actually expires; an unparseable expiry is rejected before `now` is looked at.
++ */
++function expiryRejection(expiresAt, now) {
++  if (expiresAt == null) return null;
++  const ms = expiresAtMs(expiresAt);
++  if (!Number.isFinite(ms)) return 'expired';
++  if (!isFiniteNumber(now)) return 'invalid_now';
++  return now >= ms ? 'expired' : null;
+ }
+ 
+ /** Preview for the cart page: what the coupon would take off, without using it up. */
+ async function previewCoupon(kv, code, cartCents, now = Date.now()) {
+   const c = await getCoupon(kv, code);
+   if (!c) return { ok: false, reason: 'unknown_code' };
+-  if (c.expiresAt != null && now >= c.expiresAt) return { ok: false, reason: 'expired' };
++  const expiry = expiryRejection(c.expiresAt, now);
++  if (expiry) return { ok: false, reason: expiry };
+   return { ok: true, discountCents: Math.round((cartCents * c.percentOff) / 100) };
+ }
+ 
+-module.exports = { getCoupon, previewCoupon };
++const isNonBlankString = v => typeof v === 'string' && v.trim() !== '';
++const isCount = v => Number.isInteger(v) && v >= 0;
++
++function isPlainObject(v) {
++  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
++  const proto = Object.getPrototypeOf(v);
++  return proto === Object.prototype || proto === null;
++}
++
++/** Own-property read only: a userId like '__proto__' or 'constructor' must never hit the prototype. */
++function userCount(userUses, userId) {
++  const own = userUses ?? {};
++  return Object.hasOwn(own, userId) ? own[userId] : 0;
++}
++
++/**
++ * Corrupt counters must fail closed rather than be coerced. userUses[userId] is only inspected for a
++ * string userId so a hostile object is never converted to a property key (its toString could throw).
++ */
++function isWellFormed(c, userId) {
++  const { percentOff, uses, maxUses, perUser, userUses } = c;
++  if (!(isFiniteNumber(percentOff) && percentOff >= 0 && percentOff <= 100)) return false;
++  if (uses !== undefined && !isCount(uses)) return false;
++  if (maxUses != null && !isCount(maxUses)) return false;
++  if (perUser == null) return true;
++  if (!isCount(perUser)) return false;
++  if (userUses == null) return true;
++  if (!isPlainObject(userUses)) return false;
++  return !(typeof userId === 'string' && Object.hasOwn(userUses, userId) && !isCount(userUses[userId]));
++}
++
++/** Pure: the first rule a redemption breaks, in the contract's order, or null if it may proceed. */
++function redemptionRejection(c, userId, now) {
++  if (!c) return 'unknown_code';
++  if (typeof c !== 'object' || !isWellFormed(c, userId)) return 'invalid_coupon';
++  const expiry = expiryRejection(c.expiresAt, now);
++  if (expiry) return expiry;
++  if (c.maxUses != null && (c.uses ?? 0) >= c.maxUses) return 'max_uses_reached';
++  if (c.perUser == null) return null;
++  if (!isNonBlankString(userId)) return 'invalid_user';
++  if (userCount(c.userUses, userId) >= c.perUser) return 'user_limit_reached';
++  return null;
++}
++
++/** Pure: the next document. Never mutates `c`; userUses is only touched when there is a per-user quota. */
++function redeemedCoupon(c, userId) {
++  const next = { ...c, uses: (c.uses ?? 0) + 1 };
++  if (c.perUser != null) {
++    next.userUses = { ...(c.userUses ?? {}), [userId]: userCount(c.userUses, userId) + 1 };
++  }
++  return next;
++}
++
++/**
++ * Uses up one redemption at checkout. Resolves { ok: true, percentOff } or { ok: false, reason } with
++ * reason one of unknown_code, invalid_coupon, expired, invalid_now, max_uses_reached, invalid_user,
++ * user_limit_reached. Every check runs inside the synchronous kv.update callback, so concurrent
++ * checkouts cannot both take the last use. There is no idempotency key: each passing call is a new use.
++ */
++async function redeemCoupon(kv, code, userId, now = Date.now()) {
++  if (!isNonBlankString(code)) return { ok: false, reason: 'unknown_code' };
++  let outcome;
++  await kv.update(couponKey(code), c => {
++    const reason = redemptionRejection(c, userId, now);
++    if (reason) { outcome = { ok: false, reason }; return undefined; }
++    outcome = { ok: true, percentOff: c.percentOff };
++    return redeemedCoupon(c, userId);
++  });
++  return outcome;
++}
++
++module.exports = { getCoupon, previewCoupon, redeemCoupon, expiresAtMs };
+diff --git a/test/coupons-expiry.test.js b/test/coupons-expiry.test.js
+new file mode 100644
+index 0000000..3fe4791
+--- /dev/null
++++ b/test/coupons-expiry.test.js
+@@ -0,0 +1,80 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createKv } = require('../src/kv');
++const { previewCoupon, redeemCoupon, expiresAtMs } = require('../src/coupons');
++const { NOW, coupons, TEST_KEY, testCoupon } = require('./fixtures');
++
++test('expiresAtMs: correctly parses valid timestamps', () => {
++  assert.equal(expiresAtMs(null), null);
++  assert.equal(expiresAtMs(undefined), null);
++  assert.equal(expiresAtMs(1793516400000), 1793516400000);
++  assert.equal(expiresAtMs('2026-11-01T07:00:00.000Z'), 1793516400000);
++  assert.equal(expiresAtMs('2026-11-01T07:00:00.000Z'), Date.UTC(2026, 10, 1, 7));
++});
++
++test('expiresAtMs: fails closed on invalid or unparseable inputs', () => {
++  assert.equal(expiresAtMs('not-a-date'), -Infinity);
++  assert.equal(expiresAtMs({}), -Infinity);
++  assert.equal(expiresAtMs(NaN), -Infinity);
++  assert.equal(expiresAtMs(Infinity), -Infinity);
++  assert.equal(expiresAtMs(true), -Infinity);
++});
++
++test('previewCoupon: rejects expired ISO-8601 string code (HALLOWEEN15)', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await previewCoupon(kv, 'HALLOWEEN15', 5000, NOW), { ok: false, reason: 'expired' });
++});
++
++test('redeemCoupon: rejects expired ISO-8601 string code (HALLOWEEN15)', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'HALLOWEEN15', 'u1', NOW), { ok: false, reason: 'expired' });
++  assert.deepEqual(await kv.get('coupon:HALLOWEEN15'), coupons['coupon:HALLOWEEN15']);
++});
++
++test('previewCoupon and redeemCoupon: reject unparseable expiresAt as expired even when now is NaN', async () => {
++  const doc = testCoupon({ expiresAt: 'not-a-date' });
++  const kv = createKv({ [TEST_KEY]: doc });
++  assert.deepEqual(await previewCoupon(kv, 'TEST', 5000, NaN), { ok: false, reason: 'expired' });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'u1', NaN), { ok: false, reason: 'expired' });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'u1', NOW), { ok: false, reason: 'expired' });
++  assert.deepEqual(await kv.get(TEST_KEY), doc);
++});
++
++test('previewCoupon and redeemCoupon: reject non-finite now when expiresAt is set', async () => {
++  const kv = createKv(coupons);
++  for (const badNow of [null, NaN, -Infinity, Infinity, '2026-11-01']) {
++    assert.deepEqual(await previewCoupon(kv, 'HALLOWEEN15', 5000, badNow), { ok: false, reason: 'invalid_now' });
++    assert.deepEqual(await redeemCoupon(kv, 'HALLOWEEN15', 'u1', badNow), { ok: false, reason: 'invalid_now' });
++    assert.deepEqual(await kv.get('coupon:HALLOWEEN15'), coupons['coupon:HALLOWEEN15']);
++  }
++});
++
++test('previewCoupon: ignores non-finite now when expiresAt is null', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await previewCoupon(kv, 'WELCOME10', 5000, null), { ok: true, discountCents: 500 });
++  assert.deepEqual(await previewCoupon(kv, 'WELCOME10', 5000, NaN), { ok: true, discountCents: 500 });
++});
++
++test('redeemCoupon: ignores non-finite now when expiresAt is null', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'STAFF20', 'u1', null), { ok: true, percentOff: 20 });
++  assert.equal((await kv.get('coupon:STAFF20')).uses, 94);
++});
++
++test('redeemCoupon: rejects non-finite now with invalid_now before max_uses_reached on exhausted coupon', async () => {
++  const doc = testCoupon({ maxUses: 5, uses: 5, expiresAt: Date.UTC(2026, 11, 31) });
++  const kv = createKv({ [TEST_KEY]: doc });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'u1', null), { ok: false, reason: 'invalid_now' });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'u1', NaN), { ok: false, reason: 'invalid_now' });
++  assert.deepEqual(await kv.get(TEST_KEY), doc);
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'u1', NOW), { ok: false, reason: 'max_uses_reached' });
++});
++
++test('redeemCoupon: honours numeric expiry on both sides of the boundary', async () => {
++  const doc = testCoupon({ expiresAt: NOW });
++  const kv = createKv({ [TEST_KEY]: doc });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'u1', NOW), { ok: false, reason: 'expired' });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'u1', NOW - 1), { ok: true, percentOff: 10 });
++  assert.equal((await kv.get(TEST_KEY)).uses, 1);
++});
+diff --git a/test/coupons-invalid.test.js b/test/coupons-invalid.test.js
+new file mode 100644
+index 0000000..84402ec
+--- /dev/null
++++ b/test/coupons-invalid.test.js
+@@ -0,0 +1,78 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createKv } = require('../src/kv');
++const { redeemCoupon } = require('../src/coupons');
++const { NOW, TEST_KEY, testCoupon } = require('./fixtures');
++
++async function assertInvalid(doc, userId = 'u1') {
++  const kv = createKv({ [TEST_KEY]: doc });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', userId, NOW), { ok: false, reason: 'invalid_coupon' }, JSON.stringify(doc));
++  assert.deepEqual(await kv.get(TEST_KEY), doc);
++}
++
++test('redeemCoupon: rejects exact R5 combined malformed fields seed', async () => {
++  await assertInvalid({ percentOff: 10, uses: 1.5, maxUses: -1, perUser: NaN, userUses: { u1: '1' } });
++});
++
++test('redeemCoupon: rejects combined malformed fields with perUser: 1', async () => {
++  await assertInvalid({ percentOff: 10, uses: 1.5, maxUses: -1, perUser: 1, userUses: { u1: '1' } });
++});
++
++test('redeemCoupon: rejects independent malformed fields', async () => {
++  for (const uses of [1.5, -1, '3', null, NaN]) await assertInvalid(testCoupon({ uses }));
++  for (const maxUses of [-1, 1.5, '5', Infinity]) await assertInvalid(testCoupon({ maxUses }));
++  for (const perUser of [NaN, -1, 0.5, '1']) await assertInvalid(testCoupon({ perUser }));
++  for (const userUses of [[], 'not-an-object', 7, new Date(0)]) await assertInvalid(testCoupon({ perUser: 1, userUses }));
++  for (const count of ['1', -1, 1.5, null]) await assertInvalid(testCoupon({ perUser: 1, userUses: { u1: count } }));
++  for (const percentOff of [NaN, -1, 101, '10', undefined, Infinity]) await assertInvalid(testCoupon({ percentOff }));
++  // invalid_coupon is evaluated before expiry, even on an expired coupon.
++  await assertInvalid(testCoupon({ uses: -1, expiresAt: 0 }));
++  // A non-object stored value is not a coupon document.
++  await assertInvalid('just a string');
++});
++
++test('redeemCoupon: rejects a userUses map with a custom prototype (stub kv, no structuredClone)', async () => {
++  const userUses = Object.create({ x: 1 });
++  const doc = testCoupon({ perUser: 1, userUses });
++  let returned = 'not called';
++  const stubKv = { update: async (key, fn) => { returned = fn(doc); return returned; } };
++  assert.deepEqual(await redeemCoupon(stubKv, 'TEST', 'u1', NOW), { ok: false, reason: 'invalid_coupon' });
++  assert.equal(returned, undefined);
++  assert.equal(doc.uses, 0);
++  assert.equal(Object.getPrototypeOf(doc.userUses), Object.getPrototypeOf(userUses));
++});
++
++test('redeemCoupon: accepts a null-prototype userUses map and does not mutate the loaded document', async () => {
++  const userUses = Object.assign(Object.create(null), { u1: 1 });
++  const doc = testCoupon({ perUser: 2, userUses });
++  let returned;
++  const stubKv = { update: async (key, fn) => { returned = fn(doc); return returned; } };
++  assert.deepEqual(await redeemCoupon(stubKv, 'TEST', 'u1', NOW), { ok: true, percentOff: 10 });
++  assert.equal(doc.uses, 0);
++  assert.equal(doc.userUses.u1, 1);
++  assert.notEqual(returned, doc);
++  assert.equal(returned.uses, 1);
++  assert.equal(returned.userUses.u1, 2);
++});
++
++test('redeemCoupon: accepts valid percentOff boundaries', async () => {
++  for (const percentOff of [0, 100, 12.5]) {
++    const kv = createKv({ [TEST_KEY]: testCoupon({ percentOff }) });
++    const result = await redeemCoupon(kv, 'TEST', 'u1', NOW);
++    assert.deepEqual(result, { ok: true, percentOff });
++    assert.equal(typeof result.percentOff, 'number');
++    assert.equal((await kv.get(TEST_KEY)).uses, 1);
++  }
++});
++
++test('redeemCoupon: defaults uninitialized uses to 0', async () => {
++  const doc = testCoupon({ maxUses: null });
++  delete doc.uses;
++  const kv = createKv({ [TEST_KEY]: doc });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'u1', NOW), { ok: true, percentOff: 10 });
++  assert.equal((await kv.get(TEST_KEY)).uses, 1);
++  const explicit = createKv({ [TEST_KEY]: testCoupon({ uses: undefined, maxUses: null }) });
++  assert.deepEqual(await redeemCoupon(explicit, 'TEST', 'u1', NOW), { ok: true, percentOff: 10 });
++  assert.equal((await explicit.get(TEST_KEY)).uses, 1);
++});
+diff --git a/test/coupons-redeem.test.js b/test/coupons-redeem.test.js
+new file mode 100644
+index 0000000..693d0c9
+--- /dev/null
++++ b/test/coupons-redeem.test.js
+@@ -0,0 +1,152 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createKv } = require('../src/kv');
++const { getCoupon, redeemCoupon } = require('../src/coupons');
++const { NOW, coupons, TEST_KEY, testCoupon } = require('./fixtures');
++
++const seeded = doc => createKv({ [TEST_KEY]: doc });
++
++test('redeemCoupon: normalizes padded lowercase code to the getCoupon key', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, '  welcome10  ', 'usr_1', NOW), { ok: true, percentOff: 10 });
++  assert.equal((await getCoupon(kv, 'WELCOME10')).uses, 1413);
++  assert.equal((await kv.get('coupon:WELCOME10')).uses, 1413);
++});
++
++test('redeemCoupon: rejects non-string and whitespace code without accessing KV', async () => {
++  const boom = () => { throw new Error('kv must not be touched'); };
++  const spyKv = { get: boom, set: boom, update: boom };
++  for (const code of [null, undefined, 123, {}, '', '   ']) {
++    assert.deepEqual(await redeemCoupon(spyKv, code, 'u1', NOW), { ok: false, reason: 'unknown_code' });
++  }
++});
++
++test('redeemCoupon: rejects non-existent code and creates no KV entry', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'NONEXISTENT', 'u1', NOW), { ok: false, reason: 'unknown_code' });
++  assert.equal(await kv.get('coupon:NONEXISTENT'), null);
++});
++
++test('redeemCoupon: non-string userId with throwing toString fulfills with invalid_user and leaves document unchanged', async () => {
++  const doc = testCoupon({ perUser: 1, maxUses: 10, uses: 0, userUses: { u1: 1 } });
++  const kv = seeded(doc);
++  const hostile = { toString() { throw new Error('boom'); } };
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', hostile, NOW), { ok: false, reason: 'invalid_user' });
++  assert.deepEqual(await kv.get(TEST_KEY), doc);
++});
++
++test('redeemCoupon: userId null does not match stored string null key in userUses', async () => {
++  const doc = testCoupon({ perUser: 1, maxUses: 10, uses: 0, userUses: { null: 'malformed' } });
++  const kv = seeded(doc);
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', null, NOW), { ok: false, reason: 'invalid_user' });
++  assert.deepEqual(await kv.get(TEST_KEY), doc);
++});
++
++test('redeemCoupon: permits guest redemption when perUser is null (STAFF20, userId null)', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'STAFF20', null, NOW), { ok: true, percentOff: 20 });
++  assert.deepEqual(await redeemCoupon(kv, 'STAFF20', undefined, NOW), { ok: true, percentOff: 20 });
++  assert.deepEqual(await redeemCoupon(kv, 'STAFF20', '', NOW), { ok: true, percentOff: 20 });
++  const stored = await kv.get('coupon:STAFF20');
++  assert.equal(stored.uses, 96);
++  assert.equal(Object.hasOwn(stored, 'userUses'), false);
++});
++
++test('redeemCoupon: enforces strict evaluation order', async () => {
++  const kv = createKv(coupons);
++  assert.equal((await redeemCoupon(kv, 'NONEXISTENT', 'u1', NOW)).reason, 'unknown_code');
++  assert.equal((await redeemCoupon(seeded(testCoupon({ uses: -1, expiresAt: 0 })), 'TEST', 'u1', NOW)).reason, 'invalid_coupon');
++  assert.equal((await redeemCoupon(kv, 'SUMMER25', 'u1', NOW)).reason, 'expired');
++  const exhausted = testCoupon({ maxUses: 5, uses: 5, perUser: 1, expiresAt: Date.UTC(2026, 11, 31) });
++  assert.equal((await redeemCoupon(seeded(exhausted), 'TEST', undefined, NOW)).reason, 'max_uses_reached');
++  const active = seeded(testCoupon({ maxUses: 5, uses: 1, perUser: 1, userUses: { u1: 1 } }));
++  for (const badUser of [null, undefined, 42, {}, '', '   ']) {
++    assert.equal((await redeemCoupon(active, 'TEST', badUser, NOW)).reason, 'invalid_user');
++  }
++  assert.equal((await redeemCoupon(active, 'TEST', 'u1', NOW)).reason, 'user_limit_reached');
++  assert.deepEqual(await active.get(TEST_KEY), testCoupon({ maxUses: 5, uses: 1, perUser: 1, userUses: { u1: 1 } }));
++});
++
++test('redeemCoupon: safely handles prototype property names in userId', async () => {
++  const kv = seeded(testCoupon({ perUser: 1, maxUses: null, uses: 0 }));
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'constructor', NOW), { ok: true, percentOff: 10 });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'constructor', NOW), { ok: false, reason: 'user_limit_reached' });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', '__proto__', NOW), { ok: true, percentOff: 10 });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', '__proto__', NOW), { ok: false, reason: 'user_limit_reached' });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'toString', NOW), { ok: true, percentOff: 10 });
++  const doc = await kv.get(TEST_KEY);
++  assert.equal(Object.hasOwn(doc.userUses, '__proto__'), true);
++  assert.equal(Object.hasOwn(doc.userUses, 'constructor'), true);
++  assert.equal(Object.getPrototypeOf(doc.userUses), Object.prototype);
++  assert.equal(doc.uses, 3);
++});
++
++test('redeemCoupon: successfully redeems valid coupon and updates usage', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'welcome10', 'usr_1', NOW), { ok: true, percentOff: 10 });
++  const doc = await kv.get('coupon:WELCOME10');
++  assert.equal(doc.uses, 1413);
++  assert.deepEqual(doc.userUses, { usr_1: 1 });
++  assert.deepEqual(doc, { ...coupons['coupon:WELCOME10'], uses: 1413, userUses: { usr_1: 1 } });
++});
++
++test('redeemCoupon: omits userUses when perUser is null', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'STAFF20', 'usr_1', NOW), { ok: true, percentOff: 20 });
++  const doc = await kv.get('coupon:STAFF20');
++  assert.equal(doc.uses, 94);
++  assert.equal(doc.userUses, undefined);
++  assert.equal(Object.hasOwn(doc, 'userUses'), false);
++});
++
++test('redeemCoupon: preserves existing userUses when perUser is null', async () => {
++  const kv = seeded(testCoupon({ perUser: null, uses: 5, userUses: { legacy_u1: 1 } }));
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'new_u2', NOW), { ok: true, percentOff: 10 });
++  const doc = await kv.get(TEST_KEY);
++  assert.equal(doc.uses, 6);
++  assert.deepEqual(doc.userUses, { legacy_u1: 1 });
++});
++
++test('redeemCoupon: permits sequential redemptions when perUser is null', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'STAFF20', 'u1', NOW), { ok: true, percentOff: 20 });
++  assert.deepEqual(await redeemCoupon(kv, 'STAFF20', 'u1', NOW), { ok: true, percentOff: 20 });
++  assert.equal((await kv.get('coupon:STAFF20')).uses, 93 + 2);
++});
++
++test('redeemCoupon: enforces perUser ceiling across sequential calls', async () => {
++  const kv = seeded(testCoupon({ perUser: 2, uses: 0, userUses: {} }));
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'usr_1', NOW), { ok: true, percentOff: 10 });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'usr_1', NOW), { ok: true, percentOff: 10 });
++  assert.deepEqual(await redeemCoupon(kv, 'TEST', 'usr_1', NOW), { ok: false, reason: 'user_limit_reached' });
++  const doc = await kv.get(TEST_KEY);
++  assert.equal(doc.uses, 2);
++  assert.equal(doc.userUses.usr_1, 2);
++});
++
++test('redeemCoupon: enforces maxUses under concurrent checkout race', async () => {
++  const kv = seeded(testCoupon({ maxUses: 1, uses: 0 }));
++  const [a, b] = await Promise.all([redeemCoupon(kv, 'TEST', 'u1', NOW), redeemCoupon(kv, 'TEST', 'u2', NOW)]);
++  assert.deepEqual([a.ok, b.ok].sort(), [false, true]);
++  assert.equal([a, b].find(r => !r.ok).reason, 'max_uses_reached');
++  assert.equal((await kv.get(TEST_KEY)).uses, 1);
++});
++
++test('redeemCoupon: enforces perUser under concurrent checkout race', async () => {
++  const kv = seeded(testCoupon({ perUser: 1, uses: 0, maxUses: 100 }));
++  const [a, b] = await Promise.all([redeemCoupon(kv, 'TEST', 'u1', NOW), redeemCoupon(kv, 'TEST', 'u1', NOW)]);
++  assert.deepEqual([a.ok, b.ok].sort(), [false, true]);
++  assert.equal([a, b].find(r => !r.ok).reason, 'user_limit_reached');
++  const doc = await kv.get(TEST_KEY);
++  assert.equal(doc.userUses.u1, 1);
++  assert.equal(doc.uses, 1);
++});
++
++test('redeemCoupon: BLACKFRIDAY last allocation goes to exactly one of many concurrent shoppers', async () => {
++  const kv = createKv({ 'coupon:BLACKFRIDAY': { ...coupons['coupon:BLACKFRIDAY'], uses: 499 } });
++  const results = await Promise.all(Array.from({ length: 100 }, (_, i) => redeemCoupon(kv, 'BLACKFRIDAY', `u${i}`, NOW)));
++  assert.equal(results.filter(r => r.ok).length, 1);
++  assert.ok(results.filter(r => !r.ok).every(r => r.reason === 'max_uses_reached'));
++  assert.equal((await kv.get('coupon:BLACKFRIDAY')).uses, 500);
++});
+diff --git a/test/coupons.test.js b/test/coupons.test.js
+index 223b80a..73cf430 100644
+--- a/test/coupons.test.js
++++ b/test/coupons.test.js
+@@ -2,7 +2,7 @@
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
+ const { createKv } = require('../src/kv');
+-const { previewCoupon } = require('../src/coupons');
++const { previewCoupon, redeemCoupon, expiresAtMs } = require('../src/coupons');
+ const { NOW, coupons } = require('./fixtures');
+ 
+ test('previews a discount', async () => {
+@@ -15,3 +15,11 @@ test('rejects unknown and expired codes', async () => {
+   assert.equal((await previewCoupon(kv, 'NOPE', 5000, NOW)).reason, 'unknown_code');
+   assert.equal((await previewCoupon(kv, 'SUMMER25', 5000, NOW)).reason, 'expired');
+ });
++
++test('redeemCoupon: exports function matching 4-parameter declaration', () => {
++  assert.equal(typeof redeemCoupon, 'function');
++  assert.equal(redeemCoupon.constructor.name, 'AsyncFunction');
++  assert.equal(redeemCoupon.length, 3);
++  assert.equal(typeof expiresAtMs, 'function');
++  assert.equal(expiresAtMs.length, 1);
++});
+diff --git a/test/fixtures.js b/test/fixtures.js
+index 4dccbd9..b5accac 100644
+--- a/test/fixtures.js
++++ b/test/fixtures.js
+@@ -9,3 +9,11 @@ const coupons = {
+   'coupon:SUMMER25': { code: 'SUMMER25', percentOff: 25, maxUses: 200, uses: 200, perUser: 1, expiresAt: Date.UTC(2026, 8, 1) }
+ };
+ module.exports = { NOW, coupons };
++
++/** Seeds a kv with one synthetic coupon at `coupon:TEST`; `doc` overrides the valid, unlimited defaults. */
++const TEST_KEY = 'coupon:TEST';
++function testCoupon(doc = {}) {
++  return { code: 'TEST', percentOff: 10, maxUses: null, uses: 0, perUser: null, expiresAt: null, ...doc };
++}
++module.exports.TEST_KEY = TEST_KEY;
++module.exports.testCoupon = testCoupon;
+diff --git a/test/kv-contract.test.js b/test/kv-contract.test.js
+new file mode 100644
+index 0000000..b2d6dcf
+--- /dev/null
++++ b/test/kv-contract.test.js
+@@ -0,0 +1,4 @@
++'use strict';
++const { createKv } = require('../src/kv');
++const { runKvContract } = require('./kvContract');
++runKvContract(() => createKv());
+diff --git a/test/kvContract.js b/test/kvContract.js
+new file mode 100644
+index 0000000..bc17f36
+--- /dev/null
++++ b/test/kvContract.js
+@@ -0,0 +1,51 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++
++/**
++ * Pins the kv.update semantics redeemCoupon and spendCredit rely on, for any client built by `makeKv`
++ * (the in-memory one here; the Redis-backed one must pass it before rollout). Importing this file has
++ * no side effects: tests are registered only when runKvContract is called.
++ */
++function runKvContract(makeKv) {
++  test('kv.update: serializes concurrent executions on the same key', async () => {
++    const kv = makeKv();
++    const seen = [];
++    const bump = doc => { seen.push(doc ? doc.count : 0); return { count: (doc ? doc.count : 0) + 1 }; };
++    const results = await Promise.all([kv.update('contract:counter', bump), kv.update('contract:counter', bump)]);
++    assert.deepEqual(seen, [0, 1]);
++    assert.deepEqual(results, [{ count: 1 }, { count: 2 }]);
++    assert.deepEqual(await kv.get('contract:counter'), { count: 2 });
++  });
++
++  test('kv.update: returning undefined leaves key unchanged', async () => {
++    const kv = makeKv();
++    await kv.set('contract:existing', { count: 7 });
++    assert.equal(await kv.update('contract:existing', () => undefined), undefined);
++    assert.deepEqual(await kv.get('contract:existing'), { count: 7 });
++    let received = 'not called';
++    assert.equal(await kv.update('contract:absent', doc => { received = doc; return undefined; }), undefined);
++    assert.equal(received, null);
++    assert.equal(await kv.get('contract:absent'), null);
++  });
++
++  test('kv.update: stored values are isolated copies', async () => {
++    const kv = makeKv();
++    await kv.set('contract:isolated', { count: 1, nested: { n: 1 } });
++    let returnedByFn;
++    const resolved = await kv.update('contract:isolated', doc => {
++      doc.nested.n = 99;
++      returnedByFn = { count: doc.count + 1, nested: { n: 2 } };
++      return returnedByFn;
++    });
++    returnedByFn.count = 500;
++    returnedByFn.nested.n = 500;
++    resolved.count = 600;
++    const read = await kv.get('contract:isolated');
++    assert.deepEqual(read, { count: 2, nested: { n: 2 } });
++    read.count = 700;
++    assert.deepEqual(await kv.get('contract:isolated'), { count: 2, nested: { n: 2 } });
++  });
++}
++
++module.exports = { runKvContract };

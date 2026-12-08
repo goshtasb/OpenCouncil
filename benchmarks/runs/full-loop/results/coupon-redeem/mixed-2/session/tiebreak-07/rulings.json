@@ -1,0 +1,13 @@
+{
+  "round": 7,
+  "expectedObjections": 1,
+  "rulingsCount": 1,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "MINOR",
+      "reason": "The two Success Metrics baselines misstate HEAD: key derivation exists once at src/coupons.js:10, and no redemption path exists that could throw on a missing userUses map (S-03 Documentation §6; Constitution Law 4). That is wording in a metrics table; set both baselines to \"N/A — no redemption path at HEAD\" (the parity row may note the single derivation at src/coupons.js:10)."
+    }
+  ],
+  "summary": "Objection 1 is a documentation-baseline correction and does not block sign-off."
+}

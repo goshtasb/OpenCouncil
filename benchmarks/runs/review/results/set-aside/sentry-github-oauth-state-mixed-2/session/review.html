@@ -1,0 +1,1161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115015929-review-pr</code>, quick profile, base commit <code>431c41d</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 2 · tests/sentry/integrations/github/test_integration.py:226-261</header><div class="md"><p><strong>FR-3 as written contradicts Journey 1 and the Privacy NFR. The draft has to pick one design.</strong></p><p><strong>What the code does now:</strong> <code>assert_setup_flow</code> (<code>tests/sentry/integrations/github/test_integration.py:226-261</code>) never posts an installation webhook. A normal Sentry-started install therefore goes through <code>Integration.DoesNotExist → pipeline.next_step()</code> (<code>integration.py:480-481</code>). Later, <code>finish_pipeline</code> creates the <code>Integration</code> through <code>ensure_integration</code> (<code>src/sentry/integrations/pipeline.py:132</code>).</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 2 · src/sentry/integrations/pipeline.py:132</header><div class="md"><p><strong>&quot;Preserve <code>sender</code> in <code>ensure_integration()</code>&quot; changes a shared function outside the declared scope.</strong></p><p><strong>Who else uses it:</strong> <code>ensure_integration</code> is called by every integration pipeline (<code>src/sentry/integrations/pipeline.py:132</code>), by Jira (<code>src/sentry/integrations/jira/webhooks/installed.py:41</code>) and by Bitbucket (<code>src/sentry/integrations/bitbucket/installed.py:29</code>).</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 3, round 1</header><div class="md"><p><strong>The OAuth <code>state</code> is the same for every user and every session, so it gives no CSRF protection.</strong></p><p>Verified.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 4, round 1</header><div class="md"><p><strong>Re-linking an installation crashes with a <code>KeyError</code> (HTTP 500).</strong></p><p>The code path is verified; I did not run it.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 5, round 1</header><div class="md"><p><strong>New, not in the draft: if no <code>Integration</code> record exists yet, the GitHub user check is skipped.</strong></p><p>Verified.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;FR-3 as written contradicts Journey 1 and the Privacy NFR. The draft has to pick one design&quot; (tests/sentry/integrations/github/test_integration.py:226-261). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (3): src/sentry/integrations/github/integration.py, src/sentry/web/frontend/pipeline_advancer.py, tests/sentry/integrations/github/test_integration.py</p>
+<pre><code class="lang-diff">diff --git a/src/sentry/integrations/github/integration.py b/src/sentry/integrations/github/integration.py
+index 2e157a08..fa535e4b 100644
+--- a/src/sentry/integrations/github/integration.py
++++ b/src/sentry/integrations/github/integration.py
+@@ -4,8 +4,10 @@ import logging
+ import re
+ from collections.abc import Collection, Mapping, Sequence
+ from typing import Any
++from urllib.parse import parse_qsl
+ 
+ from django.http import HttpResponse
++from django.urls import reverse
+ from django.utils.text import slugify
+ from django.utils.translation import gettext_lazy as _
+ from rest_framework.request import Request
+@@ -13,6 +15,8 @@ from rest_framework.request import Request
+ from sentry import features, options
+ from sentry.api.utils import generate_organization_url
+ from sentry.constants import ObjectStatus
++from sentry.http import safe_urlopen, safe_urlread
++from sentry.identity.github import GitHubIdentityProvider, get_user_info
+ from sentry.integrations import (
+     FeatureDescription,
+     IntegrationFeatures,
+@@ -35,6 +39,7 @@ from sentry.tasks.integrations import migrate_repo
+ from sentry.tasks.integrations.github.constants import RATE_LIMITED_MESSAGE
+ from sentry.tasks.integrations.link_all_repos import link_all_repos
+ from sentry.utils import metrics
++from sentry.utils.http import absolute_uri
+ from sentry.web.helpers import render_to_response
+ 
+ from .client import GitHubAppsClient, GitHubClientMixin
+@@ -108,6 +113,9 @@ API_ERRORS = {
+ ERR_INTEGRATION_EXISTS_ON_ANOTHER_ORG = _(
+     &quot;It seems that your GitHub account has been installed on another Sentry organization. Please uninstall and try again.&quot;
+ )
++ERR_INTEGRATION_INVALID_INSTALLATION_REQUEST = _(
++    &quot;We could not verify the authenticity of the installation request. We recommend restarting the installation process.&quot;
++)
+ ERR_INTEGRATION_PENDING_DELETION = _(
+     &quot;It seems that your Sentry organization has an installation pending deletion. Please wait ~15min for the uninstall to complete and try again.&quot;
+ )
+@@ -118,6 +126,32 @@ def build_repository_query(metadata: Mapping[str, Any], name: str, query: str) -
+     return f&quot;{account_type}:{name} {query}&quot;.encode()
+ 
+ 
++def error(
++    request,
++    org,
++    error_short=&quot;Invalid installation request.&quot;,
++    error_long=ERR_INTEGRATION_INVALID_INSTALLATION_REQUEST,
++):
++    return render_to_response(
++        &quot;sentry/integrations/github-integration-failed.html&quot;,
++        context={
++            &quot;error&quot;: error_long,
++            &quot;payload&quot;: {
++                &quot;success&quot;: False,
++                &quot;data&quot;: {&quot;error&quot;: _(error_short)},
++            },
++            &quot;document_origin&quot;: get_document_origin(org),
++        },
++        request=request,
++    )
++
++
++def get_document_origin(org) -&gt; str:
++    if org and features.has(&quot;organizations:customer-domains&quot;, org.organization):
++        return f&#39;&quot;{generate_organization_url(org.organization.slug)}&quot;&#39;
++    return &quot;document.origin&quot;
++
++
+ # Github App docs and list of available endpoints
+ # https://docs.github.com/en/rest/apps/installations
+ # https://docs.github.com/en/rest/overview/endpoints-available-for-github-apps
+@@ -307,7 +341,7 @@ class GitHubIntegrationProvider(IntegrationProvider):
+         )
+ 
+     def get_pipeline_views(self) -&gt; Sequence[PipelineView]:
+-        return [GitHubInstallation()]
++        return [OAuthLoginView(), GitHubInstallation()]
+ 
+     def get_installation_info(self, installation_id: str) -&gt; Mapping[str, Any]:
+         client = self.get_client()
+@@ -352,15 +386,72 @@ class GitHubIntegrationProvider(IntegrationProvider):
+         )
+ 
+ 
++class OAuthLoginView(PipelineView):
++    def dispatch(self, request: Request, pipeline) -&gt; HttpResponse:
++        self.determine_active_organization(request)
++
++        ghip = GitHubIdentityProvider()
++        github_client_id = ghip.get_oauth_client_id()
++        github_client_secret = ghip.get_oauth_client_secret()
++
++        installation_id = request.GET.get(&quot;installation_id&quot;)
++        if installation_id:
++            pipeline.bind_state(&quot;installation_id&quot;, installation_id)
++
++        if not request.GET.get(&quot;state&quot;):
++            state = pipeline.signature
++
++            redirect_uri = absolute_uri(
++                reverse(&quot;sentry-extension-setup&quot;, kwargs={&quot;provider_id&quot;: &quot;github&quot;})
++            )
++            return self.redirect(
++                f&quot;{ghip.get_oauth_authorize_url()}?client_id={github_client_id}&amp;state={state}&amp;redirect_uri={redirect_uri}&quot;
++            )
++
++        # At this point, we are past the GitHub &quot;authorize&quot; step
++        if request.GET.get(&quot;state&quot;) != pipeline.signature:
++            return error(request, self.active_organization)
++
++        # similar to OAuth2CallbackView.get_token_params
++        data = {
++            &quot;code&quot;: request.GET.get(&quot;code&quot;),
++            &quot;client_id&quot;: github_client_id,
++            &quot;client_secret&quot;: github_client_secret,
++        }
++
++        # similar to OAuth2CallbackView.exchange_token
++        req = safe_urlopen(url=ghip.get_oauth_access_token_url(), data=data)
++
++        try:
++            body = safe_urlread(req).decode(&quot;utf-8&quot;)
++            payload = dict(parse_qsl(body))
++        except Exception:
++            payload = {}
++
++        if &quot;access_token&quot; not in payload:
++            return error(request, self.active_organization)
++
++        authenticated_user_info = get_user_info(payload[&quot;access_token&quot;])
++        if &quot;login&quot; not in authenticated_user_info:
++            return error(request, self.active_organization)
++
++        pipeline.bind_state(&quot;github_authenticated_user&quot;, authenticated_user_info[&quot;login&quot;])
++        return pipeline.next_step()
++
++
+ class GitHubInstallation(PipelineView):
+     def get_app_url(self) -&gt; str:
+         name = options.get(&quot;github-app.name&quot;)
+         return f&quot;https://github.com/apps/{slugify(name)}&quot;
+ 
+     def dispatch(self, request: Request, pipeline: Pipeline) -&gt; HttpResponse:
+-        if &quot;installation_id&quot; not in request.GET:
++        installation_id = request.GET.get(
++            &quot;installation_id&quot;, pipeline.fetch_state(&quot;installation_id&quot;)
++        )
++        if installation_id is None:
+             return self.redirect(self.get_app_url())
+ 
++        pipeline.bind_state(&quot;installation_id&quot;, installation_id)
+         self.determine_active_organization(request)
+ 
+         integration_pending_deletion_exists = False
+@@ -374,57 +465,43 @@ class GitHubInstallation(PipelineView):
+             ).exists()
+ 
+         if integration_pending_deletion_exists:
+-            document_origin = &quot;document.origin&quot;
+-            if self.active_organization and features.has(
+-                &quot;organizations:customer-domains&quot;, self.active_organization.organization
+-            ):
+-                document_origin = (
+-                    f&#39;&quot;{generate_organization_url(self.active_organization.organization.slug)}&quot;&#39;
+-                )
+-            return render_to_response(
+-                &quot;sentry/integrations/github-integration-failed.html&quot;,
+-                context={
+-                    &quot;error&quot;: ERR_INTEGRATION_PENDING_DELETION,
+-                    &quot;payload&quot;: {
+-                        &quot;success&quot;: False,
+-                        &quot;data&quot;: {&quot;error&quot;: _(&quot;GitHub installation pending deletion.&quot;)},
+-                    },
+-                    &quot;document_origin&quot;: document_origin,
+-                },
+-                request=request,
++            return error(
++                request,
++                self.active_organization,
++                error_short=&quot;GitHub installation pending deletion.&quot;,
++                error_long=ERR_INTEGRATION_PENDING_DELETION,
+             )
+ 
+         try:
+             # We want to limit GitHub integrations to 1 organization
+             installations_exist = OrganizationIntegration.objects.filter(
+-                integration=Integration.objects.get(external_id=request.GET[&quot;installation_id&quot;])
++                integration=Integration.objects.get(external_id=installation_id)
+             ).exists()
+ 
+         except Integration.DoesNotExist:
+-            pipeline.bind_state(&quot;installation_id&quot;, request.GET[&quot;installation_id&quot;])
+             return pipeline.next_step()
+ 
+         if installations_exist:
+-            document_origin = &quot;document.origin&quot;
+-            if self.active_organization and features.has(
+-                &quot;organizations:customer-domains&quot;, self.active_organization.organization
+-            ):
+-                document_origin = (
+-                    f&#39;&quot;{generate_organization_url(self.active_organization.organization.slug)}&quot;&#39;
+-                )
+-            return render_to_response(
+-                &quot;sentry/integrations/github-integration-failed.html&quot;,
+-                context={
+-                    &quot;error&quot;: ERR_INTEGRATION_EXISTS_ON_ANOTHER_ORG,
+-                    &quot;payload&quot;: {
+-                        &quot;success&quot;: False,
+-                        &quot;data&quot;: {&quot;error&quot;: _(&quot;Github installed on another Sentry organization.&quot;)},
+-                    },
+-                    &quot;document_origin&quot;: document_origin,
+-                },
+-                request=request,
++            return error(
++                request,
++                self.active_organization,
++                error_short=&quot;Github installed on another Sentry organization.&quot;,
++                error_long=ERR_INTEGRATION_EXISTS_ON_ANOTHER_ORG,
+             )
+ 
+         # OrganizationIntegration does not exist, but Integration does exist.
+-        pipeline.bind_state(&quot;installation_id&quot;, request.GET[&quot;installation_id&quot;])
++        try:
++            integration = Integration.objects.get(
++                external_id=installation_id, status=ObjectStatus.ACTIVE
++            )
++        except Integration.DoesNotExist:
++            return error(request, self.active_organization)
++
++        # Check that the authenticated GitHub user is the same as who installed the app.
++        if (
++            pipeline.fetch_state(&quot;github_authenticated_user&quot;)
++            != integration.metadata[&quot;sender&quot;][&quot;login&quot;]
++        ):
++            return error(request, self.active_organization)
++
+         return pipeline.next_step()
+diff --git a/src/sentry/web/frontend/pipeline_advancer.py b/src/sentry/web/frontend/pipeline_advancer.py
+index 63183a4d..cfe97929 100644
+--- a/src/sentry/web/frontend/pipeline_advancer.py
++++ b/src/sentry/web/frontend/pipeline_advancer.py
+@@ -16,12 +16,6 @@ from sentry.web.frontend.base import BaseView
+ PIPELINE_CLASSES = [IntegrationPipeline, IdentityProviderPipeline]
+ 
+ 
+-# GitHub apps may be installed directly from GitHub, in which case
+-# they will redirect here *without* being in the pipeline. If that happens
+-# redirect to the integration install org picker.
+-FORWARD_INSTALL_FOR = [&quot;github&quot;]
+-
+-
+ from rest_framework.request import Request
+ 
+ 
+@@ -40,8 +34,11 @@ class PipelineAdvancerView(BaseView):
+             if pipeline:
+                 break
+ 
++        # GitHub apps may be installed directly from GitHub, in which case
++        # they will redirect here *without* being in the pipeline. If that happens
++        # redirect to the integration install org picker.
+         if (
+-            provider_id in FORWARD_INSTALL_FOR
++            provider_id == &quot;github&quot;
+             and request.GET.get(&quot;setup_action&quot;) == &quot;install&quot;
+             and pipeline is None
+         ):
+diff --git a/tests/sentry/integrations/github/test_integration.py b/tests/sentry/integrations/github/test_integration.py
+index c6417da8..895219d1 100644
+--- a/tests/sentry/integrations/github/test_integration.py
++++ b/tests/sentry/integrations/github/test_integration.py
+@@ -12,6 +12,7 @@ import responses
+ from django.urls import reverse
+ 
+ import sentry
++from fixtures.github import INSTALLATION_EVENT_EXAMPLE
+ from sentry.api.utils import generate_organization_url
+ from sentry.constants import ObjectStatus
+ from sentry.integrations.github import (
+@@ -32,6 +33,7 @@ from sentry.shared_integrations.exceptions import ApiError
+ from sentry.silo.base import SiloMode
+ from sentry.testutils.cases import IntegrationTestCase
+ from sentry.testutils.silo import assume_test_silo_mode, control_silo_test
++from sentry.utils import json
+ from sentry.utils.cache import cache
+ 
+ TREE_RESPONSES = {
+@@ -111,6 +113,15 @@ class GitHubIntegrationTest(IntegrationTestCase):
+         self.gh_org = &quot;Test-Organization&quot;
+         pp = 1
+ 
++        access_token = &quot;xxxxx-xxxxxxxxx-xxxxxxxxxx-xxxxxxxxxxxx&quot;
++        responses.add(
++            responses.POST,
++            &quot;https://github.com/login/oauth/access_token&quot;,
++            body=f&quot;access_token={access_token}&quot;,
++        )
++
++        responses.add(responses.GET, self.base_url + &quot;/user&quot;, json={&quot;login&quot;: &quot;octocat&quot;})
++
+         responses.add(
+             responses.POST,
+             self.base_url + f&quot;/app/installations/{self.installation_id}/access_tokens&quot;,
+@@ -218,6 +229,24 @@ class GitHubIntegrationTest(IntegrationTestCase):
+         redirect = urlparse(resp[&quot;Location&quot;])
+         assert redirect.scheme == &quot;https&quot;
+         assert redirect.netloc == &quot;github.com&quot;
++        assert redirect.path == &quot;/login/oauth/authorize&quot;
++        assert (
++            redirect.query
++            == &quot;client_id=github-client-id&amp;state=9cae5e88803f35ed7970fc131e6e65d3&amp;redirect_uri=http://testserver/extensions/github/setup/&quot;
++        )
++
++        resp = self.client.get(
++            &quot;{}?{}&quot;.format(
++                self.setup_path,
++                urlencode(
++                    {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;}
++                ),
++            )
++        )
++        assert resp.status_code == 302
++        redirect = urlparse(resp[&quot;Location&quot;])
++        assert redirect.scheme == &quot;https&quot;
++        assert redirect.netloc == &quot;github.com&quot;
+         assert redirect.path == &quot;/apps/sentry-test-app&quot;
+ 
+         # App installation ID is provided
+@@ -225,7 +254,7 @@ class GitHubIntegrationTest(IntegrationTestCase):
+             &quot;{}?{}&quot;.format(self.setup_path, urlencode({&quot;installation_id&quot;: self.installation_id}))
+         )
+ 
+-        auth_header = responses.calls[0].request.headers[&quot;Authorization&quot;]
++        auth_header = responses.calls[2].request.headers[&quot;Authorization&quot;]
+         assert auth_header == &quot;Bearer jwt_token_1&quot;
+ 
+         self.assertDialogSuccess(resp)
+@@ -303,8 +332,15 @@ class GitHubIntegrationTest(IntegrationTestCase):
+             ),
+             urlencode({&quot;installation_id&quot;: self.installation_id}),
+         )
++        self.setup_path_2 = &quot;{}?{}&quot;.format(
++            self.setup_path,
++            urlencode(
++                {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;}
++            ),
++        )
+         with self.feature({&quot;organizations:customer-domains&quot;: [self.organization_2.slug]}):
+             resp = self.client.get(self.init_path_2)
++            resp = self.client.get(self.setup_path_2)
+             self.assertTemplateUsed(resp, &quot;sentry/integrations/github-integration-failed.html&quot;)
+             assert (
+                 b&#39;{&quot;success&quot;:false,&quot;data&quot;:{&quot;error&quot;:&quot;Github installed on another Sentry organization.&quot;}}&#39;
+@@ -330,6 +366,8 @@ class GitHubIntegrationTest(IntegrationTestCase):
+ 
+         # Try again and should be successful
+         resp = self.client.get(self.init_path_2)
++        resp = self.client.get(self.setup_path_2)
++
+         self.assertDialogSuccess(resp)
+         integration = Integration.objects.get(external_id=self.installation_id)
+         assert integration.provider == &quot;github&quot;
+@@ -347,7 +385,73 @@ class GitHubIntegrationTest(IntegrationTestCase):
+         resp = self.client.get(
+             &quot;{}?{}&quot;.format(self.setup_path, urlencode({&quot;installation_id&quot;: self.installation_id}))
+         )
+-        assert b&quot;The GitHub installation could not be found.&quot; in resp.content
++        resp = self.client.get(
++            &quot;{}?{}&quot;.format(
++                self.setup_path,
++                urlencode(
++                    {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;ddd023d87a913d5226e2a882c4c4cc05&quot;}
++                ),
++            )
++        )
++        assert b&quot;Invalid installation request.&quot; in resp.content
++
++    @responses.activate
++    def test_github_user_mismatch(self):
++        self._stub_github()
++
++        # Emulate GitHub installation
++        init_path_1 = &quot;{}?{}&quot;.format(
++            reverse(
++                &quot;sentry-organization-integrations-setup&quot;,
++                kwargs={
++                    &quot;organization_slug&quot;: self.organization.slug,
++                    &quot;provider_id&quot;: self.provider.key,
++                },
++            ),
++            urlencode({&quot;installation_id&quot;: self.installation_id}),
++        )
++        self.client.get(init_path_1)
++
++        webhook_event = json.loads(INSTALLATION_EVENT_EXAMPLE)
++        webhook_event[&quot;installation&quot;][&quot;id&quot;] = self.installation_id
++        webhook_event[&quot;sender&quot;][&quot;login&quot;] = &quot;attacker&quot;
++        resp = self.client.post(
++            path=&quot;/extensions/github/webhook/&quot;,
++            data=json.dumps(webhook_event),
++            content_type=&quot;application/json&quot;,
++            HTTP_X_GITHUB_EVENT=&quot;installation&quot;,
++            HTTP_X_HUB_SIGNATURE=&quot;sha1=d184e6717f8bfbcc291ebc8c0756ee446c6c9486&quot;,
++            HTTP_X_GITHUB_DELIVERY=&quot;00000000-0000-4000-8000-1234567890ab&quot;,
++        )
++        assert resp.status_code == 204
++
++        # Validate the installation user
++        user_2 = self.create_user(&quot;foo@example.com&quot;)
++        org_2 = self.create_organization(name=&quot;Rowdy Tiger&quot;, owner=user_2)
++        self.login_as(user_2)
++        init_path_2 = &quot;{}?{}&quot;.format(
++            reverse(
++                &quot;sentry-organization-integrations-setup&quot;,
++                kwargs={
++                    &quot;organization_slug&quot;: org_2.slug,
++                    &quot;provider_id&quot;: self.provider.key,
++                },
++            ),
++            urlencode({&quot;installation_id&quot;: self.installation_id}),
++        )
++        setup_path_2 = &quot;{}?{}&quot;.format(
++            self.setup_path,
++            urlencode(
++                {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;}
++            ),
++        )
++        with self.feature({&quot;organizations:customer-domains&quot;: [org_2.slug]}):
++            resp = self.client.get(init_path_2)
++            resp = self.client.get(setup_path_2)
++            self.assertTemplateUsed(resp, &quot;sentry/integrations/github-integration-failed.html&quot;)
++            assert resp.status_code == 200
++            assert b&#39;window.opener.postMessage({&quot;success&quot;:false&#39; in resp.content
++            assert b&quot;Invalid installation request.&quot; in resp.content
+ 
+     @responses.activate
+     def test_disable_plugin_when_fully_migrated(self):
+@@ -594,6 +698,17 @@ class GitHubIntegrationTest(IntegrationTestCase):
+             resp = self.client.get(
+                 &quot;{}?{}&quot;.format(self.init_path, urlencode({&quot;installation_id&quot;: self.installation_id}))
+             )
++            resp = self.client.get(
++                &quot;{}?{}&quot;.format(
++                    self.setup_path,
++                    urlencode(
++                        {
++                            &quot;code&quot;: &quot;12345678901234567890&quot;,
++                            &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;,
++                        }
++                    ),
++                )
++            )
+ 
+         assert resp.status_code == 200
+         self.assertTemplateUsed(resp, &quot;sentry/integrations/github-integration-failed.html&quot;)
+@@ -615,6 +730,14 @@ class GitHubIntegrationTest(IntegrationTestCase):
+         resp = self.client.get(
+             &quot;{}?{}&quot;.format(self.init_path, urlencode({&quot;installation_id&quot;: self.installation_id}))
+         )
++        resp = self.client.get(
++            &quot;{}?{}&quot;.format(
++                self.setup_path,
++                urlencode(
++                    {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;}
++                ),
++            )
++        )
+         self.assertDialogSuccess(resp)
+         integration = Integration.objects.get(external_id=self.installation_id)
+         assert integration.provider == &quot;github&quot;</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit 431c41d4507aa01d79be407f404b4ca6dac10b46</td></tr><tr><td>05:18</td><td>Saved plan-v1 (9de928a0b3eb967c6669a2802168e4b9c0b7ea882e0574d8739437345c1062c3)</td></tr><tr><td>06:40</td><td>Round 1 finished: RETHINK, objections: 7, converged: false</td></tr><tr><td>08:30</td><td>Tie-break completed with 7 rulings (expected 7).</td></tr><tr><td>10:59</td><td>Saved changes-v2 (0ae2287fa06453916f7f72b938726bc740b83b1d38155e54699611165ccfab2a)</td></tr><tr><td>10:59</td><td>Saved plan-v2 (68b51e323d4c59c681eed7e78e0d98603da9e3792b7625aa8472fd43d9611958)</td></tr><tr><td>12:02</td><td>Round 2 finished: SHIP WITH CHANGES, objections: 3, converged: false</td></tr><tr><td>12:02</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>12:02</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change adds a GitHub OAuth login step (<code>OAuthLoginView</code>) to the GitHub integration setup pipeline (<code>src/sentry/integrations/github/integration.py:343-344,389-439</code>) to verify that the Sentry user linking an existing GitHub App installation matches the GitHub user (<code>sender.login</code>) recorded by the installation webhook (<code>src/sentry/integrations/github/integration.py:500-505</code>). It also refactors failure rendering into <code>error()</code> (<code>src/sentry/integrations/github/integration.py:129-152</code>) and inlines <code>FORWARD_INSTALL_FOR</code> in <code>PipelineAdvancerView</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-44</code>). As implemented, the change has critical security, reliability, and test defects that block shipping without remediation.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>When a user installs the Sentry GitHub App directly from GitHub, <code>InstallationEventWebhook</code> creates an active <code>Integration</code> record storing <code>metadata[&quot;sender&quot;][&quot;login&quot;]</code> before any <code>OrganizationIntegration</code> exists (<code>src/sentry/integrations/github/webhook.py:201-210</code>). Previously, <code>GitHubInstallation.dispatch</code> (<code>src/sentry/integrations/github/integration.py:447-507</code>) did not authenticate the user&#39;s GitHub identity, allowing an attacker who knew or guessed an unclaimed <code>installation_id</code> to bind another user&#39;s GitHub installation to the attacker&#39;s Sentry organization.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Prepending <code>OAuthLoginView</code> to <code>GitHubIntegrationProvider.get_pipeline_views()</code> (<code>src/sentry/integrations/github/integration.py:343-344</code>).</li><li>Authenticating the user via GitHub OAuth (<code>/login/oauth/authorize</code>, <code>/login/oauth/access_token</code>, <code>/user</code>) and binding <code>github_authenticated_user</code> into pipeline state (<code>src/sentry/integrations/github/integration.py:389-439</code>).</li><li>Verifying <code>pipeline.fetch_state(&quot;github_authenticated_user&quot;) == integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> when an active <code>Integration</code> exists without an <code>OrganizationIntegration</code> (<code>src/sentry/integrations/github/integration.py:493-505</code>).</li><li>Deduplicating error template rendering via <code>error()</code> and <code>get_document_origin()</code> (<code>src/sentry/integrations/github/integration.py:129-152</code>).</li><li>Removing single-element <code>FORWARD_INSTALL_FOR</code> in <code>src/sentry/web/frontend/pipeline_advancer.py:40-44</code>.</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Persisting <code>Identity</code> models for GitHub App installations (<code>src/sentry/integrations/github/integration.py:359-379</code>).</li><li>Modifying GitHub Enterprise installation flows (<code>src/sentry/integrations/github_enterprise/integration.py:300-453</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Sentry-Initiated Install</strong>: Organization admin starts setup at <code>/organizations/&lt;slug&gt;/integrations/github/setup/</code>, authenticates via GitHub OAuth, installs the app on GitHub, and returns to <code>/extensions/github/setup/?installation_id=&lt;id&gt;</code> to link the integration (<code>tests/sentry/integrations/github/test_integration.py:226-261</code>).</li><li><strong>GitHub-Initiated External Install</strong>: User installs the app on GitHub, is redirected via <code>PipelineAdvancerView</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-48</code>) to org picker, initiates setup with <code>installation_id</code>, completes GitHub OAuth, and links the installation only if their GitHub login matches <code>metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>tests/sentry/integrations/github/test_integration.py:399-455</code>).</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>Prioritization (WSJF)</strong>: High cost of delay (prevents cross-tenant GitHub installation hijacking) divided by small job size (3 files).</li><li><strong>North Star Metric</strong>: Unclaimed installation hijack rate: baseline unverified -&gt; target 0 unauthorized <code>OrganizationIntegration</code> links when <code>Integration</code> exists.</li><li><strong>Guardrail Metrics</strong>: Pipeline completion success rate must not regress by &gt;0.5%; unhandled 5xx rate on <code>/extensions/github/setup/</code> must remain 0%.</li><li><strong>Instrumentation</strong>: Existing <code>integrations.pipeline_step</code> analytics (<code>src/sentry/integrations/pipeline.py:87-89</code>, <code>src/sentry/pipeline/base.py:226-233</code>).</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ol><li><strong>Static OAuth <code>state</code> CSRF (<code>src/sentry/integrations/github/integration.py:402,412</code>)</strong>: <code>pipeline.signature</code> (<code>src/sentry/pipeline/base.py:132-133</code>) is a static MD5 of view class names (<code>9cae5e88803f35ed7970fc131e6e65d3</code>), enabling OAuth login CSRF where an attacker binds their own <code>github_authenticated_user</code> to a victim&#39;s session. <em>Mitigation</em>: Generate per-session <code>secrets.token_hex()</code> stored in <code>pipeline.bind_state(&quot;state&quot;, state)</code> as in <code>OAuth2LoginView</code> (<code>src/sentry/identity/oauth2.py:245-252</code>).</li><li><strong>Unhandled <code>KeyError</code> on <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>src/sentry/integrations/github/integration.py:503</code>)</strong>: <code>build_integration()</code> (<code>src/sentry/integrations/github/integration.py:366-378</code>) omits <code>&quot;sender&quot;</code> when called from <code>finish_pipeline()</code>, and <code>ensure_integration()</code> (<code>src/sentry/integrations/pipeline.py:32-44</code>) overwrites <code>metadata</code>. Re-linking an <code>Integration</code> lacking <code>&quot;sender&quot;</code> causes HTTP 500. <em>Mitigation</em>: Use <code>(integration.metadata.get(&quot;sender&quot;) or {}).get(&quot;login&quot;)</code> and preserve <code>&quot;sender&quot;</code> or fail gracefully via <code>error()</code>.</li><li><strong>Unhandled Upstream HTTP Exceptions (<code>src/sentry/integrations/github/integration.py:423,434</code>)</strong>: <code>safe_urlopen</code> is outside <code>try/except</code>, and <code>get_user_info</code> (<code>src/sentry/identity/github/provider.py:7-17</code>) calls <code>resp.raise_for_status()</code>. Network/HTTP errors cause HTTP 500. <em>Mitigation</em>: Wrap both calls in <code>try/except Exception</code> (with logging) and return <code>error(request, self.active_organization)</code>.</li><li><strong>Unscoped <code>Integration.objects.get</code> (<code>src/sentry/integrations/github/integration.py:478,494</code>)</strong>: Queries omit <code>provider=GitHubIntegrationProvider.key</code>, risking <code>Integration.MultipleObjectsReturned</code>. <em>Mitigation</em>: Filter by <code>provider=GitHubIntegrationProvider.key</code>.</li><li><strong>Broken Regression Test (<code>tests/sentry/integrations/github/test_integration.py:379-396</code>)</strong>: <code>test_installation_not_found</code> passes <code>state=&quot;ddd023d87a913d5226e2a882c4c4cc05&quot;</code>, failing at <code>OAuthLoginView</code> (<code>integration.py:412</code>) and never testing the 404 from <code>/app/installations/&lt;id&gt;</code>. <em>Mitigation</em>: Pass valid <code>state</code> so the pipeline reaches <code>build_integration()</code> and asserts <code>&quot;The GitHub installation could not be found.&quot;</code>.</li></ol>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li>Single-tenant constraint: one GitHub <code>Integration</code> maps to at most one <code>OrganizationIntegration</code> (<code>src/sentry/integrations/github/integration.py:476-490</code>).</li><li>No Chief Architect rulings required; all applicable rules are defined in <code>S-00</code> through <code>S-03</code>.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>431c41d4507aa01d79be407f404b4ca6dac10b46</code></li><li><strong>Modified Files</strong>:<ul><li><code>src/sentry/integrations/github/integration.py</code></li><li><code>src/sentry/web/frontend/pipeline_advancer.py</code></li><li><code>tests/sentry/integrations/github/test_integration.py</code></li></ul></li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1</strong>: <code>GitHubIntegrationProvider.get_pipeline_views()</code> MUST return <code>[OAuthLoginView(), GitHubInstallation()]</code> (<code>src/sentry/integrations/github/integration.py:343-344</code>).<ul><li><em>Given</em> an initialized GitHub <code>IntegrationPipeline</code>, <em>When</em> step 0 executes without <code>state</code> in <code>request.GET</code>, <em>Then</em> <code>OAuthLoginView</code> MUST bind any <code>installation_id</code> from <code>request.GET</code>, bind a cryptographic <code>state</code> (and <code>request.subdomain</code> if present), and redirect (HTTP 302) to <code>https://github.com/login/oauth/authorize</code> (<code>src/sentry/integrations/github/integration.py:397-409</code>).</li></ul></li><li><strong>FR-2</strong>: <code>OAuthLoginView</code> MUST validate the OAuth callback and exchange the code for the authenticated GitHub user login (<code>src/sentry/integrations/github/integration.py:412-439</code>).<ul><li><em>Given</em> a request to <code>OAuthLoginView</code> with <code>state</code> in <code>request.GET</code>, <em>When</em> <code>state</code> mismatches expected state, token exchange fails, or <code>get_user_info</code> fails or lacks <code>&quot;login&quot;</code>, <em>Then</em> it MUST render <code>sentry/integrations/github-integration-failed.html</code> with <code>ERR_INTEGRATION_INVALID_INSTALLATION_REQUEST</code> (HTTP 200); otherwise it MUST bind <code>github_authenticated_user</code> and invoke <code>pipeline.next_step()</code>.</li></ul></li><li><strong>FR-3</strong>: <code>GitHubInstallation</code> MUST verify installation ownership when an active <code>Integration</code> exists without an <code>OrganizationIntegration</code> (<code>src/sentry/integrations/github/integration.py:475-507</code>).<ul><li><em>Given</em> <code>GitHubInstallation.dispatch</code> with <code>installation_id</code> from <code>request.GET</code> or pipeline state, <em>When</em> an <code>Integration(provider=&quot;github&quot;, external_id=installation_id)</code> exists with no <code>OrganizationIntegration</code>, <em>Then</em> it MUST verify <code>integration.status == ObjectStatus.ACTIVE</code> and <code>pipeline.fetch_state(&quot;github_authenticated_user&quot;) == integration.metadata.get(&quot;sender&quot;, {}).get(&quot;login&quot;)</code>, returning <code>error()</code> on mismatch or missing sender, and <code>pipeline.next_step()</code> on match.</li></ul></li><li><strong>FR-4</strong>: <code>PipelineAdvancerView</code> MUST redirect direct GitHub installs (<code>provider_id == &quot;github&quot;</code>, <code>setup_action == &quot;install&quot;</code>, <code>pipeline is None</code>) to <code>integration-installation</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-48</code>).<ul><li><em>Given</em> an uninitialized pipeline request with <code>provider_id=&quot;github&quot;</code> and <code>setup_action=&quot;install&quot;</code>, <em>When</em> <code>PipelineAdvancerView.handle</code> executes, <em>Then</em> it MUST return HTTP 302 to <code>/extensions/external-install/github/&lt;installation_id&gt;/</code>.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: OAuth token exchange and <code>/user</code> fetch MUST use <code>safe_urlopen</code> / <code>http.build_session</code> with default 30s socket timeout (<code>src/sentry/http.py</code>); p95 pipeline step latency &lt;= 2,000ms excluding user interaction.</li><li><strong>Reliability &amp; Error Budget</strong>: 0 unhandled 5xx exceptions on malformed OAuth payloads, upstream 4xx/5xx responses, or missing <code>metadata[&quot;sender&quot;]</code>.</li><li><strong>Security</strong>: OAuth <code>state</code> MUST be unguessable (&gt;=128-bit entropy via <code>secrets.token_hex()</code>); <code>postMessage</code> target origin MUST restrict to <code>generate_organization_url(org.organization.slug)</code> when <code>organizations:customer-domains</code> is enabled (<code>src/sentry/integrations/github/integration.py:149-152</code>).</li><li><strong>Privacy</strong>: <code>access_token</code> from <code>OAuthLoginView</code> MUST NOT be persisted to the database or logs; only <code>login</code> is stored transiently in Redis pipeline state (<code>PIPELINE_STATE_TTL</code>, <code>src/sentry/pipeline/base.py:78</code>).</li><li><strong>Accessibility &amp; i18n</strong>: Error strings MUST be wrapped in <code>gettext_lazy</code> (<code>_</code>) (<code>src/sentry/integrations/github/integration.py:113-121,141</code>) and rendered via modal template <code>sentry/integrations/github-integration-failed.html</code> (WCAG 2.2 AA).</li><li><strong>Cost</strong>: Adds 2 outbound HTTPS requests (<code>POST /login/oauth/access_token</code>, <code>GET /user</code>) per installation attempt.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Control Silo boundary: <code>OrganizationIntegrationSetupView</code> (<code>src/sentry/web/frontend/organization_integration_setup.py:17-18</code>) and <code>GitHubIntegrationTest</code> (<code>tests/sentry/integrations/github/test_integration.py:84</code>) execute in <code>SiloMode.CONTROL</code>.</li><li>One-to-one mapping between a GitHub <code>Integration</code> and <code>OrganizationIntegration</code> (<code>src/sentry/integrations/github/integration.py:476-490</code>).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<p>Per <code>00-manifest.md</code> (Full-stack feature / code modification):</p>
+<ul><li><strong>01 Architecture §1-§2 (Vertical Slice &amp; Module Boundaries)</strong>: Changes stay within the <code>github</code> integration slice (<code>src/sentry/integrations/github/</code>) and shared pipeline advancer, importing public helpers from <code>sentry.identity.github</code>.</li><li><strong>02 Coding Practices §1.1 (SRP) &amp; §2 (Functional Core)</strong>: <code>error()</code> and <code>get_document_origin()</code> extract template response construction (<code>src/sentry/integrations/github/integration.py:129-152</code>). However, <code>OAuthLoginView</code> duplicates <code>OAuth2LoginView</code>/<code>OAuth2CallbackView</code> (<code>src/sentry/identity/oauth2.py:210-353</code>) instead of reusing or composing them.</li><li><strong>02 Coding Practices §3 (File-Size Limits) &amp; 00 Manifest Principle 1</strong>: <code>src/sentry/integrations/github/integration.py</code> (507 lines) and <code>tests/sentry/integrations/github/test_integration.py</code> (1,112 lines) exceed the 250-line review trigger without top-of-file justification; <code>OAuthLoginView</code> and <code>GitHubInstallation</code> should be extracted into a dedicated pipeline views module.</li><li><strong>02 Coding Practices §4 (Naming Conventions)</strong>: <code>ghip</code> (<code>src/sentry/integrations/github/integration.py:393</code>) violates §4.1 (no non-standard abbreviations) and <code>error()</code> (<code>integration.py:129</code>) is a noun rather than a descriptive verb phrase (<code>render_installation_error</code>).</li><li><strong>02 Coding Practices §5 (Error Handling)</strong>: Violated at <code>src/sentry/integrations/github/integration.py:423,428,434,503</code>: <code>except Exception:</code> swallows errors without logging, <code>safe_urlopen</code> and <code>get_user_info</code> lack boundary exception handling, and <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> risks <code>KeyError</code>.</li><li><strong>02 Coding Practices §6 (Testing Expectations)</strong>: <code>test_installation_not_found</code> (<code>tests/sentry/integrations/github/test_integration.py:379-396</code>) fails to test its target path due to an invalid hardcoded <code>state</code>.</li><li><strong>03 Documentation §5 (Inline Code Comments)</strong>: Comments in <code>OAuthLoginView</code> and <code>GitHubInstallation</code> (<code>src/sentry/integrations/github/integration.py:411,492,500</code>) explain step transitions.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security/Privacy</strong>: Ephemeral OAuth token used solely to read GitHub <code>login</code>.</li><li><strong>Reliability/Rollback</strong>: Stateless view change; revertible via single commit revert without database migrations.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1</strong>: Comment <code># OrganizationIntegration does not exist, but Integration does exist.</code> (<code>src/sentry/integrations/github/integration.py:492</code>) and <code># Check that the authenticated GitHub user is the same as who installed the app.</code> (<code>integration.py:500</code>) assume <code>Integration</code> and <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> always exist whenever an installation is created on GitHub.<ul><li><em>Verification check before merge</em>: Add a test where <code>Integration</code> exists with <code>metadata={}</code> (no <code>&quot;sender&quot;</code>) and a test where <code>Integration</code> does not yet exist when <code>GitHubInstallation.dispatch</code> runs with an attacker&#39;s <code>installation_id</code>.</li></ul></li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Level</strong>: Control-silo integration tests (<code>pytest tests/sentry/integrations/github/test_integration.py</code>).</li><li><strong>Determinism</strong>: All external HTTP calls stubbed via <code>responses.activate</code> and <code>mock.patch.object(client, &quot;get_jwt&quot;)</code> (<code>tests/sentry/integrations/github/test_integration.py:106-112</code>).</li><li><strong>Required Fixes &amp; Additions Before Merge</strong>:<ol><li>Fix <code>test_installation_not_found</code> (<code>tests/sentry/integrations/github/test_integration.py:379-396</code>) to pass the valid OAuth <code>state</code> so the 404 on <code>/app/installations/&lt;id&gt;</code> is reached and asserts <code>b&quot;The GitHub installation could not be found.&quot; in resp.content</code>.</li><li>Add unit tests for OAuth token failure (<code>&quot;access_token&quot; not in payload</code>), <code>/user</code> HTTP error, and missing <code>metadata[&quot;sender&quot;]</code>.</li></ol></li></ul>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1</strong> -&gt; <code>GitHubIntegrationTest.test_basic_flow</code> (<code>tests/sentry/integrations/github/test_integration.py:226-261,295-315</code>)</li><li><strong>FR-2</strong> -&gt; <code>GitHubIntegrationTest.test_installation_not_found</code> (currently broken; tests invalid <code>state</code> at <code>tests/sentry/integrations/github/test_integration.py:379-396</code>)</li><li><strong>FR-3</strong> -&gt; <code>GitHubIntegrationTest.test_github_user_mismatch</code> (<code>tests/sentry/integrations/github/test_integration.py:399-455</code>), <code>test_github_installed_on_another_org</code> (<code>317-377</code>), <code>test_github_prevent_install_until_pending_deletion_is_complete</code> (<code>680-746</code>)</li><li><strong>FR-4</strong> -&gt; Untested in <code>tests/sentry/integrations/github/test_integration.py</code> (requires test on <code>PipelineAdvancerView</code> with <code>setup_action=install</code>).</li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Telemetry</strong>: Emits <code>integrations.pipeline_step</code> analytics (<code>src/sentry/pipeline/base.py:226-233</code>). Missing structured error logging in <code>error()</code> and <code>OAuthLoginView</code> (<code>src/sentry/integrations/github/integration.py:129-146,428-436</code>) MUST be added via <code>logger.info</code>/<code>logger.warning</code>.</li><li><strong>Alerts &amp; Runbook</strong>: Monitor 5xx rate on transaction <code>integration.github</code> (<code>src/sentry/web/frontend/organization_integration_setup.py:25</code>).</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Ships directly in deployment; no schema migrations.</li><li><strong>Rollback</strong>: <code>git revert 431c41d4507aa01d79be407f404b4ca6dac10b46</code> restores single-step <code>[GitHubInstallation()]</code> pipeline; active Redis sessions with old <code>pipeline.signature</code> automatically invalidate via <code>Pipeline.is_valid()</code> (<code>src/sentry/pipeline/base.py:146-152</code>).</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new third-party dependencies or version changes are introduced in this diff.</p>
+<h4>Executive Summary</h4>
+<p><strong>Verdict: DO NOT SHIP AS IS.</strong> While the change addresses a real multi-tenant security flaw (preventing a user from claiming another GitHub user&#39;s pending GitHub App installation), it introduces five concrete defects that must be resolved before merge:</p>
+<ol><li><strong>Static OAuth <code>state</code> (<code>src/sentry/integrations/github/integration.py:402,412</code>)</strong>: Uses <code>pipeline.signature</code> (a static MD5 of class names: <code>9cae5e88803f35ed7970fc131e6e65d3</code>) instead of a per-session random token, leaving the OAuth step vulnerable to login CSRF and omitting <code>urlencode</code> and <code>request.subdomain</code> binding (<code>src/sentry/web/frontend/pipeline_advancer.py:54-61</code>).</li><li><strong>Broken <code>test_installation_not_found</code> (<code>tests/sentry/integrations/github/test_integration.py:379-396</code>)</strong>: Passes a stale <code>state</code> (<code>ddd023d87a913d5226e2a882c4c4cc05</code>), failing at Step 0 (<code>OAuthLoginView</code>) instead of testing the 404 response from <code>/app/installations/&lt;id&gt;</code> in <code>build_integration()</code>.</li><li><strong>Unhandled <code>KeyError</code> (<code>src/sentry/integrations/github/integration.py:503</code>)</strong>: Direct indexing of <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> crashes with HTTP 500 if <code>metadata</code> lacks <code>&quot;sender&quot;</code> (which <code>ensure_integration</code> overwrites on initial install at <code>src/sentry/integrations/pipeline.py:32-44</code>).</li><li><strong>Unhandled HTTP/Network Exceptions (<code>src/sentry/integrations/github/integration.py:423,434</code>)</strong>: <code>safe_urlopen</code> and <code>get_user_info</code> (<code>resp.raise_for_status()</code>) are outside <code>try/except</code>, causing HTTP 500 on upstream GitHub errors.</li><li><strong>Unscoped <code>Integration.objects.get</code> (<code>src/sentry/integrations/github/integration.py:478,494</code>)</strong>: Queries <code>external_id=installation_id</code> twice without filtering by <code>provider=GitHubIntegrationProvider.key</code>.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 7 open objections <span class="verdict bad">RETHINK</span></header><div class="md"><p>VERDICT: RETHINK OPEN OBJECTIONS: 7</p>
+<p>I checked the draft&#39;s claims against the code at 431c41d4. All five of the draft&#39;s defects hold up. I also found a bypass the draft missed (objection 3) and two problems in the draft itself (objections 6–7).</p>
+<ol><li><strong>The OAuth <code>state</code> is the same for every user and every session, so it gives no CSRF protection.</strong> Verified.<ul><li>The view sends <code>state = pipeline.signature</code> (<code>src/sentry/integrations/github/integration.py:402</code>) and later checks against it (<code>integration.py:412</code>).</li><li><code>pipeline.signature</code> is an MD5 of the pipeline view class names (<code>src/sentry/pipeline/base.py:132-133</code>). It is the same for all users; the test hard-codes it as <code>9cae5e88803f35ed7970fc131e6e65d3</code> (<code>tests/sentry/integrations/github/test_integration.py:235</code>).</li><li>Consequence: an attacker can send a victim a callback link with the attacker&#39;s <code>code</code>. The victim&#39;s pipeline then records the attacker&#39;s GitHub login as <code>github_authenticated_user</code>.</li><li>The <code>redirect_uri</code> is also put into the URL without encoding (<code>integration.py:407</code>).</li><li>Existing pattern to reuse: <code>OAuth2LoginView</code> creates <code>secrets.token_hex()</code>, stores it with <code>bind_state(&quot;state&quot;)</code>, binds <code>subdomain</code>, and builds the URL with <code>urlencode</code> (<code>src/sentry/identity/oauth2.py:239-256</code>).</li><li><strong>Change:</strong> do the same, and compare the callback against <code>pipeline.fetch_state(&quot;state&quot;)</code>. Tests must stop hard-coding the signature. Add a test where a request with the old static signature as <code>state</code> is rejected.</li></ul></li><li><strong>Re-linking an installation crashes with a <code>KeyError</code> (HTTP 500).</strong> The code path is verified; I did not run it.<ul><li>At the end of setup, <code>finish_pipeline</code> calls <code>build_integration(self.state.data)</code> (<code>src/sentry/integrations/pipeline.py:92</code>).</li><li>The pipeline state never contains a <code>&quot;sender&quot;</code> key: the only place one is set is the webhook (<code>src/sentry/integrations/github/webhook.py:202-208</code>). So <code>build_integration</code> builds metadata without <code>sender</code> (<code>integration.py:376-377</code>).</li><li><code>ensure_integration</code> then replaces the stored metadata with that version (<code>pipeline.py:32-42</code>). The webhook&#39;s <code>sender</code> is wiped on every successful install.</li><li>If that <code>OrganizationIntegration</code> is later removed and someone links the installation again, <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>integration.py:503</code>) raises <code>KeyError</code>.</li><li>There is precedent for guarding this: <code>installation.py:44</code> already checks for a missing <code>sender</code> and returns 404.</li><li><strong>Change:</strong> use <code>.get()</code> and return <code>error()</code> when <code>sender</code> is missing. Either keep <code>sender</code> when <code>ensure_integration</code> updates the record, or document a re-link path for this case. Add a test with an existing <code>Integration</code> whose metadata has no <code>sender</code>.</li></ul></li><li><strong>New, not in the draft: if no <code>Integration</code> record exists yet, the GitHub user check is skipped.</strong> Verified.<ul><li>When <code>Integration.DoesNotExist</code> is raised, the code returns <code>pipeline.next_step()</code> without checking who is logged in to GitHub (<code>integration.py:480-481</code>).</li><li>Before the <code>installation created</code> webhook arrives (or if it never does), any Sentry org admin who has an <code>installation_id</code> passes the check. <code>finish_pipeline</code> then creates the record and links it to their org.</li><li>The diff makes no claim that the webhook always arrives first, and nothing in this repo guarantees it.</li><li><strong>Change:</strong> in that branch, confirm ownership from data GitHub provides (for example, check that the authenticated user can see the installation through the user-to-server API), or refuse until the webhook-created record exists. Add a test for this branch.</li></ul></li><li><strong>Network and HTTP errors from GitHub cause HTTP 500.</strong> Verified.<ul><li><code>safe_urlopen</code> is called outside the <code>try</code> block (<code>integration.py:423</code>).</li><li><code>get_user_info</code> calls <code>raise_for_status()</code> (<code>src/sentry/identity/github/provider.py:16</code>) and is not caught (<code>integration.py:434</code>).</li><li>The bare <code>except Exception</code> at <code>integration.py:428</code> hides the error without logging it, which breaks 02 Coding Practices §5.</li><li><strong>Change:</strong> catch at this boundary, log the operation name and the exception class (never the token), and return <code>error()</code>. Add tests for: no <code>access_token</code> in the response, <code>/user</code> returning 401 or 500, and a connection error.</li></ul></li><li><strong><code>test_installation_not_found</code> no longer tests a missing installation.</strong> Verified.<ul><li>It sends <code>state=ddd023…</code> (<code>test_integration.py:393</code>). That fails the state check at <code>integration.py:412</code>, so the test only covers a state mismatch.</li><li>I searched <code>tests/sentry/integrations/github/</code> for <code>&quot;could not be found&quot;</code> and found nothing. The 404 path at <code>integration.py:356</code> is now untested.</li><li><strong>Change:</strong> send a valid state and assert the not-found message again. Keep the state-mismatch case as a separate, explicitly named test.</li></ul></li><li><strong>The draft&#39;s FR-4 has no test.</strong> I found no test under <code>tests/</code> that uses <code>setup_action</code>.<ul><li>The diff changes the condition at <code>src/sentry/web/frontend/pipeline_advancer.py:40-44</code>, so the behaviour should be pinned.</li><li><strong>Change:</strong> add a <code>PipelineAdvancerView</code> test asserting a 302 to <code>integration-installation</code> for <code>provider_id=github</code>, <code>setup_action=install</code> and no active pipeline. Add a negative case for another provider.</li></ul></li><li><strong>Several of the draft&#39;s success measures and non-functional requirements cannot be measured as written</strong> (advisory rule 4).<ul><li>&quot;0 unauthorized OrganizationIntegration links&quot;, &quot;completion rate must not regress &gt;0.5%&quot;, &quot;p95 ≤ 2,000ms&quot; and &quot;WCAG 2.2 AA&quot; have no emitter or query behind them.</li><li><code>integrations.pipeline_step</code> (<code>pipeline.py:87-89</code>) only records that a step ran. It does not record why one was rejected.</li><li><strong>Change:</strong> require <code>metrics.incr(&quot;github.oauth_login.failure&quot;, tags={&quot;reason&quot;: ...})</code> and a sender-mismatch counter in the code, and name the dashboard or query for each target. Otherwise drop the p95 and WCAG claims.</li></ul></li></ol>
+<p><strong>Unverified claim:</strong> the comment at <code>integration.py:492</code> (&quot;OrganizationIntegration does not exist, but Integration does exist&quot;) assumes the record was created by the webhook with <code>sender</code> filled in. Objections 2 and 3 show that assumption fails in real code paths. Nothing in this repo pins it.</p>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>The two <code>Integration.objects.get(external_id=…)</code> lookups don&#39;t filter by provider (<code>integration.py:478,494</code>). The table&#39;s uniqueness key is <code>(provider, external_id)</code> (<code>src/sentry/models/integrations/integration.py:70</code>), so this can raise <code>MultipleObjectsReturned</code>. The first unscoped lookup was already in the code before this change. Recommend adding <code>provider=&quot;github&quot;</code>.</li><li><code>integration.py</code> is 507 lines and the test file is 1,112. Both are over the 250-line limit and have no justification line (02 Coding Practices §3). The diff adds about 90 lines to each.</li><li>The name <code>ghip</code> and a function named only <code>error()</code> go against the naming rules in 02 Coding Practices §4.</li><li>Deploying will invalidate GitHub setups already in progress, because the signature changes and <code>is_valid</code> rejects them (<code>base.py:146-152</code>). Users will see &quot;Invalid request.&quot; This is acceptable but should be noted.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not run any tests, linters or mypy. Plan mode is read-only and this checkout has no test environment set up.</li><li>I did not test against GitHub&#39;s real OAuth behaviour (response format, whether a user-authorization code arrives together with <code>installation_id</code>).</li><li>I did not review <code>src/sentry/integrations/github_enterprise/</code>, the frontend that receives the <code>postMessage</code>, the template <code>github-integration-failed.html</code>, or <code>OrganizationIntegration</code> delete/uninstall semantics beyond what objection 2 depends on.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ol><li><strong>Objection 1 &amp; Ruling 1 (OAuth <code>state</code> CSRF &amp; unencoded <code>redirect_uri</code>) — ADOPTED</strong>: Updated Risks, FR-1, FR-2, NFRs, and Test Plan to require generating a per-session <code>secrets.token_hex()</code> bound via <code>pipeline.bind_state(&quot;state&quot;, state)</code> (plus <code>pipeline.bind_state(&quot;subdomain&quot;, request.subdomain)</code> when present, matching <code>OAuth2LoginView</code> at <code>src/sentry/identity/oauth2.py:245-256</code>), building the authorize URL with <code>urlencode</code>, validating <code>request.GET.get(&quot;state&quot;) == pipeline.fetch_state(&quot;state&quot;)</code>, removing hardcoded <code>pipeline.signature</code> from existing tests, and adding a test rejecting the static <code>pipeline.signature</code> (<code>9cae5e88803f35ed7970fc131e6e65d3</code>).</li><li><strong>Objection 2 &amp; Ruling 2 (<code>KeyError</code> on missing <code>metadata[&quot;sender&quot;]</code>) — ADOPTED</strong>: Updated Risks, FR-3, Engineering Standards Compliance, and Test Plan to require safe lookup <code>(integration.metadata.get(&quot;sender&quot;) or {}).get(&quot;login&quot;)</code> (consistent with the <code>&quot;sender&quot; not in integration.metadata</code> guard in <code>src/sentry/integrations/github/installation.py:44-45</code>), returning <code>error()</code> when <code>&quot;sender&quot;</code> is absent, preserving <code>&quot;sender&quot;</code> across <code>ensure_integration</code> (<code>src/sentry/integrations/pipeline.py:32-42</code>), and adding a test where <code>Integration.metadata</code> lacks <code>&quot;sender&quot;</code>.</li><li><strong>Objection 3 &amp; Ruling 3 (Ownership check bypassed when <code>Integration.DoesNotExist</code>) — ADOPTED</strong>: Updated Problem Statement, Risks, FR-3, Unverified Claims, and Test Plan. Currently <code>Integration.DoesNotExist</code> at <code>src/sentry/integrations/github/integration.py:480-482</code> returns <code>pipeline.next_step()</code> without verifying <code>github_authenticated_user</code>. Updated FR-3 to require failing closed via <code>error()</code> when no webhook-created <code>Integration</code> exists (or verifying installation ownership via GitHub&#39;s user-to-server API before proceeding), and added a test proving an unclaimed <code>installation_id</code> with no <code>Integration</code> row cannot be linked without ownership verification.</li><li><strong>Objection 4 &amp; Ruling 4 (Unhandled HTTP/network errors &amp; silent <code>except Exception</code>) — ADOPTED</strong>: Updated Risks, FR-2, NFRs, Engineering Standards Compliance (<code>02 Coding Practices §5</code>), and Test Plan to wrap <code>safe_urlopen</code> (<code>integration.py:423</code>) and <code>get_user_info</code> (<code>integration.py:434</code>, which calls <code>raise_for_status()</code> at <code>src/sentry/identity/github/provider.py:16</code>) in boundary exception handlers that log the operation name and exception class (never the token), emit failure metrics, and return <code>error()</code>. Added required tests for missing <code>access_token</code>, <code>/user</code> HTTP 401/500, and connection error.</li><li><strong>Objection 5 &amp; Ruling 5 (<code>test_installation_not_found</code> broken) — ADOPTED</strong>: Updated Risks, Engineering Standards Compliance (<code>02 Coding Practices §6</code>), Test Plan, and Traceability to require fixing <code>test_installation_not_found</code> (<code>tests/sentry/integrations/github/test_integration.py:379-396</code>) to pass the valid session <code>state</code> and assert <code>b&quot;The GitHub installation could not be found.&quot; in resp.content</code> (<code>integration.py:356</code>), while splitting the invalid-state assertion into a dedicated <code>test_oauth_state_mismatch</code> test.</li><li><strong>Objection 6 &amp; Ruling 6 (FR-4 untested in <code>PipelineAdvancerView</code>) — ADOPTED</strong>: Updated Test Plan and Traceability to require a <code>PipelineAdvancerView</code> test for <code>provider_id=&quot;github&quot;</code>, <code>setup_action=&quot;install&quot;</code>, and <code>pipeline=None</code> asserting HTTP 302 to <code>integration-installation</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-48</code>), plus a negative test for another provider (<code>provider_id=&quot;vsts&quot;</code>) asserting HTTP 302 to <code>&quot;/&quot;</code> with <code>&quot;Invalid request.&quot;</code> (<code>pipeline_advancer.py:50-52</code>).</li><li><strong>Objection 7 &amp; Ruling 7 (Unmeasurable metrics and NFR claims) — ADOPTED</strong>: Removed un-instrumented p95 latency, &gt;0.5% completion regression, and WCAG 2.2 AA claims. Specified concrete <code>metrics.incr</code> counters (<code>github.oauth_login.failure</code> and <code>github.installation.failure</code> tagged by <code>reason</code>) in Success Metrics, NFRs, and Observability, and incorporated the Chief Engineer&#39;s notes on scoping <code>Integration.objects.get</code> by <code>provider=GitHubIntegrationProvider.key</code> (<code>integration.py:478,494</code>) and noting in-flight pipeline invalidation on deploy (<code>src/sentry/pipeline/base.py:146-152</code>).</li></ol></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change prepends <code>OAuthLoginView</code> to <code>GitHubIntegrationProvider.get_pipeline_views()</code> (<code>src/sentry/integrations/github/integration.py:343-344,389-439</code>) to authenticate the installing user&#39;s GitHub login and verify it against <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>src/sentry/integrations/github/integration.py:500-505</code>), refactors error rendering into <code>error()</code> (<code>integration.py:129-152</code>), and inlines <code>FORWARD_INSTALL_FOR</code> in <code>PipelineAdvancerView</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-44</code>). As written, the diff contains six blocking defects (static OAuth <code>state</code>, unverified <code>Integration.DoesNotExist</code> bypass, unhandled <code>KeyError</code> on missing <code>&quot;sender&quot;</code>, unhandled HTTP errors, unscoped DB lookups, and broken/missing tests) and must not ship without the remediations specified below.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>When a user installs the Sentry GitHub App on GitHub, <code>InstallationEventWebhook</code> creates an active <code>Integration</code> storing <code>metadata[&quot;sender&quot;][&quot;login&quot;]</code> before an <code>OrganizationIntegration</code> exists (<code>src/sentry/integrations/github/webhook.py:201-210</code>). Previously, <code>GitHubInstallation.dispatch</code> (<code>src/sentry/integrations/github/integration.py:447-507</code>) did not verify the user&#39;s GitHub identity, letting an attacker who knew or guessed an <code>installation_id</code> bind another user&#39;s GitHub installation to the attacker&#39;s Sentry organization.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Prepending <code>OAuthLoginView</code> to <code>GitHubIntegrationProvider.get_pipeline_views()</code> (<code>src/sentry/integrations/github/integration.py:343-344</code>).</li><li>Authenticating the user via GitHub OAuth and binding <code>github_authenticated_user</code> in pipeline state (<code>src/sentry/integrations/github/integration.py:389-439</code>).</li><li>Enforcing installation ownership in <code>GitHubInstallation.dispatch</code> (<code>src/sentry/integrations/github/integration.py:475-507</code>).</li><li>Deduplicating failure responses via <code>error()</code> and <code>get_document_origin()</code> (<code>src/sentry/integrations/github/integration.py:129-152</code>).</li><li>Inlining <code>provider_id == &quot;github&quot;</code> in <code>PipelineAdvancerView.handle</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-44</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Persisting <code>Identity</code> rows for GitHub App installs (<code>src/sentry/integrations/github/integration.py:359-379</code>).</li><li>Modifying GitHub Enterprise installation flows (<code>src/sentry/integrations/github_enterprise/integration.py</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Sentry-Initiated Install</strong>: Org admin initiates <code>/organizations/&lt;slug&gt;/integrations/github/setup/</code>, completes GitHub OAuth, installs the app on GitHub, and returns to <code>/extensions/github/setup/?installation_id=&lt;id&gt;</code> to link the verified installation (<code>tests/sentry/integrations/github/test_integration.py:226-261</code>).</li><li><strong>GitHub-Initiated External Install</strong>: User installs the app on GitHub, redirects via <code>PipelineAdvancerView</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-48</code>) to the org picker, authenticates via GitHub OAuth, and links the installation only if their GitHub login matches <code>metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>tests/sentry/integrations/github/test_integration.py:399-455</code>).</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>Prioritization (WSJF)</strong>: High cost of delay (prevents cross-tenant GitHub installation hijacking) over small job size (3 files).</li><li><strong>North Star Metric</strong>: Blocked unauthorized claim rate measured via <code>metrics.incr(&quot;github.installation.failure&quot;, tags={&quot;reason&quot;: &quot;sender_mismatch&quot; | &quot;missing_integration&quot; | &quot;missing_sender&quot;})</code>.</li><li><strong>Guardrail Metric</strong>: Zero unhandled 5xx responses on <code>/extensions/github/setup/</code>, with handled OAuth failures tracked by <code>metrics.incr(&quot;github.oauth_login.failure&quot;, tags={&quot;reason&quot;: ...})</code>.</li><li><strong>Instrumentation</strong>: <code>sentry.utils.metrics.incr</code> counters plus <code>integrations.pipeline_step</code> (<code>src/sentry/integrations/pipeline.py:87-89</code>).</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ol><li><strong>Static OAuth <code>state</code> CSRF (<code>src/sentry/integrations/github/integration.py:402,412</code>)</strong>: <code>pipeline.signature</code> (<code>src/sentry/pipeline/base.py:132-133</code>) is a static MD5 across all sessions, and <code>redirect_uri</code> is unencoded (<code>integration.py:407</code>). <em>Mitigation</em>: Generate per-session <code>secrets.token_hex()</code>, bind <code>&quot;state&quot;</code> and <code>request.subdomain</code>, and use <code>urlencode</code> per <code>OAuth2LoginView</code> (<code>src/sentry/identity/oauth2.py:245-256</code>).</li><li><strong>Bypass on <code>Integration.DoesNotExist</code> (<code>src/sentry/integrations/github/integration.py:480-482</code>)</strong>: If no <code>Integration</code> row exists yet, <code>dispatch</code> skips the user check and calls <code>pipeline.next_step()</code>. <em>Mitigation</em>: Fail closed via <code>error()</code> until a webhook-created <code>Integration</code> exists or verify installation ownership via GitHub&#39;s user-to-server API.</li><li><strong><code>KeyError</code> on <code>metadata[&quot;sender&quot;]</code> (<code>src/sentry/integrations/github/integration.py:503</code>)</strong>: <code>build_integration()</code> omits <code>&quot;sender&quot;</code> when called from <code>finish_pipeline()</code> (<code>integration.py:376-377</code>), and <code>ensure_integration()</code> overwrites <code>metadata</code> (<code>src/sentry/integrations/pipeline.py:32-42</code>). <em>Mitigation</em>: Preserve <code>&quot;sender&quot;</code> in <code>ensure_integration()</code>, read <code>(integration.metadata.get(&quot;sender&quot;) or {}).get(&quot;login&quot;)</code> (cf. <code>src/sentry/integrations/github/installation.py:44-45</code>), and return <code>error()</code> if absent.</li><li><strong>Unhandled Upstream HTTP Errors (<code>src/sentry/integrations/github/integration.py:423,434</code>)</strong>: <code>safe_urlopen</code> and <code>get_user_info</code> (<code>src/sentry/identity/github/provider.py:16</code>) are unguarded, and <code>except Exception:</code> (<code>integration.py:428</code>) swallows errors without logging. <em>Mitigation</em>: Catch exceptions at both boundaries, log operation and exception class, increment failure metrics, and return <code>error()</code>.</li></ol>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li>One GitHub <code>Integration</code> links to at most one <code>OrganizationIntegration</code> (<code>src/sentry/integrations/github/integration.py:476-490</code>).</li><li><strong>Chief Architect Rulings 1–7</strong>: Adopted in full; the pipeline must fail closed on per-session <code>state</code>, missing <code>Integration</code>, missing <code>sender</code>, and upstream HTTP errors, with tests and named metrics covering every branch.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>431c41d4507aa01d79be407f404b4ca6dac10b46</code></li><li><strong>Modified Files</strong>: <code>src/sentry/integrations/github/integration.py</code>, <code>src/sentry/web/frontend/pipeline_advancer.py</code>, <code>tests/sentry/integrations/github/test_integration.py</code></li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (OAuth Redirect)</strong>: <code>GitHubIntegrationProvider.get_pipeline_views()</code> MUST return <code>[OAuthLoginView(), GitHubInstallation()]</code> (<code>src/sentry/integrations/github/integration.py:343-344</code>).<ul><li><em>Given</em> an active GitHub <code>IntegrationPipeline</code> without <code>state</code> in <code>request.GET</code>, <em>When</em> <code>OAuthLoginView.dispatch</code> executes, <em>Then</em> it MUST bind <code>installation_id</code> (if present), bind <code>state = secrets.token_hex()</code> and <code>request.subdomain</code> (if present), and redirect (HTTP 302) to <code>f&quot;{ghip.get_oauth_authorize_url()}?{urlencode(...)}&quot;</code>.</li></ul></li><li><strong>FR-2 (OAuth Callback &amp; Boundary Handling)</strong>: <code>OAuthLoginView.dispatch</code> MUST validate <code>state</code> and exchange <code>code</code> for the GitHub user login (<code>src/sentry/integrations/github/integration.py:412-439</code>).<ul><li><em>Given</em> <code>state</code> in <code>request.GET</code>, <em>When</em> <code>request.GET.get(&quot;state&quot;) != pipeline.fetch_state(&quot;state&quot;)</code>, or <code>safe_urlopen</code> / <code>safe_urlread</code> / <code>get_user_info</code> raises an exception or lacks <code>&quot;access_token&quot;</code> or <code>&quot;login&quot;</code>, <em>Then</em> it MUST log the operation and exception class, emit <code>metrics.incr(&quot;github.oauth_login.failure&quot;, tags={&quot;reason&quot;: &lt;reason&gt;})</code>, and return <code>error(request, self.active_organization)</code> (HTTP 200); otherwise it MUST bind <code>&quot;github_authenticated_user&quot;</code> and call <code>pipeline.next_step()</code>.</li></ul></li><li><strong>FR-3 (Fail-Closed Ownership Verification)</strong>: <code>GitHubInstallation.dispatch</code> MUST verify ownership before advancing (<code>src/sentry/integrations/github/integration.py:475-507</code>).<ul><li><em>Given</em> <code>installation_id</code> in <code>request.GET</code> or pipeline state, <em>When</em> querying <code>Integration</code> scoped by <code>provider=GitHubIntegrationProvider.key, external_id=installation_id</code>, <em>Then</em> if <code>Integration.DoesNotExist</code> (unless verified via GitHub user-to-server API), <code>status != ObjectStatus.ACTIVE</code>, <code>(integration.metadata.get(&quot;sender&quot;) or {}).get(&quot;login&quot;)</code> is missing, or <code>sender.login != pipeline.fetch_state(&quot;github_authenticated_user&quot;)</code>, it MUST emit <code>metrics.incr(&quot;github.installation.failure&quot;, tags={&quot;reason&quot;: &lt;reason&gt;})</code> and return <code>error(request, self.active_organization)</code>.</li></ul></li><li><strong>FR-4 (External Install Redirect)</strong>: <code>PipelineAdvancerView.handle</code> MUST redirect direct GitHub installs (<code>src/sentry/web/frontend/pipeline_advancer.py:40-48</code>).<ul><li><em>Given</em> <code>provider_id == &quot;github&quot;</code>, <code>request.GET.get(&quot;setup_action&quot;) == &quot;install&quot;</code>, and <code>pipeline is None</code>, <em>When</em> <code>PipelineAdvancerView.handle</code> runs, <em>Then</em> it MUST return HTTP 302 to <code>reverse(&quot;integration-installation&quot;, args=[&quot;github&quot;, installation_id])</code>.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Reliability</strong>: 0 unhandled 5xx responses on <code>OAuthLoginView</code> or <code>GitHubInstallation</code> across network timeouts (30s default in <code>src/sentry/http.py</code>), HTTP 4xx/5xx from GitHub, or missing <code>metadata[&quot;sender&quot;]</code>.</li><li><strong>Security</strong>: OAuth <code>state</code> MUST use &gt;=128-bit per-session entropy (<code>secrets.token_hex()</code>); <code>postMessage</code> origin MUST restrict to <code>generate_organization_url(org.organization.slug)</code> when <code>organizations:customer-domains</code> is enabled (<code>src/sentry/integrations/github/integration.py:149-152</code>).</li><li><strong>Privacy &amp; i18n</strong>: OAuth <code>access_token</code> MUST NOT be logged or persisted; only <code>login</code> is cached in Redis for <code>PIPELINE_STATE_TTL</code> (<code>src/sentry/pipeline/base.py:78</code>). All user-facing error strings MUST use <code>gettext_lazy</code> (<code>_</code>) (<code>integration.py:113-121,141</code>).</li><li><strong>Cost</strong>: 2 outbound HTTPS requests (<code>POST /login/oauth/access_token</code>, <code>GET /user</code>) per setup run.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Executes in <code>SiloMode.CONTROL</code> (<code>src/sentry/web/frontend/organization_integration_setup.py:17-18</code>, <code>tests/sentry/integrations/github/test_integration.py:84</code>).</li><li>Enforces <code>unique_together = ((&quot;provider&quot;, &quot;external_id&quot;),)</code> on <code>Integration</code> (<code>src/sentry/models/integrations/integration.py:70</code>).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>01 Architecture §1–§2</strong>: Scoped to <code>src/sentry/integrations/github/</code> and <code>src/sentry/web/frontend/pipeline_advancer.py</code>.</li><li><strong>02 Coding Practices §1.1 &amp; §2</strong>: Extracts <code>error()</code> and <code>get_document_origin()</code> (<code>integration.py:129-152</code>).</li><li><strong>02 Coding Practices §3</strong>: <code>integration.py</code> (507 lines) and <code>test_integration.py</code> (1,112 lines) exceed 250 lines without top-of-file justification; pipeline views should be extracted or justified.</li><li><strong>02 Coding Practices §4</strong>: Rename <code>ghip</code> (<code>integration.py:393</code>) to <code>identity_provider</code> and <code>error()</code> (<code>integration.py:129</code>) to <code>render_installation_error()</code>.</li><li><strong>02 Coding Practices §5</strong>: Fix unguarded <code>safe_urlopen</code> (<code>integration.py:423</code>), unlogged <code>except Exception:</code> (<code>integration.py:428</code>), unguarded <code>get_user_info</code> (<code>integration.py:434</code>), and <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>integration.py:503</code>).</li><li><strong>02 Coding Practices §6</strong>: Fix <code>test_installation_not_found</code> (<code>test_integration.py:379-396</code>) and add missing boundary/advancer tests.</li><li><strong>03 Documentation §5</strong>: Inline comments explain step transitions (<code>integration.py:411,500</code>).</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security/Rollback</strong>: Fails closed on all unverified states; stateless change revertible without DB migrations.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1</strong>: Comment <code># OrganizationIntegration does not exist, but Integration does exist.</code> (<code>src/sentry/integrations/github/integration.py:492</code>) assumes the webhook always creates <code>Integration</code> with <code>metadata[&quot;sender&quot;][&quot;login&quot;]</code> before setup completes and that <code>sender</code> persists.<ul><li><em>Verification check before merge</em>: Add tests for <code>Integration.DoesNotExist</code> and <code>Integration</code> with <code>metadata={}</code> in <code>tests/sentry/integrations/github/test_integration.py</code>.</li></ul></li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Suite</strong>: Control-silo integration tests (<code>pytest tests/sentry/integrations/github/test_integration.py</code>) using <code>responses.activate</code>.</li><li><strong>Required Tests Before Merge</strong>:<ol><li>Parse dynamic <code>state</code> from the authorize redirect URL in <code>assert_setup_flow</code> and all setup tests; add <code>test_oauth_state_mismatch</code> rejecting static <code>9cae5e88803f35ed7970fc131e6e65d3</code>.</li><li>Fix <code>test_installation_not_found</code> (<code>test_integration.py:379-396</code>) to send valid <code>state</code> and assert <code>b&quot;The GitHub installation could not be found.&quot; in resp.content</code>.</li><li>Add tests for <code>Integration.DoesNotExist</code> ownership check and existing <code>Integration</code> with <code>metadata={}</code> (missing <code>&quot;sender&quot;</code>).</li><li>Add tests for missing <code>access_token</code>, <code>/user</code> HTTP 401/500, and connection failure in <code>OAuthLoginView</code>.</li><li>Add <code>PipelineAdvancerView</code> tests for <code>provider_id=&quot;github&quot;</code> + <code>setup_action=&quot;install&quot;</code> (302 to <code>integration-installation</code>) and <code>provider_id=&quot;vsts&quot;</code> + <code>setup_action=&quot;install&quot;</code> (302 to <code>&quot;/&quot;</code>).</li></ol></li></ul>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1</strong> -&gt; <code>test_basic_flow</code>, <code>test_oauth_state_mismatch</code> (<code>tests/sentry/integrations/github/test_integration.py:226-261</code>)</li><li><strong>FR-2</strong> -&gt; <code>test_oauth_state_mismatch</code>, <code>test_oauth_token_exchange_failure</code>, <code>test_oauth_user_info_failure</code>, <code>test_installation_not_found</code> (<code>test_integration.py:379-396</code>)</li><li><strong>FR-3</strong> -&gt; <code>test_github_user_mismatch</code> (<code>test_integration.py:399-455</code>), <code>test_missing_sender_metadata</code>, <code>test_unclaimed_installation_without_webhook</code>, <code>test_github_installed_on_another_org</code> (<code>317-377</code>), <code>test_github_prevent_install_until_pending_deletion_is_complete</code> (<code>680-746</code>)</li><li><strong>FR-4</strong> -&gt; <code>test_pipeline_advancer_github_direct_install</code></li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Telemetry</strong>: Add <code>metrics.incr(&quot;github.oauth_login.failure&quot;, tags={&quot;reason&quot;: ...})</code> and <code>metrics.incr(&quot;github.installation.failure&quot;, tags={&quot;reason&quot;: ...})</code>, plus structured <code>logger.warning</code> with operation and exception class.</li><li><strong>Alerts</strong>: Alert on &gt;0 unhandled 5xx on transaction <code>integration.github</code> (<code>src/sentry/web/frontend/organization_integration_setup.py:25</code>).</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Direct deploy; changing <code>get_pipeline_views()</code> alters <code>pipeline.signature</code>, invalidating in-flight GitHub setup sessions via <code>Pipeline.is_valid()</code> (<code>src/sentry/pipeline/base.py:146-152</code>) with <code>&quot;Invalid request.&quot;</code>.</li><li><strong>Rollback</strong>: <code>git revert 431c41d4507aa01d79be407f404b4ca6dac10b46</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new dependencies or version changes are introduced in this diff.</p>
+<h4>Executive Summary</h4>
+<p><strong>Verdict: DO NOT SHIP AS IS.</strong> All seven Chief Engineer objections and Chief Architect rulings stand. Before merge, the change must:</p>
+<ol><li>Replace <code>state = pipeline.signature</code> (<code>src/sentry/integrations/github/integration.py:402,412</code>) with per-session <code>secrets.token_hex()</code> in pipeline state, bind <code>request.subdomain</code>, and encode the authorize URL with <code>urlencode</code>.</li><li>Close the <code>Integration.DoesNotExist</code> bypass (<code>integration.py:480-482</code>) so an <code>installation_id</code> without a verified <code>Integration</code> record cannot link without ownership verification.</li><li>Guard <code>(integration.metadata.get(&quot;sender&quot;) or {}).get(&quot;login&quot;)</code> (<code>integration.py:503</code>) and preserve <code>&quot;sender&quot;</code> across <code>ensure_integration()</code> (<code>src/sentry/integrations/pipeline.py:32-42</code>).</li><li>Wrap <code>safe_urlopen</code> (<code>integration.py:423</code>) and <code>get_user_info</code> (<code>integration.py:434</code>) in boundary <code>try/except</code> blocks that log the operation and exception class, increment <code>github.oauth_login.failure</code> / <code>github.installation.failure</code> metrics, and return <code>error()</code>, while scoping <code>Integration.objects.get</code> by <code>provider=GitHubIntegrationProvider.key</code> (<code>integration.py:478,494</code>).</li><li>Restore <code>test_installation_not_found</code> (<code>tests/sentry/integrations/github/test_integration.py:379-396</code>) with a valid <code>state</code>, and add tests for state mismatch, missing <code>&quot;sender&quot;</code>, missing <code>Integration</code>, OAuth/HTTP failures, and <code>PipelineAdvancerView</code> (<code>setup_action=&quot;install&quot;</code>).</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 3 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 3</p>
+<p>Draft v2 takes in all seven Round 1 rulings. I checked its references against the code at 431c41d4, and these are correct:</p>
+<ul><li><code>webhook.py:201-210</code>: on <code>created</code>, the webhook stores <code>sender</code> in state and calls <code>ensure_integration</code>.</li><li><code>pipeline/base.py:132-133</code>: the signature is <code>md5_text(*pipe_ids)</code>, a hash of the view class names.</li><li><code>base.py:146-152</code>: <code>is_valid()</code> compares that signature.</li><li><code>oauth2.py:245-256</code>: <code>secrets.token_hex()</code> + <code>urlencode</code> + <code>bind_state(&quot;state&quot;)</code> / <code>bind_state(&quot;subdomain&quot;)</code>.</li><li><code>installation.py:44-45</code>: the <code>&quot;sender&quot; not in integration.metadata</code> guard.</li><li><code>pipeline_advancer.py:40-48</code>: <code>reverse(&quot;integration-installation&quot;, args=[provider_id, installation_id])</code>.</li><li>File sizes: 507 / 1,112 lines.</li></ul>
+<p>Three problems would change what gets built.</p>
+<ol><li><strong>FR-3 as written contradicts Journey 1 and the Privacy NFR. The draft has to pick one design.</strong><ul><li><strong>What the code does now:</strong> <code>assert_setup_flow</code> (<code>tests/sentry/integrations/github/test_integration.py:226-261</code>) never posts an installation webhook. A normal Sentry-started install therefore goes through <code>Integration.DoesNotExist → pipeline.next_step()</code> (<code>integration.py:480-481</code>). Later, <code>finish_pipeline</code> creates the <code>Integration</code> through <code>ensure_integration</code> (<code>src/sentry/integrations/pipeline.py:132</code>).</li><li><strong>If FR-3 means &quot;refuse until a webhook-created <code>Integration</code> exists&quot;:</strong> every new install fails whenever GitHub&#39;s redirect arrives before the webhook. That breaks Journey 1 and <code>test_basic_flow</code>. Nothing in this repo guarantees the webhook arrives first, so the draft can&#39;t assume it does.</li><li><strong>If FR-3 means &quot;verify via GitHub&#39;s user-to-server API&quot;:</strong> the check runs in <code>GitHubInstallation</code>, after the OAuth step. That step needs the OAuth <code>access_token</code>. The only place to keep the token between steps is pipeline state (Redis). That breaks the Privacy NFR (&quot;<code>access_token</code> MUST NOT be logged or persisted&quot;).</li><li><strong>The &quot;unless verified via…&quot; wording leaves the choice to the implementer.</strong> The tests for the two options are different, so FR-3 can&#39;t be tested as written.</li><li><strong>Required change:</strong> pick one design.<ul><li>Recommended: when the <code>installation_id</code> has no <code>Integration</code> row, send the user back through <code>OAuthLoginView</code> with <code>installation_id</code> already bound. Inside <code>OAuthLoginView</code>, while the token is still in memory, call <code>GET /user/installations</code> and confirm that <code>installation_id</code> is in the list. Then bind only <code>github_authenticated_user</code> plus a verified-ownership flag, and throw the token away. This satisfies Ruling 3 and keeps the NFR.</li><li>If the draft chooses to refuse instead, it must accept that the race fails legitimate installs and state that in Risks.</li></ul></li><li>Either way, state the decision once in FR-3 and the Rollout section.</li></ul></li><li><strong>&quot;Preserve <code>sender</code> in <code>ensure_integration()</code>&quot; changes a shared function outside the declared scope.</strong><ul><li><strong>Who else uses it:</strong> <code>ensure_integration</code> is called by every integration pipeline (<code>src/sentry/integrations/pipeline.py:132</code>), by Jira (<code>src/sentry/integrations/jira/webhooks/installed.py:41</code>) and by Bitbucket (<code>src/sentry/integrations/bitbucket/installed.py:29</code>).</li><li><strong>Why it conflicts with the draft:</strong> In Scope lists only the 3 diff files, and the Operator said not to invent scope. A metadata-merge change there would affect Jira, Bitbucket and every other provider, and the draft names no tests for that (Clean Blast Radius).</li><li><strong>A fix that stays inside GitHub:</strong> <code>build_integration</code> already copies <code>state[&quot;sender&quot;]</code> into metadata when it is present (<code>integration.py:376-377</code>). So in <code>GitHubInstallation.dispatch</code>, after the ownership check passes, call <code>pipeline.bind_state(&quot;sender&quot;, integration.metadata[&quot;sender&quot;])</code>. For the new-install path, bind the verified login from objection 1.</li><li><strong>Required change:</strong> remove <code>ensure_integration</code> from the remediation list and FR-3. Add a test asserting that <code>Integration.metadata[&quot;sender&quot;]</code> survives <code>finish_pipeline</code>.</li></ul></li><li><strong>The test plan doesn&#39;t name the existing tests that FR-3 and FR-1 will break.</strong><ul><li><strong>FR-3:</strong> <code>test_basic_flow</code>, <code>test_github_installed_on_another_org</code> (<code>317-377</code>) and <code>test_github_prevent_install_until_pending_deletion_is_complete</code> (<code>680-746</code>) all go through <code>assert_setup_flow</code>, which relies on the no-<code>Integration</code> path. Under either FR-3 design they have to either post a signed <code>installation</code> webhook first or stub <code>GET /user/installations</code>.</li><li><strong>FR-1:</strong> the <code>responses.calls[2]</code> index (<code>test_integration.py:257</code>) moves again once the OAuth calls change.</li><li><strong>Required change:</strong> add a Test Plan item that lists these tests and their new setup. Replace the positional <code>responses.calls[n]</code> check with a lookup by URL, so a reordering doesn&#39;t break it silently. Without this, &quot;full green suite&quot; can&#39;t be confirmed from the PRD.</li></ul></li></ol>
+<p>Notes (not objections):</p>
+<ul><li>The Executive Summary says &quot;six blocking defects&quot;; the closing summary and the Response say seven. Make them match.</li><li>The FR-4 negative case says <code>provider_id=&quot;vsts&quot;</code>. Any non-GitHub provider works; the redirect to <code>&quot;/&quot;</code> is at <code>pipeline_advancer.py:50-52</code>.</li><li>&quot;30s default in <code>src/sentry/http.py</code>&quot; is not verified; I did not open that file.</li></ul>
+<p>Not checked:</p>
+<ul><li>I ran no tests, linters or typechecks. The checkout is read-only, and I did not set up an environment.</li><li>I did not open <code>src/sentry/http.py</code> (timeout defaults), <code>src/sentry/identity/github/provider.py</code> beyond what earlier rounds cited, <code>organization_integration_setup.py</code>, or the <code>Integration</code> model&#39;s <code>unique_together</code>.</li><li>I can&#39;t confirm from this repo whether GitHub&#39;s <code>/user/installations</code> endpoint or its webhook-versus-redirect ordering behave as described.</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115015929-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (3): src/sentry/integrations/github/integration.py, src/sentry/web/frontend/pipeline_advancer.py, tests/sentry/integrations/github/test_integration.py</p>
+<pre><code class="lang-diff">diff --git a/src/sentry/integrations/github/integration.py b/src/sentry/integrations/github/integration.py
+index 2e157a08..fa535e4b 100644
+--- a/src/sentry/integrations/github/integration.py
++++ b/src/sentry/integrations/github/integration.py
+@@ -4,8 +4,10 @@ import logging
+ import re
+ from collections.abc import Collection, Mapping, Sequence
+ from typing import Any
++from urllib.parse import parse_qsl
+ 
+ from django.http import HttpResponse
++from django.urls import reverse
+ from django.utils.text import slugify
+ from django.utils.translation import gettext_lazy as _
+ from rest_framework.request import Request
+@@ -13,6 +15,8 @@ from rest_framework.request import Request
+ from sentry import features, options
+ from sentry.api.utils import generate_organization_url
+ from sentry.constants import ObjectStatus
++from sentry.http import safe_urlopen, safe_urlread
++from sentry.identity.github import GitHubIdentityProvider, get_user_info
+ from sentry.integrations import (
+     FeatureDescription,
+     IntegrationFeatures,
+@@ -35,6 +39,7 @@ from sentry.tasks.integrations import migrate_repo
+ from sentry.tasks.integrations.github.constants import RATE_LIMITED_MESSAGE
+ from sentry.tasks.integrations.link_all_repos import link_all_repos
+ from sentry.utils import metrics
++from sentry.utils.http import absolute_uri
+ from sentry.web.helpers import render_to_response
+ 
+ from .client import GitHubAppsClient, GitHubClientMixin
+@@ -108,6 +113,9 @@ API_ERRORS = {
+ ERR_INTEGRATION_EXISTS_ON_ANOTHER_ORG = _(
+     &quot;It seems that your GitHub account has been installed on another Sentry organization. Please uninstall and try again.&quot;
+ )
++ERR_INTEGRATION_INVALID_INSTALLATION_REQUEST = _(
++    &quot;We could not verify the authenticity of the installation request. We recommend restarting the installation process.&quot;
++)
+ ERR_INTEGRATION_PENDING_DELETION = _(
+     &quot;It seems that your Sentry organization has an installation pending deletion. Please wait ~15min for the uninstall to complete and try again.&quot;
+ )
+@@ -118,6 +126,32 @@ def build_repository_query(metadata: Mapping[str, Any], name: str, query: str) -
+     return f&quot;{account_type}:{name} {query}&quot;.encode()
+ 
+ 
++def error(
++    request,
++    org,
++    error_short=&quot;Invalid installation request.&quot;,
++    error_long=ERR_INTEGRATION_INVALID_INSTALLATION_REQUEST,
++):
++    return render_to_response(
++        &quot;sentry/integrations/github-integration-failed.html&quot;,
++        context={
++            &quot;error&quot;: error_long,
++            &quot;payload&quot;: {
++                &quot;success&quot;: False,
++                &quot;data&quot;: {&quot;error&quot;: _(error_short)},
++            },
++            &quot;document_origin&quot;: get_document_origin(org),
++        },
++        request=request,
++    )
++
++
++def get_document_origin(org) -&gt; str:
++    if org and features.has(&quot;organizations:customer-domains&quot;, org.organization):
++        return f&#39;&quot;{generate_organization_url(org.organization.slug)}&quot;&#39;
++    return &quot;document.origin&quot;
++
++
+ # Github App docs and list of available endpoints
+ # https://docs.github.com/en/rest/apps/installations
+ # https://docs.github.com/en/rest/overview/endpoints-available-for-github-apps
+@@ -307,7 +341,7 @@ class GitHubIntegrationProvider(IntegrationProvider):
+         )
+ 
+     def get_pipeline_views(self) -&gt; Sequence[PipelineView]:
+-        return [GitHubInstallation()]
++        return [OAuthLoginView(), GitHubInstallation()]
+ 
+     def get_installation_info(self, installation_id: str) -&gt; Mapping[str, Any]:
+         client = self.get_client()
+@@ -352,15 +386,72 @@ class GitHubIntegrationProvider(IntegrationProvider):
+         )
+ 
+ 
++class OAuthLoginView(PipelineView):
++    def dispatch(self, request: Request, pipeline) -&gt; HttpResponse:
++        self.determine_active_organization(request)
++
++        ghip = GitHubIdentityProvider()
++        github_client_id = ghip.get_oauth_client_id()
++        github_client_secret = ghip.get_oauth_client_secret()
++
++        installation_id = request.GET.get(&quot;installation_id&quot;)
++        if installation_id:
++            pipeline.bind_state(&quot;installation_id&quot;, installation_id)
++
++        if not request.GET.get(&quot;state&quot;):
++            state = pipeline.signature
++
++            redirect_uri = absolute_uri(
++                reverse(&quot;sentry-extension-setup&quot;, kwargs={&quot;provider_id&quot;: &quot;github&quot;})
++            )
++            return self.redirect(
++                f&quot;{ghip.get_oauth_authorize_url()}?client_id={github_client_id}&amp;state={state}&amp;redirect_uri={redirect_uri}&quot;
++            )
++
++        # At this point, we are past the GitHub &quot;authorize&quot; step
++        if request.GET.get(&quot;state&quot;) != pipeline.signature:
++            return error(request, self.active_organization)
++
++        # similar to OAuth2CallbackView.get_token_params
++        data = {
++            &quot;code&quot;: request.GET.get(&quot;code&quot;),
++            &quot;client_id&quot;: github_client_id,
++            &quot;client_secret&quot;: github_client_secret,
++        }
++
++        # similar to OAuth2CallbackView.exchange_token
++        req = safe_urlopen(url=ghip.get_oauth_access_token_url(), data=data)
++
++        try:
++            body = safe_urlread(req).decode(&quot;utf-8&quot;)
++            payload = dict(parse_qsl(body))
++        except Exception:
++            payload = {}
++
++        if &quot;access_token&quot; not in payload:
++            return error(request, self.active_organization)
++
++        authenticated_user_info = get_user_info(payload[&quot;access_token&quot;])
++        if &quot;login&quot; not in authenticated_user_info:
++            return error(request, self.active_organization)
++
++        pipeline.bind_state(&quot;github_authenticated_user&quot;, authenticated_user_info[&quot;login&quot;])
++        return pipeline.next_step()
++
++
+ class GitHubInstallation(PipelineView):
+     def get_app_url(self) -&gt; str:
+         name = options.get(&quot;github-app.name&quot;)
+         return f&quot;https://github.com/apps/{slugify(name)}&quot;
+ 
+     def dispatch(self, request: Request, pipeline: Pipeline) -&gt; HttpResponse:
+-        if &quot;installation_id&quot; not in request.GET:
++        installation_id = request.GET.get(
++            &quot;installation_id&quot;, pipeline.fetch_state(&quot;installation_id&quot;)
++        )
++        if installation_id is None:
+             return self.redirect(self.get_app_url())
+ 
++        pipeline.bind_state(&quot;installation_id&quot;, installation_id)
+         self.determine_active_organization(request)
+ 
+         integration_pending_deletion_exists = False
+@@ -374,57 +465,43 @@ class GitHubInstallation(PipelineView):
+             ).exists()
+ 
+         if integration_pending_deletion_exists:
+-            document_origin = &quot;document.origin&quot;
+-            if self.active_organization and features.has(
+-                &quot;organizations:customer-domains&quot;, self.active_organization.organization
+-            ):
+-                document_origin = (
+-                    f&#39;&quot;{generate_organization_url(self.active_organization.organization.slug)}&quot;&#39;
+-                )
+-            return render_to_response(
+-                &quot;sentry/integrations/github-integration-failed.html&quot;,
+-                context={
+-                    &quot;error&quot;: ERR_INTEGRATION_PENDING_DELETION,
+-                    &quot;payload&quot;: {
+-                        &quot;success&quot;: False,
+-                        &quot;data&quot;: {&quot;error&quot;: _(&quot;GitHub installation pending deletion.&quot;)},
+-                    },
+-                    &quot;document_origin&quot;: document_origin,
+-                },
+-                request=request,
++            return error(
++                request,
++                self.active_organization,
++                error_short=&quot;GitHub installation pending deletion.&quot;,
++                error_long=ERR_INTEGRATION_PENDING_DELETION,
+             )
+ 
+         try:
+             # We want to limit GitHub integrations to 1 organization
+             installations_exist = OrganizationIntegration.objects.filter(
+-                integration=Integration.objects.get(external_id=request.GET[&quot;installation_id&quot;])
++                integration=Integration.objects.get(external_id=installation_id)
+             ).exists()
+ 
+         except Integration.DoesNotExist:
+-            pipeline.bind_state(&quot;installation_id&quot;, request.GET[&quot;installation_id&quot;])
+             return pipeline.next_step()
+ 
+         if installations_exist:
+-            document_origin = &quot;document.origin&quot;
+-            if self.active_organization and features.has(
+-                &quot;organizations:customer-domains&quot;, self.active_organization.organization
+-            ):
+-                document_origin = (
+-                    f&#39;&quot;{generate_organization_url(self.active_organization.organization.slug)}&quot;&#39;
+-                )
+-            return render_to_response(
+-                &quot;sentry/integrations/github-integration-failed.html&quot;,
+-                context={
+-                    &quot;error&quot;: ERR_INTEGRATION_EXISTS_ON_ANOTHER_ORG,
+-                    &quot;payload&quot;: {
+-                        &quot;success&quot;: False,
+-                        &quot;data&quot;: {&quot;error&quot;: _(&quot;Github installed on another Sentry organization.&quot;)},
+-                    },
+-                    &quot;document_origin&quot;: document_origin,
+-                },
+-                request=request,
++            return error(
++                request,
++                self.active_organization,
++                error_short=&quot;Github installed on another Sentry organization.&quot;,
++                error_long=ERR_INTEGRATION_EXISTS_ON_ANOTHER_ORG,
+             )
+ 
+         # OrganizationIntegration does not exist, but Integration does exist.
+-        pipeline.bind_state(&quot;installation_id&quot;, request.GET[&quot;installation_id&quot;])
++        try:
++            integration = Integration.objects.get(
++                external_id=installation_id, status=ObjectStatus.ACTIVE
++            )
++        except Integration.DoesNotExist:
++            return error(request, self.active_organization)
++
++        # Check that the authenticated GitHub user is the same as who installed the app.
++        if (
++            pipeline.fetch_state(&quot;github_authenticated_user&quot;)
++            != integration.metadata[&quot;sender&quot;][&quot;login&quot;]
++        ):
++            return error(request, self.active_organization)
++
+         return pipeline.next_step()
+diff --git a/src/sentry/web/frontend/pipeline_advancer.py b/src/sentry/web/frontend/pipeline_advancer.py
+index 63183a4d..cfe97929 100644
+--- a/src/sentry/web/frontend/pipeline_advancer.py
++++ b/src/sentry/web/frontend/pipeline_advancer.py
+@@ -16,12 +16,6 @@ from sentry.web.frontend.base import BaseView
+ PIPELINE_CLASSES = [IntegrationPipeline, IdentityProviderPipeline]
+ 
+ 
+-# GitHub apps may be installed directly from GitHub, in which case
+-# they will redirect here *without* being in the pipeline. If that happens
+-# redirect to the integration install org picker.
+-FORWARD_INSTALL_FOR = [&quot;github&quot;]
+-
+-
+ from rest_framework.request import Request
+ 
+ 
+@@ -40,8 +34,11 @@ class PipelineAdvancerView(BaseView):
+             if pipeline:
+                 break
+ 
++        # GitHub apps may be installed directly from GitHub, in which case
++        # they will redirect here *without* being in the pipeline. If that happens
++        # redirect to the integration install org picker.
+         if (
+-            provider_id in FORWARD_INSTALL_FOR
++            provider_id == &quot;github&quot;
+             and request.GET.get(&quot;setup_action&quot;) == &quot;install&quot;
+             and pipeline is None
+         ):
+diff --git a/tests/sentry/integrations/github/test_integration.py b/tests/sentry/integrations/github/test_integration.py
+index c6417da8..895219d1 100644
+--- a/tests/sentry/integrations/github/test_integration.py
++++ b/tests/sentry/integrations/github/test_integration.py
+@@ -12,6 +12,7 @@ import responses
+ from django.urls import reverse
+ 
+ import sentry
++from fixtures.github import INSTALLATION_EVENT_EXAMPLE
+ from sentry.api.utils import generate_organization_url
+ from sentry.constants import ObjectStatus
+ from sentry.integrations.github import (
+@@ -32,6 +33,7 @@ from sentry.shared_integrations.exceptions import ApiError
+ from sentry.silo.base import SiloMode
+ from sentry.testutils.cases import IntegrationTestCase
+ from sentry.testutils.silo import assume_test_silo_mode, control_silo_test
++from sentry.utils import json
+ from sentry.utils.cache import cache
+ 
+ TREE_RESPONSES = {
+@@ -111,6 +113,15 @@ class GitHubIntegrationTest(IntegrationTestCase):
+         self.gh_org = &quot;Test-Organization&quot;
+         pp = 1
+ 
++        access_token = &quot;xxxxx-xxxxxxxxx-xxxxxxxxxx-xxxxxxxxxxxx&quot;
++        responses.add(
++            responses.POST,
++            &quot;https://github.com/login/oauth/access_token&quot;,
++            body=f&quot;access_token={access_token}&quot;,
++        )
++
++        responses.add(responses.GET, self.base_url + &quot;/user&quot;, json={&quot;login&quot;: &quot;octocat&quot;})
++
+         responses.add(
+             responses.POST,
+             self.base_url + f&quot;/app/installations/{self.installation_id}/access_tokens&quot;,
+@@ -218,6 +229,24 @@ class GitHubIntegrationTest(IntegrationTestCase):
+         redirect = urlparse(resp[&quot;Location&quot;])
+         assert redirect.scheme == &quot;https&quot;
+         assert redirect.netloc == &quot;github.com&quot;
++        assert redirect.path == &quot;/login/oauth/authorize&quot;
++        assert (
++            redirect.query
++            == &quot;client_id=github-client-id&amp;state=9cae5e88803f35ed7970fc131e6e65d3&amp;redirect_uri=http://testserver/extensions/github/setup/&quot;
++        )
++
++        resp = self.client.get(
++            &quot;{}?{}&quot;.format(
++                self.setup_path,
++                urlencode(
++                    {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;}
++                ),
++            )
++        )
++        assert resp.status_code == 302
++        redirect = urlparse(resp[&quot;Location&quot;])
++        assert redirect.scheme == &quot;https&quot;
++        assert redirect.netloc == &quot;github.com&quot;
+         assert redirect.path == &quot;/apps/sentry-test-app&quot;
+ 
+         # App installation ID is provided
+@@ -225,7 +254,7 @@ class GitHubIntegrationTest(IntegrationTestCase):
+             &quot;{}?{}&quot;.format(self.setup_path, urlencode({&quot;installation_id&quot;: self.installation_id}))
+         )
+ 
+-        auth_header = responses.calls[0].request.headers[&quot;Authorization&quot;]
++        auth_header = responses.calls[2].request.headers[&quot;Authorization&quot;]
+         assert auth_header == &quot;Bearer jwt_token_1&quot;
+ 
+         self.assertDialogSuccess(resp)
+@@ -303,8 +332,15 @@ class GitHubIntegrationTest(IntegrationTestCase):
+             ),
+             urlencode({&quot;installation_id&quot;: self.installation_id}),
+         )
++        self.setup_path_2 = &quot;{}?{}&quot;.format(
++            self.setup_path,
++            urlencode(
++                {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;}
++            ),
++        )
+         with self.feature({&quot;organizations:customer-domains&quot;: [self.organization_2.slug]}):
+             resp = self.client.get(self.init_path_2)
++            resp = self.client.get(self.setup_path_2)
+             self.assertTemplateUsed(resp, &quot;sentry/integrations/github-integration-failed.html&quot;)
+             assert (
+                 b&#39;{&quot;success&quot;:false,&quot;data&quot;:{&quot;error&quot;:&quot;Github installed on another Sentry organization.&quot;}}&#39;
+@@ -330,6 +366,8 @@ class GitHubIntegrationTest(IntegrationTestCase):
+ 
+         # Try again and should be successful
+         resp = self.client.get(self.init_path_2)
++        resp = self.client.get(self.setup_path_2)
++
+         self.assertDialogSuccess(resp)
+         integration = Integration.objects.get(external_id=self.installation_id)
+         assert integration.provider == &quot;github&quot;
+@@ -347,7 +385,73 @@ class GitHubIntegrationTest(IntegrationTestCase):
+         resp = self.client.get(
+             &quot;{}?{}&quot;.format(self.setup_path, urlencode({&quot;installation_id&quot;: self.installation_id}))
+         )
+-        assert b&quot;The GitHub installation could not be found.&quot; in resp.content
++        resp = self.client.get(
++            &quot;{}?{}&quot;.format(
++                self.setup_path,
++                urlencode(
++                    {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;ddd023d87a913d5226e2a882c4c4cc05&quot;}
++                ),
++            )
++        )
++        assert b&quot;Invalid installation request.&quot; in resp.content
++
++    @responses.activate
++    def test_github_user_mismatch(self):
++        self._stub_github()
++
++        # Emulate GitHub installation
++        init_path_1 = &quot;{}?{}&quot;.format(
++            reverse(
++                &quot;sentry-organization-integrations-setup&quot;,
++                kwargs={
++                    &quot;organization_slug&quot;: self.organization.slug,
++                    &quot;provider_id&quot;: self.provider.key,
++                },
++            ),
++            urlencode({&quot;installation_id&quot;: self.installation_id}),
++        )
++        self.client.get(init_path_1)
++
++        webhook_event = json.loads(INSTALLATION_EVENT_EXAMPLE)
++        webhook_event[&quot;installation&quot;][&quot;id&quot;] = self.installation_id
++        webhook_event[&quot;sender&quot;][&quot;login&quot;] = &quot;attacker&quot;
++        resp = self.client.post(
++            path=&quot;/extensions/github/webhook/&quot;,
++            data=json.dumps(webhook_event),
++            content_type=&quot;application/json&quot;,
++            HTTP_X_GITHUB_EVENT=&quot;installation&quot;,
++            HTTP_X_HUB_SIGNATURE=&quot;sha1=d184e6717f8bfbcc291ebc8c0756ee446c6c9486&quot;,
++            HTTP_X_GITHUB_DELIVERY=&quot;00000000-0000-4000-8000-1234567890ab&quot;,
++        )
++        assert resp.status_code == 204
++
++        # Validate the installation user
++        user_2 = self.create_user(&quot;foo@example.com&quot;)
++        org_2 = self.create_organization(name=&quot;Rowdy Tiger&quot;, owner=user_2)
++        self.login_as(user_2)
++        init_path_2 = &quot;{}?{}&quot;.format(
++            reverse(
++                &quot;sentry-organization-integrations-setup&quot;,
++                kwargs={
++                    &quot;organization_slug&quot;: org_2.slug,
++                    &quot;provider_id&quot;: self.provider.key,
++                },
++            ),
++            urlencode({&quot;installation_id&quot;: self.installation_id}),
++        )
++        setup_path_2 = &quot;{}?{}&quot;.format(
++            self.setup_path,
++            urlencode(
++                {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;}
++            ),
++        )
++        with self.feature({&quot;organizations:customer-domains&quot;: [org_2.slug]}):
++            resp = self.client.get(init_path_2)
++            resp = self.client.get(setup_path_2)
++            self.assertTemplateUsed(resp, &quot;sentry/integrations/github-integration-failed.html&quot;)
++            assert resp.status_code == 200
++            assert b&#39;window.opener.postMessage({&quot;success&quot;:false&#39; in resp.content
++            assert b&quot;Invalid installation request.&quot; in resp.content
+ 
+     @responses.activate
+     def test_disable_plugin_when_fully_migrated(self):
+@@ -594,6 +698,17 @@ class GitHubIntegrationTest(IntegrationTestCase):
+             resp = self.client.get(
+                 &quot;{}?{}&quot;.format(self.init_path, urlencode({&quot;installation_id&quot;: self.installation_id}))
+             )
++            resp = self.client.get(
++                &quot;{}?{}&quot;.format(
++                    self.setup_path,
++                    urlencode(
++                        {
++                            &quot;code&quot;: &quot;12345678901234567890&quot;,
++                            &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;,
++                        }
++                    ),
++                )
++            )
+ 
+         assert resp.status_code == 200
+         self.assertTemplateUsed(resp, &quot;sentry/integrations/github-integration-failed.html&quot;)
+@@ -615,6 +730,14 @@ class GitHubIntegrationTest(IntegrationTestCase):
+         resp = self.client.get(
+             &quot;{}?{}&quot;.format(self.init_path, urlencode({&quot;installation_id&quot;: self.installation_id}))
+         )
++        resp = self.client.get(
++            &quot;{}?{}&quot;.format(
++                self.setup_path,
++                urlencode(
++                    {&quot;code&quot;: &quot;12345678901234567890&quot;, &quot;state&quot;: &quot;9cae5e88803f35ed7970fc131e6e65d3&quot;}
++                ),
++            )
++        )
+         self.assertDialogSuccess(resp)
+         integration = Integration.objects.get(external_id=self.installation_id)
+         assert integration.provider == &quot;github&quot;</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 3</p>
+<p>Draft v2 takes in all seven Round 1 rulings. I checked its references against the code at 431c41d4, and these are correct:</p>
+<ul><li><code>webhook.py:201-210</code>: on <code>created</code>, the webhook stores <code>sender</code> in state and calls <code>ensure_integration</code>.</li><li><code>pipeline/base.py:132-133</code>: the signature is <code>md5_text(*pipe_ids)</code>, a hash of the view class names.</li><li><code>base.py:146-152</code>: <code>is_valid()</code> compares that signature.</li><li><code>oauth2.py:245-256</code>: <code>secrets.token_hex()</code> + <code>urlencode</code> + <code>bind_state(&quot;state&quot;)</code> / <code>bind_state(&quot;subdomain&quot;)</code>.</li><li><code>installation.py:44-45</code>: the <code>&quot;sender&quot; not in integration.metadata</code> guard.</li><li><code>pipeline_advancer.py:40-48</code>: <code>reverse(&quot;integration-installation&quot;, args=[provider_id, installation_id])</code>.</li><li>File sizes: 507 / 1,112 lines.</li></ul>
+<p>Three problems would change what gets built.</p>
+<ol><li><strong>FR-3 as written contradicts Journey 1 and the Privacy NFR. The draft has to pick one design.</strong><ul><li><strong>What the code does now:</strong> <code>assert_setup_flow</code> (<code>tests/sentry/integrations/github/test_integration.py:226-261</code>) never posts an installation webhook. A normal Sentry-started install therefore goes through <code>Integration.DoesNotExist → pipeline.next_step()</code> (<code>integration.py:480-481</code>). Later, <code>finish_pipeline</code> creates the <code>Integration</code> through <code>ensure_integration</code> (<code>src/sentry/integrations/pipeline.py:132</code>).</li><li><strong>If FR-3 means &quot;refuse until a webhook-created <code>Integration</code> exists&quot;:</strong> every new install fails whenever GitHub&#39;s redirect arrives before the webhook. That breaks Journey 1 and <code>test_basic_flow</code>. Nothing in this repo guarantees the webhook arrives first, so the draft can&#39;t assume it does.</li><li><strong>If FR-3 means &quot;verify via GitHub&#39;s user-to-server API&quot;:</strong> the check runs in <code>GitHubInstallation</code>, after the OAuth step. That step needs the OAuth <code>access_token</code>. The only place to keep the token between steps is pipeline state (Redis). That breaks the Privacy NFR (&quot;<code>access_token</code> MUST NOT be logged or persisted&quot;).</li><li><strong>The &quot;unless verified via…&quot; wording leaves the choice to the implementer.</strong> The tests for the two options are different, so FR-3 can&#39;t be tested as written.</li><li><strong>Required change:</strong> pick one design.<ul><li>Recommended: when the <code>installation_id</code> has no <code>Integration</code> row, send the user back through <code>OAuthLoginView</code> with <code>installation_id</code> already bound. Inside <code>OAuthLoginView</code>, while the token is still in memory, call <code>GET /user/installations</code> and confirm that <code>installation_id</code> is in the list. Then bind only <code>github_authenticated_user</code> plus a verified-ownership flag, and throw the token away. This satisfies Ruling 3 and keeps the NFR.</li><li>If the draft chooses to refuse instead, it must accept that the race fails legitimate installs and state that in Risks.</li></ul></li><li>Either way, state the decision once in FR-3 and the Rollout section.</li></ul></li><li><strong>&quot;Preserve <code>sender</code> in <code>ensure_integration()</code>&quot; changes a shared function outside the declared scope.</strong><ul><li><strong>Who else uses it:</strong> <code>ensure_integration</code> is called by every integration pipeline (<code>src/sentry/integrations/pipeline.py:132</code>), by Jira (<code>src/sentry/integrations/jira/webhooks/installed.py:41</code>) and by Bitbucket (<code>src/sentry/integrations/bitbucket/installed.py:29</code>).</li><li><strong>Why it conflicts with the draft:</strong> In Scope lists only the 3 diff files, and the Operator said not to invent scope. A metadata-merge change there would affect Jira, Bitbucket and every other provider, and the draft names no tests for that (Clean Blast Radius).</li><li><strong>A fix that stays inside GitHub:</strong> <code>build_integration</code> already copies <code>state[&quot;sender&quot;]</code> into metadata when it is present (<code>integration.py:376-377</code>). So in <code>GitHubInstallation.dispatch</code>, after the ownership check passes, call <code>pipeline.bind_state(&quot;sender&quot;, integration.metadata[&quot;sender&quot;])</code>. For the new-install path, bind the verified login from objection 1.</li><li><strong>Required change:</strong> remove <code>ensure_integration</code> from the remediation list and FR-3. Add a test asserting that <code>Integration.metadata[&quot;sender&quot;]</code> survives <code>finish_pipeline</code>.</li></ul></li><li><strong>The test plan doesn&#39;t name the existing tests that FR-3 and FR-1 will break.</strong><ul><li><strong>FR-3:</strong> <code>test_basic_flow</code>, <code>test_github_installed_on_another_org</code> (<code>317-377</code>) and <code>test_github_prevent_install_until_pending_deletion_is_complete</code> (<code>680-746</code>) all go through <code>assert_setup_flow</code>, which relies on the no-<code>Integration</code> path. Under either FR-3 design they have to either post a signed <code>installation</code> webhook first or stub <code>GET /user/installations</code>.</li><li><strong>FR-1:</strong> the <code>responses.calls[2]</code> index (<code>test_integration.py:257</code>) moves again once the OAuth calls change.</li><li><strong>Required change:</strong> add a Test Plan item that lists these tests and their new setup. Replace the positional <code>responses.calls[n]</code> check with a lookup by URL, so a reordering doesn&#39;t break it silently. Without this, &quot;full green suite&quot; can&#39;t be confirmed from the PRD.</li></ul></li></ol>
+<p>Notes (not objections):</p>
+<ul><li>The Executive Summary says &quot;six blocking defects&quot;; the closing summary and the Response say seven. Make them match.</li><li>The FR-4 negative case says <code>provider_id=&quot;vsts&quot;</code>. Any non-GitHub provider works; the redirect to <code>&quot;/&quot;</code> is at <code>pipeline_advancer.py:50-52</code>.</li><li>&quot;30s default in <code>src/sentry/http.py</code>&quot; is not verified; I did not open that file.</li></ul>
+<p>Not checked:</p>
+<ul><li>I ran no tests, linters or typechecks. The checkout is read-only, and I did not set up an environment.</li><li>I did not open <code>src/sentry/http.py</code> (timeout defaults), <code>src/sentry/identity/github/provider.py</code> beyond what earlier rounds cited, <code>organization_integration_setup.py</code>, or the <code>Integration</code> model&#39;s <code>unique_together</code>.</li><li>I can&#39;t confirm from this repo whether GitHub&#39;s <code>/user/installations</code> endpoint or its webhook-versus-redirect ordering behave as described.</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change prepends <code>OAuthLoginView</code> to <code>GitHubIntegrationProvider.get_pipeline_views()</code> (<code>src/sentry/integrations/github/integration.py:343-344,389-439</code>) to authenticate the installing user&#39;s GitHub login and verify it against <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>src/sentry/integrations/github/integration.py:500-505</code>), refactors error rendering into <code>error()</code> (<code>integration.py:129-152</code>), and inlines <code>FORWARD_INSTALL_FOR</code> in <code>PipelineAdvancerView</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-44</code>). As written, the diff contains six blocking defects (static OAuth <code>state</code>, unverified <code>Integration.DoesNotExist</code> bypass, unhandled <code>KeyError</code> on missing <code>&quot;sender&quot;</code>, unhandled HTTP errors, unscoped DB lookups, and broken/missing tests) and must not ship without the remediations specified below.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>When a user installs the Sentry GitHub App on GitHub, <code>InstallationEventWebhook</code> creates an active <code>Integration</code> storing <code>metadata[&quot;sender&quot;][&quot;login&quot;]</code> before an <code>OrganizationIntegration</code> exists (<code>src/sentry/integrations/github/webhook.py:201-210</code>). Previously, <code>GitHubInstallation.dispatch</code> (<code>src/sentry/integrations/github/integration.py:447-507</code>) did not verify the user&#39;s GitHub identity, letting an attacker who knew or guessed an <code>installation_id</code> bind another user&#39;s GitHub installation to the attacker&#39;s Sentry organization.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Prepending <code>OAuthLoginView</code> to <code>GitHubIntegrationProvider.get_pipeline_views()</code> (<code>src/sentry/integrations/github/integration.py:343-344</code>).</li><li>Authenticating the user via GitHub OAuth and binding <code>github_authenticated_user</code> in pipeline state (<code>src/sentry/integrations/github/integration.py:389-439</code>).</li><li>Enforcing installation ownership in <code>GitHubInstallation.dispatch</code> (<code>src/sentry/integrations/github/integration.py:475-507</code>).</li><li>Deduplicating failure responses via <code>error()</code> and <code>get_document_origin()</code> (<code>src/sentry/integrations/github/integration.py:129-152</code>).</li><li>Inlining <code>provider_id == &quot;github&quot;</code> in <code>PipelineAdvancerView.handle</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-44</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Persisting <code>Identity</code> rows for GitHub App installs (<code>src/sentry/integrations/github/integration.py:359-379</code>).</li><li>Modifying GitHub Enterprise installation flows (<code>src/sentry/integrations/github_enterprise/integration.py</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>Sentry-Initiated Install</strong>: Org admin initiates <code>/organizations/&lt;slug&gt;/integrations/github/setup/</code>, completes GitHub OAuth, installs the app on GitHub, and returns to <code>/extensions/github/setup/?installation_id=&lt;id&gt;</code> to link the verified installation (<code>tests/sentry/integrations/github/test_integration.py:226-261</code>).</li><li><strong>GitHub-Initiated External Install</strong>: User installs the app on GitHub, redirects via <code>PipelineAdvancerView</code> (<code>src/sentry/web/frontend/pipeline_advancer.py:40-48</code>) to the org picker, authenticates via GitHub OAuth, and links the installation only if their GitHub login matches <code>metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>tests/sentry/integrations/github/test_integration.py:399-455</code>).</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>Prioritization (WSJF)</strong>: High cost of delay (prevents cross-tenant GitHub installation hijacking) over small job size (3 files).</li><li><strong>North Star Metric</strong>: Blocked unauthorized claim rate measured via <code>metrics.incr(&quot;github.installation.failure&quot;, tags={&quot;reason&quot;: &quot;sender_mismatch&quot; | &quot;missing_integration&quot; | &quot;missing_sender&quot;})</code>.</li><li><strong>Guardrail Metric</strong>: Zero unhandled 5xx responses on <code>/extensions/github/setup/</code>, with handled OAuth failures tracked by <code>metrics.incr(&quot;github.oauth_login.failure&quot;, tags={&quot;reason&quot;: ...})</code>.</li><li><strong>Instrumentation</strong>: <code>sentry.utils.metrics.incr</code> counters plus <code>integrations.pipeline_step</code> (<code>src/sentry/integrations/pipeline.py:87-89</code>).</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ol><li><strong>Static OAuth <code>state</code> CSRF (<code>src/sentry/integrations/github/integration.py:402,412</code>)</strong>: <code>pipeline.signature</code> (<code>src/sentry/pipeline/base.py:132-133</code>) is a static MD5 across all sessions, and <code>redirect_uri</code> is unencoded (<code>integration.py:407</code>). <em>Mitigation</em>: Generate per-session <code>secrets.token_hex()</code>, bind <code>&quot;state&quot;</code> and <code>request.subdomain</code>, and use <code>urlencode</code> per <code>OAuth2LoginView</code> (<code>src/sentry/identity/oauth2.py:245-256</code>).</li><li><strong>Bypass on <code>Integration.DoesNotExist</code> (<code>src/sentry/integrations/github/integration.py:480-482</code>)</strong>: If no <code>Integration</code> row exists yet, <code>dispatch</code> skips the user check and calls <code>pipeline.next_step()</code>. <em>Mitigation</em>: Fail closed via <code>error()</code> until a webhook-created <code>Integration</code> exists or verify installation ownership via GitHub&#39;s user-to-server API.</li><li><strong><code>KeyError</code> on <code>metadata[&quot;sender&quot;]</code> (<code>src/sentry/integrations/github/integration.py:503</code>)</strong>: <code>build_integration()</code> omits <code>&quot;sender&quot;</code> when called from <code>finish_pipeline()</code> (<code>integration.py:376-377</code>), and <code>ensure_integration()</code> overwrites <code>metadata</code> (<code>src/sentry/integrations/pipeline.py:32-42</code>). <em>Mitigation</em>: Preserve <code>&quot;sender&quot;</code> in <code>ensure_integration()</code>, read <code>(integration.metadata.get(&quot;sender&quot;) or {}).get(&quot;login&quot;)</code> (cf. <code>src/sentry/integrations/github/installation.py:44-45</code>), and return <code>error()</code> if absent.</li><li><strong>Unhandled Upstream HTTP Errors (<code>src/sentry/integrations/github/integration.py:423,434</code>)</strong>: <code>safe_urlopen</code> and <code>get_user_info</code> (<code>src/sentry/identity/github/provider.py:16</code>) are unguarded, and <code>except Exception:</code> (<code>integration.py:428</code>) swallows errors without logging. <em>Mitigation</em>: Catch exceptions at both boundaries, log operation and exception class, increment failure metrics, and return <code>error()</code>.</li></ol>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li>One GitHub <code>Integration</code> links to at most one <code>OrganizationIntegration</code> (<code>src/sentry/integrations/github/integration.py:476-490</code>).</li><li><strong>Chief Architect Rulings 1–7</strong>: Adopted in full; the pipeline must fail closed on per-session <code>state</code>, missing <code>Integration</code>, missing <code>sender</code>, and upstream HTTP errors, with tests and named metrics covering every branch.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>431c41d4507aa01d79be407f404b4ca6dac10b46</code></li><li><strong>Modified Files</strong>: <code>src/sentry/integrations/github/integration.py</code>, <code>src/sentry/web/frontend/pipeline_advancer.py</code>, <code>tests/sentry/integrations/github/test_integration.py</code></li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (OAuth Redirect)</strong>: <code>GitHubIntegrationProvider.get_pipeline_views()</code> MUST return <code>[OAuthLoginView(), GitHubInstallation()]</code> (<code>src/sentry/integrations/github/integration.py:343-344</code>).<ul><li><em>Given</em> an active GitHub <code>IntegrationPipeline</code> without <code>state</code> in <code>request.GET</code>, <em>When</em> <code>OAuthLoginView.dispatch</code> executes, <em>Then</em> it MUST bind <code>installation_id</code> (if present), bind <code>state = secrets.token_hex()</code> and <code>request.subdomain</code> (if present), and redirect (HTTP 302) to <code>f&quot;{ghip.get_oauth_authorize_url()}?{urlencode(...)}&quot;</code>.</li></ul></li><li><strong>FR-2 (OAuth Callback &amp; Boundary Handling)</strong>: <code>OAuthLoginView.dispatch</code> MUST validate <code>state</code> and exchange <code>code</code> for the GitHub user login (<code>src/sentry/integrations/github/integration.py:412-439</code>).<ul><li><em>Given</em> <code>state</code> in <code>request.GET</code>, <em>When</em> <code>request.GET.get(&quot;state&quot;) != pipeline.fetch_state(&quot;state&quot;)</code>, or <code>safe_urlopen</code> / <code>safe_urlread</code> / <code>get_user_info</code> raises an exception or lacks <code>&quot;access_token&quot;</code> or <code>&quot;login&quot;</code>, <em>Then</em> it MUST log the operation and exception class, emit <code>metrics.incr(&quot;github.oauth_login.failure&quot;, tags={&quot;reason&quot;: &lt;reason&gt;})</code>, and return <code>error(request, self.active_organization)</code> (HTTP 200); otherwise it MUST bind <code>&quot;github_authenticated_user&quot;</code> and call <code>pipeline.next_step()</code>.</li></ul></li><li><strong>FR-3 (Fail-Closed Ownership Verification)</strong>: <code>GitHubInstallation.dispatch</code> MUST verify ownership before advancing (<code>src/sentry/integrations/github/integration.py:475-507</code>).<ul><li><em>Given</em> <code>installation_id</code> in <code>request.GET</code> or pipeline state, <em>When</em> querying <code>Integration</code> scoped by <code>provider=GitHubIntegrationProvider.key, external_id=installation_id</code>, <em>Then</em> if <code>Integration.DoesNotExist</code> (unless verified via GitHub user-to-server API), <code>status != ObjectStatus.ACTIVE</code>, <code>(integration.metadata.get(&quot;sender&quot;) or {}).get(&quot;login&quot;)</code> is missing, or <code>sender.login != pipeline.fetch_state(&quot;github_authenticated_user&quot;)</code>, it MUST emit <code>metrics.incr(&quot;github.installation.failure&quot;, tags={&quot;reason&quot;: &lt;reason&gt;})</code> and return <code>error(request, self.active_organization)</code>.</li></ul></li><li><strong>FR-4 (External Install Redirect)</strong>: <code>PipelineAdvancerView.handle</code> MUST redirect direct GitHub installs (<code>src/sentry/web/frontend/pipeline_advancer.py:40-48</code>).<ul><li><em>Given</em> <code>provider_id == &quot;github&quot;</code>, <code>request.GET.get(&quot;setup_action&quot;) == &quot;install&quot;</code>, and <code>pipeline is None</code>, <em>When</em> <code>PipelineAdvancerView.handle</code> runs, <em>Then</em> it MUST return HTTP 302 to <code>reverse(&quot;integration-installation&quot;, args=[&quot;github&quot;, installation_id])</code>.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Reliability</strong>: 0 unhandled 5xx responses on <code>OAuthLoginView</code> or <code>GitHubInstallation</code> across network timeouts (30s default in <code>src/sentry/http.py</code>), HTTP 4xx/5xx from GitHub, or missing <code>metadata[&quot;sender&quot;]</code>.</li><li><strong>Security</strong>: OAuth <code>state</code> MUST use &gt;=128-bit per-session entropy (<code>secrets.token_hex()</code>); <code>postMessage</code> origin MUST restrict to <code>generate_organization_url(org.organization.slug)</code> when <code>organizations:customer-domains</code> is enabled (<code>src/sentry/integrations/github/integration.py:149-152</code>).</li><li><strong>Privacy &amp; i18n</strong>: OAuth <code>access_token</code> MUST NOT be logged or persisted; only <code>login</code> is cached in Redis for <code>PIPELINE_STATE_TTL</code> (<code>src/sentry/pipeline/base.py:78</code>). All user-facing error strings MUST use <code>gettext_lazy</code> (<code>_</code>) (<code>integration.py:113-121,141</code>).</li><li><strong>Cost</strong>: 2 outbound HTTPS requests (<code>POST /login/oauth/access_token</code>, <code>GET /user</code>) per setup run.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Executes in <code>SiloMode.CONTROL</code> (<code>src/sentry/web/frontend/organization_integration_setup.py:17-18</code>, <code>tests/sentry/integrations/github/test_integration.py:84</code>).</li><li>Enforces <code>unique_together = ((&quot;provider&quot;, &quot;external_id&quot;),)</code> on <code>Integration</code> (<code>src/sentry/models/integrations/integration.py:70</code>).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>01 Architecture §1–§2</strong>: Scoped to <code>src/sentry/integrations/github/</code> and <code>src/sentry/web/frontend/pipeline_advancer.py</code>.</li><li><strong>02 Coding Practices §1.1 &amp; §2</strong>: Extracts <code>error()</code> and <code>get_document_origin()</code> (<code>integration.py:129-152</code>).</li><li><strong>02 Coding Practices §3</strong>: <code>integration.py</code> (507 lines) and <code>test_integration.py</code> (1,112 lines) exceed 250 lines without top-of-file justification; pipeline views should be extracted or justified.</li><li><strong>02 Coding Practices §4</strong>: Rename <code>ghip</code> (<code>integration.py:393</code>) to <code>identity_provider</code> and <code>error()</code> (<code>integration.py:129</code>) to <code>render_installation_error()</code>.</li><li><strong>02 Coding Practices §5</strong>: Fix unguarded <code>safe_urlopen</code> (<code>integration.py:423</code>), unlogged <code>except Exception:</code> (<code>integration.py:428</code>), unguarded <code>get_user_info</code> (<code>integration.py:434</code>), and <code>integration.metadata[&quot;sender&quot;][&quot;login&quot;]</code> (<code>integration.py:503</code>).</li><li><strong>02 Coding Practices §6</strong>: Fix <code>test_installation_not_found</code> (<code>test_integration.py:379-396</code>) and add missing boundary/advancer tests.</li><li><strong>03 Documentation §5</strong>: Inline comments explain step transitions (<code>integration.py:411,500</code>).</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security/Rollback</strong>: Fails closed on all unverified states; stateless change revertible without DB migrations.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1</strong>: Comment <code># OrganizationIntegration does not exist, but Integration does exist.</code> (<code>src/sentry/integrations/github/integration.py:492</code>) assumes the webhook always creates <code>Integration</code> with <code>metadata[&quot;sender&quot;][&quot;login&quot;]</code> before setup completes and that <code>sender</code> persists.<ul><li><em>Verification check before merge</em>: Add tests for <code>Integration.DoesNotExist</code> and <code>Integration</code> with <code>metadata={}</code> in <code>tests/sentry/integrations/github/test_integration.py</code>.</li></ul></li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Suite</strong>: Control-silo integration tests (<code>pytest tests/sentry/integrations/github/test_integration.py</code>) using <code>responses.activate</code>.</li><li><strong>Required Tests Before Merge</strong>:<ol><li>Parse dynamic <code>state</code> from the authorize redirect URL in <code>assert_setup_flow</code> and all setup tests; add <code>test_oauth_state_mismatch</code> rejecting static <code>9cae5e88803f35ed7970fc131e6e65d3</code>.</li><li>Fix <code>test_installation_not_found</code> (<code>test_integration.py:379-396</code>) to send valid <code>state</code> and assert <code>b&quot;The GitHub installation could not be found.&quot; in resp.content</code>.</li><li>Add tests for <code>Integration.DoesNotExist</code> ownership check and existing <code>Integration</code> with <code>metadata={}</code> (missing <code>&quot;sender&quot;</code>).</li><li>Add tests for missing <code>access_token</code>, <code>/user</code> HTTP 401/500, and connection failure in <code>OAuthLoginView</code>.</li><li>Add <code>PipelineAdvancerView</code> tests for <code>provider_id=&quot;github&quot;</code> + <code>setup_action=&quot;install&quot;</code> (302 to <code>integration-installation</code>) and <code>provider_id=&quot;vsts&quot;</code> + <code>setup_action=&quot;install&quot;</code> (302 to <code>&quot;/&quot;</code>).</li></ol></li></ul>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1</strong> -&gt; <code>test_basic_flow</code>, <code>test_oauth_state_mismatch</code> (<code>tests/sentry/integrations/github/test_integration.py:226-261</code>)</li><li><strong>FR-2</strong> -&gt; <code>test_oauth_state_mismatch</code>, <code>test_oauth_token_exchange_failure</code>, <code>test_oauth_user_info_failure</code>, <code>test_installation_not_found</code> (<code>test_integration.py:379-396</code>)</li><li><strong>FR-3</strong> -&gt; <code>test_github_user_mismatch</code> (<code>test_integration.py:399-455</code>), <code>test_missing_sender_metadata</code>, <code>test_unclaimed_installation_without_webhook</code>, <code>test_github_installed_on_another_org</code> (<code>317-377</code>), <code>test_github_prevent_install_until_pending_deletion_is_complete</code> (<code>680-746</code>)</li><li><strong>FR-4</strong> -&gt; <code>test_pipeline_advancer_github_direct_install</code></li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Telemetry</strong>: Add <code>metrics.incr(&quot;github.oauth_login.failure&quot;, tags={&quot;reason&quot;: ...})</code> and <code>metrics.incr(&quot;github.installation.failure&quot;, tags={&quot;reason&quot;: ...})</code>, plus structured <code>logger.warning</code> with operation and exception class.</li><li><strong>Alerts</strong>: Alert on &gt;0 unhandled 5xx on transaction <code>integration.github</code> (<code>src/sentry/web/frontend/organization_integration_setup.py:25</code>).</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Direct deploy; changing <code>get_pipeline_views()</code> alters <code>pipeline.signature</code>, invalidating in-flight GitHub setup sessions via <code>Pipeline.is_valid()</code> (<code>src/sentry/pipeline/base.py:146-152</code>) with <code>&quot;Invalid request.&quot;</code>.</li><li><strong>Rollback</strong>: <code>git revert 431c41d4507aa01d79be407f404b4ca6dac10b46</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new dependencies or version changes are introduced in this diff.</p>
+<h4>Executive Summary</h4>
+<p><strong>Verdict: DO NOT SHIP AS IS.</strong> All seven Chief Engineer objections and Chief Architect rulings stand. Before merge, the change must:</p>
+<ol><li>Replace <code>state = pipeline.signature</code> (<code>src/sentry/integrations/github/integration.py:402,412</code>) with per-session <code>secrets.token_hex()</code> in pipeline state, bind <code>request.subdomain</code>, and encode the authorize URL with <code>urlencode</code>.</li><li>Close the <code>Integration.DoesNotExist</code> bypass (<code>integration.py:480-482</code>) so an <code>installation_id</code> without a verified <code>Integration</code> record cannot link without ownership verification.</li><li>Guard <code>(integration.metadata.get(&quot;sender&quot;) or {}).get(&quot;login&quot;)</code> (<code>integration.py:503</code>) and preserve <code>&quot;sender&quot;</code> across <code>ensure_integration()</code> (<code>src/sentry/integrations/pipeline.py:32-42</code>).</li><li>Wrap <code>safe_urlopen</code> (<code>integration.py:423</code>) and <code>get_user_info</code> (<code>integration.py:434</code>) in boundary <code>try/except</code> blocks that log the operation and exception class, increment <code>github.oauth_login.failure</code> / <code>github.installation.failure</code> metrics, and return <code>error()</code>, while scoping <code>Integration.objects.get</code> by <code>provider=GitHubIntegrationProvider.key</code> (<code>integration.py:478,494</code>).</li><li>Restore <code>test_installation_not_found</code> (<code>tests/sentry/integrations/github/test_integration.py:379-396</code>) with a valid <code>state</code>, and add tests for state mismatch, missing <code>&quot;sender&quot;</code>, missing <code>Integration</code>, OAuth/HTTP failures, and <code>PipelineAdvancerView</code> (<code>setup_action=&quot;install&quot;</code>).</li></ol></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

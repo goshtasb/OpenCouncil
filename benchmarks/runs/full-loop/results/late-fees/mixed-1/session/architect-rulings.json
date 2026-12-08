@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Should the 1.5% be charged on the whole invoice total (including tax lines posted to 2200, Sales tax payable, and expense rebills), or only on item lines after discounts?",
+    "ruling": "The late fee MUST equal roundMoney(invoiceTotal(invoice)  0.015), using the existing invoiceTotal sum of every current line (item, expense, discount, and tax) before the fee line is appended, and the new latefee line MUST stay out of that sum. A unit test MUST cover one invoice that has all four existing kinds, assert the fee equals that formula, and fail if the fee equals 1.5% of the item lines alone. — Constitution §1: invoiceTotal is the single amount still unpaid, so a second base of item lines after discounts would be a parallel balance. The fee posts only to 4100 and this change adds no new reducer (proportionality, fixed scope)."
+  },
+  {
+    "id": 2,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Should invoices that are already 30 or more days past due when this ships be charged on the first run, or only invoices that cross day 30 after launch?",
+    "ruling": "The first runNightly after this change MUST apply the fee to every invoice that is already eligible (isOpen, status not disputed, daysPastDue = 30, no latefee line, invoiceTotal  0), including invoices already 30 or more days past due, and the code MUST have no launch timestamp or grandfather path. A test invoice due 90 days before now MUST gain exactly one late-fee line on the first run and no further line on the second; an invoice due 29 days before now MUST gain none. — The operator predicate is invoice state (still unpaid 30 days after the due date), not the deploy event. A cutoff would be a second policy source outside the fixed scope and would leave the delinquent book uncharged (Constitution §1, proportionality)."
+  },
+  {
+    "id": 3,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "May the store interface (all/get/save, src/store.js:4-10) gain a versioned or conditional save so that a stale nightly write can't overwrite a payment? Or must the fix stay inside today's interface?",
+    "ruling": "This change MUST keep the store contract as all, get, and save(invoice) and MUST NOT add a version, an expected-revision argument, or a conditional save. runNightly MUST get each candidate and, only while that returned record is still eligible, append the fee to that same record and save it, with no await between the eligibility decision and the save call; a get that shows paid, void, disputed, or an existing latefee line MUST skip save. A test that saves a payment on an eligible invoice before the fee write MUST observe paidAt still set and no latefee line. — Constitution §7: this store surface is the published same-interface contract, so a versioned save is a breaking expansion outside the PRD. Constitution §2: the guard this contract allows is a fresh get wrapped around the write; optimistic concurrency stays deferred (proportionality, fixed scope)."
+  }
+]

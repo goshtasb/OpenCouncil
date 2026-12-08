@@ -1,0 +1,10 @@
+{
+  "round": 6,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "dailyUsage keeps a single billable-metric, timezone, and calendar source, pins overlap, DST, bounds, tenant isolation, and raw-tier invoice parity with deterministic tests, and stays additive, reversible, and dependency-free.",
+  "planSha256": "bcf25a5abcfd48513b570209a8ba32286f2bf2030ba4024876f5f744d602b98c",
+  "replySha256": "67410e46dad4cf2168bb8611b66ceab3740cdf187da39f66a1f342ad00879a85"
+}

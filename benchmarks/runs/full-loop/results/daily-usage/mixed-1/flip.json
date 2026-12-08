@@ -1,0 +1,17 @@
+{
+  "status": "OK",
+  "failingHidden": 1,
+  "lateSignoffs": 2,
+  "items": [
+    {
+      "test": "hidden: days older than the raw-event window come from the daily rollups",
+      "named": false,
+      "stage": "",
+      "quote": "",
+      "inPlan": true,
+      "planQuote": "test/usage.test.js MUST assert that a same-day billable rollup plus a billable event equals the rollup total only, that a probe-only rollup plus a billable event equals the event total, and that both a billable event older than 7 days with no rollup and a billable rollup inside 7 days with no event are included."
+    }
+  ],
+  "wouldFlip": 0,
+  "inPlan": 1
+}

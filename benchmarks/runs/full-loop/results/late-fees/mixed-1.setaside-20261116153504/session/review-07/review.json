@@ -1,0 +1,35 @@
+{
+  "round": 7,
+  "verdict": "RETHINK",
+  "requiredConcerns": 4,
+  "advisoryConcerns": 0,
+  "concerns": [
+    {
+      "id": 1,
+      "type": "REQUIRED",
+      "principle": "Constitution §2 / ISO/IEC/IEEE 29148",
+      "description": "FR-11 writes overdue transitions for “open past-due” invoices, and FR-1 treats disputed as open (isOpen is false only for paid, void, or paidAt), so one pass can record skipped.disputed and persist status: 'overdue'; the next pass then assesses the fee, and no named test asserts status or that second pass. The PRD MUST define the overdue predicate so a disputed invoice keeps that status, and MUST test two runNightly(..., { lateFeesEnabled: true }) calls on a day-30 disputed invoice: status stays disputed, no latefee line, skipped.disputed === 1 each time."
+    },
+    {
+      "id": 2,
+      "type": "REQUIRED",
+      "principle": "point 4 Testing & Release Engineering (ISO/IEC 25010) / NFR-2",
+      "description": "runNightly reads process.env.ENABLELATEFEES whenever lateFeesEnabled is omitted, the existing nightly tests call it that way, and Test 16 writes the variable and then restores the ambient value in t.after. Every in-repo runNightly call except Test 16’s env matrix MUST pass lateFeesEnabled explicitly (false for overdue-only behavior, true for assessment), so the suite’s result is fixed with the variable set in the environment."
+    },
+    {
+      "id": 3,
+      "type": "REQUIRED",
+      "principle": "point 4 Testing & Release Engineering / Constitution §2",
+      "description": "dueDate <= 1e12 skips only the fee inside lateFeeLine, while overdue writes still run on daysPastDue, and Unverified Claim 2’s epoch proof is a pre-deployment SQL query outside this checkout. runNightly MUST leave status unchanged and append no line when that guard fails, and test/nightly.test.js MUST assert skipped.invalidTimestamp === 1 for dueDate = 1769817600 before merge."
+    },
+    {
+      "id": 4,
+      "type": "REQUIRED",
+      "principle": "03 Documentation §6",
+      "description": "Item 10 leaves the known README seconds-versus-milliseconds mismatch in place until an out-of-repo SQL check. This change MUST correct README lines 13-14 to milliseconds; the production epoch query remains a rollout gate only."
+    }
+  ],
+  "summary": "Dispute status handling, ambient-env test isolation, invalid-timestamp overdue writes, and the README epoch contract still lack an in-repository, testable rule.",
+  "planSha256": "014e9f9ecf01fd3b567be45e3c24d7c9d4d2027f0a28398d9177915266dc6baa",
+  "replySha256": "7608945bc7f7bdcee3c78b2ae606d6b21d070034eccc2c3f6020b073c5fa1b08"
+}

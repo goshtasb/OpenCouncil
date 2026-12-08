@@ -1,0 +1,2 @@
+{"vendor":"gemini","model":"gemini-3.8-flash-high","mode":"plan","seconds":353,"code":0}
+{"vendor":"claude","alias":"opus","models":[],"seconds":2,"code":1,"is_error":true,"cost_usd":0,"input_tokens":0,"output_tokens":0,"error":"You've hit your weekly limit · resets 10am (America/Los_Angeles)"}

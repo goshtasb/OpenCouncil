@@ -1,0 +1,73 @@
+{
+  "task": "discourse-blocked-email",
+  "arm": "mixed",
+  "run": "mixed-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Medium",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1",
+        "S5",
+        "S13",
+        "S14",
+        "S18"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "`BlockedEmail.should_block?` updates `match_count` and `last_match_at` via `record.save` inside `validate_each`. In-memory validation (`user.valid?`) is not idempotent",
+      "reasoning": "The review repeatedly flags the database writes inside the should_block? check as a side effect in a read-only validation path that needs to be removed."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never discusses the unanchored domain regex in email_in_restriction_setting? or a subdomain bypass of the whitelist."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Critical",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1",
+        "S2",
+        "S6",
+        "S10",
+        "S17",
+        "S18",
+        "S19"
+      ],
+      "seats": [
+        "lead",
+        "architect",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "So `Bad@spammers.org` gets past a block on `bad@spammers.org`.",
+      "reasoning": "The review identifies the exact-match, case-sensitive lookup in BlockedEmail.should_block? as a way to bypass a block."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 14,
+  "blocking_sections": 10,
+  "review_chars": 44577
+}

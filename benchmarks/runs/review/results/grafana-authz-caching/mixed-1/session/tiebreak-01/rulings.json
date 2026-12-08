@@ -1,0 +1,38 @@
+{
+  "round": 1,
+  "expectedObjections": 6,
+  "rulingsCount": 6,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "The case at pkg/services/authz/rbac/servicetest.go:973-996 seeds dashboards:uid:dash1 as false, so a deny is already fixed before the denial short-circuit and the test does not lock that short-circuit (S-02 Coding Practices §6; Rulings Must Be Checkable). Delete that case when permDenialCache is removed, and replace it with the zero-store assertion in ruling 2."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "A warm permCache that does not grant still calls getIdentityPermissions and runs SQL, while a cached allow returns immediately, so this change refreshes only denials and turns N distinct denials into N queries (Outcome-Wrapped Guards; Google SRE load isolation). The permission map is authoritative for its TTL: a missing scope returns Allowed: false with fakeStore.calls delta 0, and \"Fallback to the database on outdated cache\" is inverted or deleted."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "userPermDenialCacheKey joins caller-controlled name and parent with  under the same .perm prefix as the permission key, so two different pairs share one entry for shortCacheTTL and the result is a false denial (ISO/IEC 25010 functional correctness; Constitution: Single Source of Truth). Remove permDenialCache; the draft must describe that failure as a false denial, and a second cache that can disagree with the permission map is a parallel source of truth (Root-Cause Closures)."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "sf.Do is still present, a non-grant that then reads the store is a miss, grant invisibility was already bounded by shortCacheTTL, the denial key uses raw checkReq.UserUID, and FlagAuthZServerCache is absent from this diff (Evidence Over Rhetoric; Verifiable Telemetry). Drop FR-3 and TP-4, define cachehit as true only when that decision made no store call and label render-service separately, name the canonical UID any remaining key uses, and remove the flag from rollout."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "The p99 limits and the zero-allocation budget name no benchmark, so a reviewer cannot verify them (Rulings Must Be Checkable; Google SRE SLI practice). Add BenchmarkServiceCheck run with -benchmem and a numeric threshold, or delete those NFR lines."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "ProvideAuthZClient installs NoopCache, and authlib's treatment of cache.ErrNotFound is outside this checkout, so that miss-versus-error contract stays unverified (Evidence Over Rhetoric; Outcome-Wrapped Guards). Add var  cache.Cache = (NoopCache)(nil) and a test that two identical in-process Check calls both reach the server; a client-cache hit or a hard error on ErrNotFound fails that test."
+    }
+  ],
+  "summary": "Do not ship as is: the warm permission map is the sole cache authority, a missing scope denies with no store call, the denial cache and the fallthrough-on-deny test are removed, and the draft's pre-declared Architect ruling is void until these corrections and the NoopCache test are in the draft."
+}

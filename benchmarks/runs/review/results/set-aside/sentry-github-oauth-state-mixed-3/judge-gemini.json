@@ -1,0 +1,72 @@
+{
+  "task": "sentry-github-oauth-state",
+  "arm": "mixed",
+  "run": "mixed-3",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never claims that a missing github_authenticated_user state causes a null reference error, only noting in S19 and S20 that both sides of the ID comparison must be non-None so two absent values do not compare equal."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1",
+        "S5",
+        "S19",
+        "S20",
+        "S22"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "**The OAuth `state` provides no CSRF protection.** `integration.py:402,412` uses `pipeline.signature` as the state.",
+      "reasoning": "These sections identify that OAuthLoginView uses the static pipeline.signature as the OAuth state parameter instead of generating and binding a per-request random token."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S6",
+        "S19",
+        "S20",
+        "S23"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "when an Integration still exists but its `OrganizationIntegration` has been deleted, `integration.metadata[\"sender\"][\"login\"]` at `integration.py:503` raises a `KeyError`, which surfaces as a 500.",
+      "reasoning": "These sections point out that accessing integration.metadata[\"sender\"][\"login\"] without guarding for a missing \"sender\" key raises a KeyError when sender metadata was not populated."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 13,
+  "blocking_sections": 12,
+  "review_chars": 56971
+}

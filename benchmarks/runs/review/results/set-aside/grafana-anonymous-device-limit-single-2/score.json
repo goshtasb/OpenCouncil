@@ -1,0 +1,94 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "counts and then inserts as two separate statements with no lock or transaction, so devices tagging at the same time can all pass the check",
+      "reasoning": "The review raises the same count-then-insert race that lets concurrent devices exceed the limit."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S6"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "Tagging used to run in a background goroutine. Now every cache miss blocks the anonymous auth request",
+      "reasoning": "The review flags the change from asynchronous, non-blocking tagging to tagging that blocks anonymous authentication as a risk."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [
+        "S7"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "`updateDevice` treats 0 rows affected as `ErrDeviceLimitReached`",
+      "reasoning": "The review flags that zero affected rows is wrongly mapped to the limit error in updateDevice, though its example cause differs."
+    },
+    "g4": {
+      "found": true,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S8"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "It uses a window based on `device.UpdatedAt` (`database.go:80-81`), while `CountDevices` uses `time.Now()`",
+      "reasoning": "The review points out the same inconsistency between the window based on device.UpdatedAt and the one based on time.Now."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`tagDeviceUI` writes the device's cache key into `localCache` before it calls `CreateOrUpdateDevice`",
+      "reasoning": "The review raises the same problem: the cache is set before the call, which lets the device bypass the limit for 29 minutes."
+    }
+  },
+  "core_found": 5,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 5,
+  "all_total": 5,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 13,
+  "blocking_sections": 4,
+  "review_chars": 6266
+}

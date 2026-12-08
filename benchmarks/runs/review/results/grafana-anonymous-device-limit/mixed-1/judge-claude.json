@@ -1,0 +1,97 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "mixed",
+  "run": "mixed-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S10",
+        "S14",
+        "S19",
+        "S24",
+        "S25",
+        "S29"
+      ],
+      "seats": [
+        "lead",
+        "architect",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "N new devices arriving at the same time can all read `count < limit` and all insert.",
+      "reasoning": "The review explicitly flags the count-then-insert TOCTOU race and requires a transaction plus a database lock."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review criticises synchronous tagging only for latency and endorses failing auth at the limit, so it never raises the loss of non-blocking anonymous auth as a problem."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "A non-objection note mentions the 'not found means limit reached' reliance, but the review never says that mapping zero rows to ErrDeviceLimitReached is wrong."
+    },
+    "g4": {
+      "found": false,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review asks for a single captured UTC now in the redesign, but it never identifies that using device.UpdatedAt as the time bound is inconsistent."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S5",
+        "S24",
+        "S25",
+        "S26"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "calls `a.localCache.SetDefault(key, …)` before `CreateOrUpdateDevice` runs",
+      "reasoning": "The review identifies the premature cache write that lets a rejected device bypass the limit for 29 minutes."
+    }
+  },
+  "core_found": 2,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 2,
+  "all_total": 5,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 15,
+  "blocking_sections": 16,
+  "review_chars": 57015
+}

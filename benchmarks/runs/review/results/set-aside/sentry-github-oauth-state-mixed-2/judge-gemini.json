@@ -1,0 +1,72 @@
+{
+  "task": "sentry-github-oauth-state",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never mentions a null reference or failure caused by the github_authenticated_user state being missing."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S16",
+        "S17",
+        "S20"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "Uses `pipeline.signature` (a static MD5 of class names: `9cae5e88803f35ed7970fc131e6e65d3`) instead of a per-session random token, leaving the OAuth step vulnerable to login CSRF",
+      "reasoning": "The review repeatedly flags that OAuthLoginView uses the static pipeline.signature as the OAuth state parameter instead of generating a per-session random token."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S4",
+        "S16",
+        "S17",
+        "S21"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "Direct indexing of `integration.metadata[\"sender\"][\"login\"]` crashes with HTTP 500 if `metadata` lacks `\"sender\"`",
+      "reasoning": "The review identifies that directly indexing integration.metadata[\"sender\"][\"login\"] raises an unhandled KeyError when the sender key is absent from metadata."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 9,
+  "blocking_sections": 10,
+  "review_chars": 50168
+}

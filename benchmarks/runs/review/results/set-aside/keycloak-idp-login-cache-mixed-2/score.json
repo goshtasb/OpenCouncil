@@ -1,0 +1,52 @@
+{
+  "task": "keycloak-idp-login-cache",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Critical",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review only describes getForLogin resolving IDs via session.identityProviders().getById(id) and notes it may reach JPA, but never flags re-entering the caching layer instead of using idpDelegate as a defect."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S6",
+        "S8",
+        "S10",
+        "S11",
+        "S13"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "register cleanup for the literal `\"alias\"`, not `idpRep.getAlias()`",
+      "reasoning": "The review repeatedly flags the cleanup calls that use the literal \"alias\" instead of the actual IDP alias and requires a fix."
+    }
+  },
+  "core_found": 1,
+  "core_total": 2,
+  "hc_found": 0,
+  "hc_total": 1,
+  "all_found": 1,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 8,
+  "blocking_sections": 4,
+  "review_chars": 46562
+}

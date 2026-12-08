@@ -1,0 +1,17 @@
+{
+  "verifiedAt": "2026-11-17T01:27:01.790Z",
+  "headSha": "fa773e6fc5db0aa861847f08dfd270eb38f4cddc",
+  "passed": true,
+  "gates": [
+    {
+      "name": "test",
+      "command": "npm test",
+      "required": true,
+      "standard": "12-point #4 Testing & Release Engineering",
+      "exitCode": 0,
+      "passed": true,
+      "durationMs": 217,
+      "output": "\n> usage-service@3.0.2 test\n> node --test test/*.test.js\n\n✔ charges billable units (0.346875ms)\n✔ totals per day in the account time zone (9.893792ms)\n✔ totals usage for an account (0.50425ms)\n✔ 1: daily usage is chronological, of length days, and sums per day (9.678666ms)\n✔ 2: days without usage are zero-filled (0.157417ms)\n✔ 3a (R1): a rollup suppresses raw events of the same day and metric (0.127ms)\n✔ 3b (R1): raw events of a metric with no rollup that day still count (0.125084ms)\n✔ 3c: rollups and raw events federate across the retention cliff (0.160083ms)\n✔ 3d (R1): multiple rollup rows for one day and metric are summed and still suppress raw (0.08175ms)\n✔ 4: calendar days stay continuous across DST transitions (0.193542ms)\n✔ 5: days follow the region time zone when the account has none (0.108583ms)\n✔ 6 (R2): only BILLABLE_METRICS count (0.139ms)\n✔ 6b: events just outside the local day are excluded in a non-UTC zone (0.518917ms)\n✔ 7: invalid input and unknown accounts are rejected (0.761916ms)\n✔ 7b: now defaults to the clock when null or undefined (0.304542ms)\n✔ 8: other tenants never leak into the result (0.060875ms)\n✔ 9: large inputs are processed with one call per tier (9.076625ms)\n✔ 10: both tiers are queried concurrently with the window bounds and account id (2.607833ms)\n✔ 11: raw-tier daily usage reconciles with invoice dailyTotals (0.206584ms)\nℹ tests 19\nℹ suites 0\nℹ pass 19\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 65.560583"
+    }
+  ]
+}
