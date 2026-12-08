@@ -37,7 +37,7 @@ seats:
 
   chief_architect:
     provider: "grok-cli"
-    model: "grok-4.6-build"         # the id `grok` serves; plain grok-4.6 is a different id
+    model: "grok-4.6"               # listed by `grok models`; the CLI serves grok-4.6-build
     persona: ".council/personas/chief-architect.md"
 
 # Harness Verification Gates

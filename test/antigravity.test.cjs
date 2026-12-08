@@ -66,14 +66,14 @@ test('the Antigravity default is a model current agy offers, everywhere it is wr
   assert.equal(ANTIGRAVITY_DEFAULT_MODEL, 'gemini-4-neon-high');
   assert.equal(lib.DEFAULT_MODELS.antigravity, ANTIGRAVITY_DEFAULT_MODEL);
   assert.equal(lib.DEFAULT_CONFIG.seats.lead_pm.model, ANTIGRAVITY_DEFAULT_MODEL);
-  assert.equal(lib.DEFAULT_MODELS['grok-cli'], 'grok-4.6-build');
-  assert.equal(lib.DEFAULT_CONFIG.seats.chief_architect.model, 'grok-4.6-build');
+  assert.equal(lib.DEFAULT_MODELS['grok-cli'], 'grok-4.6');
+  assert.equal(lib.DEFAULT_CONFIG.seats.chief_architect.model, 'grok-4.6');
   assert.equal(lib.DEFAULT_MODELS['claude-code'], 'opus');
   const template = yaml.load(fs.readFileSync(path.join(__dirname, '..', 'templates', '.council', 'config.yml'), 'utf8'));
   assert.equal(template.seats.lead_pm.provider, 'antigravity');
   assert.equal(template.seats.lead_pm.model, ANTIGRAVITY_DEFAULT_MODEL);
   assert.equal(template.seats.chief_engineer.model, 'opus');
-  assert.equal(template.seats.chief_architect.model, 'grok-4.6-build');
+  assert.equal(template.seats.chief_architect.model, 'grok-4.6');
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   assert.match(readme, /gemini-4-neon-high/);
   assert.match(readme, /grok-4\.6-build/);

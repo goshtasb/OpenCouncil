@@ -382,7 +382,7 @@ test('council doctor with no project config checks every seat CLI and says who a
   assert.match(r.stdout, /installed CLIs can hold/);
   assert.match(r.stdout, /harness state, not seat config/);
   assert.doesNotMatch(r.stdout, /built-in defaults/);
-  assert.match(r.stdout, /\| Seat \| CLI version \| Configured model \| Confirmed model \| Status \|/);
+  assert.match(r.stdout, /\| Seat \| CLI version \| Configured model \| Served model \| Status \|/);
   assert.match(r.stdout, /opus/);
   assert.match(r.stdout, /confirmed/);
   assert.match(r.stdout, /A review here would seat Claude only \(single vendor\): Lead PM sonnet, Chief Engineer opus, Chief Architect sonnet\./);

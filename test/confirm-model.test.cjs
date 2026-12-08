@@ -38,7 +38,8 @@ test('a seat is confirmed only when the CLI lists that exact model and the probe
   assert.equal(rows[0].confirmedModel, 'gemini-4-neon');
   assert.equal(rows[1].confirmedModel, 'claude-opus-4-5');
   assert.equal(rows[2].confirmedModel, 'grok-4.6');
-  assert.match(lib.formatSeatTable(rows), /\| Lead PM \| agy 1\.5\.5 \| gemini-4-neon \| gemini-4-neon \| confirmed \|/);
+  assert.equal(rows[0].servedModel, '');
+  assert.match(lib.formatSeatTable(rows), /\| Lead PM \| agy 1\.5\.5 \| gemini-4-neon \| — \| confirmed \|/);
   assert.equal(calls.some(c => c.includes('gemini-4-argon-high')), false);
 });
 
@@ -81,6 +82,7 @@ test('a served model that is not the configured id is a mismatch, including a Cl
   assert.equal(lib.judgeIdentity('opus', 'claude-opus-5-5', ['Opus', 'Fable', 'Sonnet', 'Haiku', '3s']).confirmedModel, 'claude-opus-5-5');
   assert.equal(lib.judgeIdentity('Opus', 'claude-opus-5-5', ['Opus']).confirmedModel, 'claude-opus-5-5');
   assert.equal(lib.judgeIdentity('grok-4.6', 'grok-4.6-build', ['grok-4.6', 'grok-4.6-build']).ok, false);
+  assert.equal(lib.judgeIdentity('grok-4.6', 'grok-4.6-build', ['grok-4.6'], 'grok-cli').confirmedModel, 'grok-4.6-build');
   assert.equal(lib.judgeIdentity('gemini-4-neon', null, ['gemini-4-neon-high', 'gemini-4-neon-xhigh']).ok, false);
   assert.equal(lib.judgeIdentity('gemini-4-neon-high', null, ['gemini-4-neon-high']).ok, true);
   assert.equal(lib.judgeIdentity('Gemini-4-Neon-High', 'gemini-4-neon-high', ['gemini-4-neon-high']).ok, true);
@@ -98,13 +100,13 @@ test('Claude listing Opus matches the alias opus, and the probe may serve claude
   assert.equal(calls.some(c => c.includes('--model') && c.includes('opus')), true);
 });
 
-test('a longer id is not the configured id: grok-4.6 is not grok-4.6-build, and the bare neon id is not neon-high', async () => {
+test('grok lists grok-4.6 and serves grok-4.6-build; only that suffix confirms, and only for the Grok seat', async () => {
   const { exec, calls } = execOf({
     'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
     'agy models': { stdout: 'gemini-4-neon-high\ngemini-4-neon-xhigh\ngemini-4-neon-medium\ngemini-4-neon-low\n', stderr: '', exitCode: 0 },
     'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 },
     'grok --version': { stdout: 'grok 1.0.60\n', stderr: '', exitCode: 0 },
-    'grok models': { stdout: 'grok-4.6\ngrok-4.6-build\n', stderr: '', exitCode: 0 },
+    'grok models': { stdout: 'Default\ngrok-4.7\ngrok-4.7-build-fast\ngrok-4.6\ngrok-4.5\n', stderr: '', exitCode: 0 },
     'grok probe': { stdout: JSON.stringify({ text: 'PONG', model: 'grok-4.6-build' }), stderr: '', exitCode: 0 }
   });
   const rows = await lib.confirmSeats([
@@ -112,15 +114,20 @@ test('a longer id is not the configured id: grok-4.6 is not grok-4.6-build, and 
     { name: 'Chief Architect', provider: 'grok-cli', model: 'grok-4.6' }
   ], { exec, cwd: '/tmp' });
   assert.match(rows[0].reason, /does not offer "gemini-4-neon"/);
-  assert.match(rows[1].reason, /served "grok-4.6-build"/);
+  assert.equal(rows[1].status, 'confirmed');
+  assert.equal(rows[1].configuredModel, 'grok-4.6');
+  assert.equal(rows[1].confirmedModel, 'grok-4.6-build');
+  assert.equal(rows[1].servedModel, 'grok-4.6-build');
+  assert.match(lib.formatSeatTable(rows), /\| Chief Architect \| grok 1\.0\.60 \| grok-4\.6 \| grok-4\.6-build \| confirmed \|/);
   assert.equal(calls.some(c => c[0] === 'agy' && c.includes('--model')), false);
-  const fixed = await lib.confirmSeats([
-    { name: 'Lead PM', provider: 'antigravity', model: 'gemini-4-neon-high' },
+  const unlisted = await lib.confirmSeats([
     { name: 'Chief Architect', provider: 'grok-cli', model: 'grok-4.6-build' }
   ], { exec, cwd: '/tmp' });
-  assert.deepEqual(fixed.map(r => r.status), ['confirmed', 'confirmed']);
-  assert.equal(fixed[0].confirmedModel, 'gemini-4-neon-high');
-  assert.equal(fixed[1].confirmedModel, 'grok-4.6-build');
+  assert.match(unlisted[0].reason, /does not offer "grok-4.6-build"/);
+  assert.equal(lib.judgeIdentity('grok-4.6', 'grok-4.6-build-fast', ['grok-4.6'], 'grok-cli').ok, false);
+  assert.equal(lib.judgeIdentity('grok-4.6', 'grok-4.7-build', ['grok-4.6'], 'grok-cli').ok, false);
+  assert.equal(lib.judgeIdentity('gemini-4-neon', 'gemini-4-neon-build', ['gemini-4-neon'], 'antigravity').ok, false);
+  assert.equal(lib.judgeIdentity('grok-4.6-build', 'grok-4.6', ['grok-4.6-build'], 'grok-cli').ok, false);
 });
 
 test('a Claude listing that names Sonnet and omits Opus still probes opus, and the served id confirms it', async () => {

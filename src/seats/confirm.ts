@@ -2,8 +2,9 @@
 // Confirmation is three facts, and any miss aborts that seat: the CLI is installed (its version),
 // the CLI offers the configured model id, and a one-word probe succeeded on that id without a
 // 402 or an auth failure. The probe's reply is also read for the model the provider says it
-// served. A served id that is not the configured id, and not the CLI's own resolution of a
-// Claude alias (opus, sonnet, haiku), is a mismatch. Nothing here retries on a different model.
+// served. A served id that is not the configured id is a mismatch, except two cases: a Claude
+// alias (opus, sonnet, haiku) resolving to the concrete id the CLI reports, and a Grok seat
+// whose served id is exactly `<configured>-build`. Nothing here retries on a different model.
 import execa from 'execa';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -41,6 +42,9 @@ export interface SeatRow {
   cli: string;
   cliVersion: string;
   configuredModel: string;
+  /** The id the probe reported. Empty when the probe did not name a model. */
+  servedModel: string;
+  /** The id that confirmed the seat: the served id, or the configured id when the probe named none and the list contains it. */
   confirmedModel: string;
   status: 'confirmed' | 'failed';
   reason: string;
@@ -113,9 +117,14 @@ function modelFromJson(value: any): string | null {
   return null;
 }
 
-/** Whole-id match, ignoring case. `grok-4.6` is not `grok-4.6-build`, and `gemini-4-neon` is not `gemini-4-neon-high`. */
+/** Whole-id match, ignoring case. A longer id is a different id. */
 function sameId(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
+}
+
+/** Grok lists `grok-4.6` and serves `grok-4.6-build`. Only that exact suffix, and only for this provider. */
+function grokBuildServed(provider: string | undefined, configured: string, served: string): boolean {
+  return provider === 'grok-cli' && sameId(served, `${configured}-build`);
 }
 
 function offers(offered: string[] | null, configured: string): boolean {
@@ -131,11 +140,13 @@ function isClaudeAlias(configured: string): boolean {
  * command is not available. Listing and alias checks ignore case. A Claude alias may resolve
  * to the concrete id the provider served (`opus` to `claude-opus-5-5`), including when
  * `claude models` printed some other aliases and left this one out. A non-Claude id the list
- * omits still fails, even when the probe served that same id. Any other difference
- * is a mismatch, including a longer id. An empty served id is acceptable only when the list
- * contains the configured id, because that list is the identification.
+ * omits still fails, even when the probe served that same id. For `grok-cli` only, a served
+ * id that is exactly `<configured>-build` confirms the configured id (`grok-4.6` served as
+ * `grok-4.6-build`). `grok-4.6-build-fast` and `grok-4.7-build` do not. No other provider
+ * gets that suffix. An empty served id is acceptable only when the list contains the
+ * configured id, because that list is the identification.
  */
-export function judgeIdentity(configured: string, served: string | null, offered: string[] | null): { ok: boolean; confirmedModel: string; reason: string } {
+export function judgeIdentity(configured: string, served: string | null, offered: string[] | null, provider?: string): { ok: boolean; confirmedModel: string; reason: string } {
   // The only case that confirms without the configured id being on the list: a Claude alias
   // whose probe served a concrete id containing that alias (`opus` → `claude-opus-5-5`).
   const aliasName = configured.toLowerCase();
@@ -146,6 +157,7 @@ export function judgeIdentity(configured: string, served: string | null, offered
     const sample = offered.slice(0, 6).map(id => `"${id}"`).join(', ');
     return { ok: false, confirmedModel: '', reason: `the CLI does not offer "${configured}"${sample ? `. It lists ${sample}` : ''}` };
   }
+  if (served && grokBuildServed(provider, configured, served)) return { ok: true, confirmedModel: served, reason: '' };
   if (served && !sameId(served, configured)) {
     return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which differs from the configured model "${configured}"` };
   }
@@ -161,12 +173,12 @@ function cell(value: string): string {
 /** The markdown table printed at the start of a run and stored with its output. */
 export function formatSeatTable(rows: SeatRow[]): string {
   const lines = [
-    '| Seat | CLI version | Configured model | Confirmed model | Status |',
+    '| Seat | CLI version | Configured model | Served model | Status |',
     '| :--- | :--- | :--- | :--- | :--- |'
   ];
   for (const row of rows) {
     const status = row.status === 'confirmed' ? 'confirmed' : `failed: ${row.reason}`;
-    lines.push(`| ${cell(row.seat)} | ${cell(row.cliVersion)} | ${cell(row.configuredModel)} | ${cell(row.confirmedModel || '—')} | ${cell(status)} |`);
+    lines.push(`| ${cell(row.seat)} | ${cell(row.cliVersion)} | ${cell(row.configuredModel)} | ${cell(row.servedModel || '—')} | ${cell(status)} |`);
   }
   return lines.join('\n');
 }
@@ -290,8 +302,8 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
         rows.push(row(seat, facts, '', 'failed', probe.failure));
         continue;
       }
-      const judged = judgeIdentity(seat.model, probe.served, facts.offered);
-      rows.push(row(seat, facts, judged.confirmedModel, judged.ok ? 'confirmed' : 'failed', judged.reason));
+      const judged = judgeIdentity(seat.model, probe.served, facts.offered, seat.provider);
+      rows.push(row(seat, facts, judged.ok ? judged.confirmedModel : '', judged.ok ? 'confirmed' : 'failed', judged.reason, probe.served || ''));
     }
     return rows;
   } finally {
@@ -299,7 +311,7 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
   }
 }
 
-function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'confirmed' | 'failed', reason: string): SeatRow {
+function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'confirmed' | 'failed', reason: string, served = ''): SeatRow {
   return {
     seat: seat.name,
     provider: seat.provider,
@@ -307,6 +319,7 @@ function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'c
     cliVersion: facts.cliVersion,
     configuredModel: seat.model,
     confirmedModel: confirmed,
+    servedModel: served,
     status,
     reason
   };
