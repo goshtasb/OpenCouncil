@@ -133,6 +133,10 @@ test('a Claude listing that names Sonnet and omits Opus still probes opus, and t
   assert.equal(calls.some(c => c.includes('--model') && c.includes('opus')), true);
   assert.equal(lib.judgeIdentity('opus', 'claude-sonnet-5-5', ['Sonnet', '3s']).ok, false);
   assert.equal(lib.judgeIdentity('opus', null, ['Sonnet', '3s']).ok, false);
+  const unlisted = lib.judgeIdentity('grok-4.6', 'grok-4.6', ['grok-4.6-build']);
+  assert.equal(unlisted.ok, false);
+  assert.match(unlisted.reason, /does not offer "grok-4.6"/);
+  assert.equal(lib.judgeIdentity('gemini-4-neon-high', 'gemini-4-neon-high', ['gemini-4-neon']).ok, false);
 });
 
 test('prose from claude models is not a model list, so the probe identifies the alias', async () => {

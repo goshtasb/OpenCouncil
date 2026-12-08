@@ -130,22 +130,26 @@ function isClaudeAlias(configured: string): boolean {
  * `served` is what the probe said ran. `offered` is the CLI's model list, or null when that
  * command is not available. Listing and alias checks ignore case. A Claude alias may resolve
  * to the concrete id the provider served (`opus` to `claude-opus-5-5`), including when
- * `claude models` printed some other aliases and left this one out. Any other difference
+ * `claude models` printed some other aliases and left this one out. A non-Claude id the list
+ * omits still fails, even when the probe served that same id. Any other difference
  * is a mismatch, including a longer id. An empty served id is acceptable only when the list
  * contains the configured id, because that list is the identification.
  */
 export function judgeIdentity(configured: string, served: string | null, offered: string[] | null): { ok: boolean; confirmedModel: string; reason: string } {
-  if (served && !sameId(served, configured)) {
-    const aliasName = configured.toLowerCase();
-    const alias = isClaudeAlias(configured) && served.toLowerCase().split(/[^a-z0-9]+/).includes(aliasName);
-    if (!alias) return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which differs from the configured model "${configured}"` };
-    return { ok: true, confirmedModel: served, reason: '' };
-  }
-  if (served) return { ok: true, confirmedModel: served, reason: '' };
+  // The only case that confirms without the configured id being on the list: a Claude alias
+  // whose probe served a concrete id containing that alias (`opus` → `claude-opus-5-5`).
+  const aliasName = configured.toLowerCase();
+  const aliasHit = Boolean(served) && !sameId(served!, configured) && isClaudeAlias(configured)
+    && served!.toLowerCase().split(/[^a-z0-9]+/).includes(aliasName);
+  if (aliasHit) return { ok: true, confirmedModel: served!, reason: '' };
   if (offered !== null && !offers(offered, configured)) {
     const sample = offered.slice(0, 6).map(id => `"${id}"`).join(', ');
     return { ok: false, confirmedModel: '', reason: `the CLI does not offer "${configured}"${sample ? `. It lists ${sample}` : ''}` };
   }
+  if (served && !sameId(served, configured)) {
+    return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which differs from the configured model "${configured}"` };
+  }
+  if (served) return { ok: true, confirmedModel: served, reason: '' };
   if (offers(offered, configured)) return { ok: true, confirmedModel: configured, reason: '' };
   return { ok: false, confirmedModel: '', reason: 'the model the provider served could not be identified' };
 }
