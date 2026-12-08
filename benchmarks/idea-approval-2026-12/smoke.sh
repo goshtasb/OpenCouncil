@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# One short live `council vet` before a pilot. It calls the real CLIs.
-# Each seat is capped at 90s. Research runs in parallel, then one merge,
-# so the wall clock stays under 5 minutes when the CLIs answer.
+# One live `council vet` before a pilot. It calls the real CLIs.
+# Each seat gets the same 900s cap as `council vet` and the benchmark council arm.
+# Research runs in parallel, then one merge, so a full run can take about 30 minutes.
+# A 90s cap cut Gemini and Claude off while the turn was still going.
 # Prints one OK or FAIL line per seat and the path of its raw output.
 # Not part of CI.
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${SMOKE_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/opencouncil-smoke.XXXXXX")}
+TIMEOUT=900
 mkdir -p "$OUT"
 echo "smoke out: $OUT"
+echo "each seat: ${TIMEOUT}s (same cap as council vet; research in parallel, then one merge)"
 set +e
-node "$ROOT/bin/council.js" vet "Quibi replay" --timeout 90 -o "$OUT"
+node "$ROOT/bin/council.js" vet "Quibi replay" --timeout "$TIMEOUT" -o "$OUT"
 code=$?
 set -e
 node - "$OUT" "$code" <<'JS'

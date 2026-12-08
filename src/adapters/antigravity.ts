@@ -169,6 +169,8 @@ export class AntigravityAdapter implements AgentAdapter {
       console.log(`[HARNESS] antigravity no longer offers "${options.model}"; retrying on "${ANTIGRAVITY_DEFAULT_MODEL}". Set that model in .council/config.yml to skip this retry.`);
       stdout = await runForModel(argsFor(ANTIGRAVITY_DEFAULT_MODEL), options.cwd, timeoutMs, ANTIGRAVITY_DEFAULT_MODEL, options.trace, text);
     }
+    const timedOut = antigravityPrintTimeout(stdout);
+    if (timedOut) throw new Error(timedOut);
     const answer = assistantText(stdout);
     if (/^\S+: no output produced/.test(answer.trim())) {
       throw new Error(`antigravity produced no answer: ${answer.trim()}`);
@@ -242,6 +244,35 @@ export class AntigravityAdapter implements AgentAdapter {
     }
     return requireOutput(this.name, stdout);
   }
+}
+
+/**
+ * agy exits 0 when `--print-timeout` fires. The JSON then has `finished_reason: print_timeout`
+ * and a message such as `print timeout after 1m30s with the turn still in progress`. That is a
+ * stopped turn, not a verdict.
+ */
+export function antigravityPrintTimeout(stdout: string): string | null {
+  const raw = String(stdout || '').trim();
+  if (!raw) return null;
+  let finished = '';
+  let message = '';
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      const record = obj as Record<string, unknown>;
+      finished = String(record.finished_reason || record.finishedReason || '');
+      for (const key of ['error', 'message', 'response', 'text', 'result', 'output']) {
+        const value = record[key];
+        if (typeof value === 'string' && /print timeout/i.test(value)) {
+          message = value;
+          break;
+        }
+      }
+    }
+  } catch { /* a non-JSON body is not this envelope */ }
+  if (!/print_timeout/i.test(finished) && !message) return null;
+  const detail = (message || 'print timeout with the turn still in progress').replace(/\s+/g, ' ').trim().slice(0, 160);
+  return `antigravity stopped: ${detail}`;
 }
 
 /** Runs agy and turns a model rejection, whether agy exits 0 or not, into an AntigravityModelError. */

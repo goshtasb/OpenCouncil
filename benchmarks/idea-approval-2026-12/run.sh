@@ -35,9 +35,12 @@ RUNS_OPUS3=${RUNS_OPUS3:-1}
 PARALLEL=${PARALLEL:-1}
 CROSSCHECK=${CROSSCHECK:-1}
 SYCOPHANCY=${SYCOPHANCY:-1}
-COUNCIL_TIMEOUT=${COUNCIL_TIMEOUT:-1800}
+# The council arm is one vet: research seats run together for up to 900s, then the merge
+# for another 900s. The wrapper is longer than that sum so it does not cut a seat that uses its cap.
+# agy -p --print-timeout and Claude's process timeout are that same 900s. The judge's agy -p is 900s too.
+COUNCIL_TIMEOUT=${COUNCIL_TIMEOUT:-2100}
 MODEL_TIMEOUT=${MODEL_TIMEOUT:-900}
-JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-600}
+JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-900}
 CROSS_TIMEOUT=${CROSS_TIMEOUT:-900}
 ARMS=${ARMS:-"council single"}
 # Models are `latest`, resolved once below and pinned in plan.json. There is no candidate ladder.
@@ -297,7 +300,7 @@ run_one() { # idea arm n syc
   say "$arm $idea $n${suffix:+ sycophancy}"
   if [ "$arm" = council ]; then
     # Each seat also writes seat-<provider>.raw.txt and seat-<provider>.meta.json into $out.
-    with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$out/cli.log" 2>&1 || true
+    with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" --timeout 900 --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$out/cli.log" 2>&1 || true
     local seats_json=""
     if ! seats_json=$(node "$BENCH/lib/validity.cjs" council "$out/vet.json" "$out/cli.log"); then
       printf '%s\n' "${seats_json:-{}}" > "$out/seats.json"
