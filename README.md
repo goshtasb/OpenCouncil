@@ -110,7 +110,7 @@ Without `npm install -g .`, use `node bin/council.js vet …` from the clone.
 
 That is 4 calls, or 7 with `--rebuttal`, on your own CLI subscriptions. There are no debate rounds, tie-breaks or sign-offs, because repeated rounds pull models toward agreeing with each other rather than toward better answers. The write-up lands in `~/.council/polish/<id>/polish.md` with four sections: **Polished idea**, **What changed**, **Disagreements** and **Open questions for you**, then the rebuttals, which AI was which letter, and each critique as written.
 
-Install is the same as [vet](#set-it-up). By default a critic that fails the model check stops the run. `--allow-missing-seats` continues without that critic, and the write-up lists the gap. The merger still has to pass the model check.
+Install is the same as [vet](#set-it-up). By default a critic that fails the model check stops the run. `--allow-missing-seats` continues without that critic. The merger still has to pass the model check. A critic that passed the check and then returns no critique does not stop the run: the gap is listed, and the merge continues when at least one critic answered.
 
 ### Run it
 
@@ -130,7 +130,7 @@ Without `npm install -g .`, use `node bin/council.js polish …` from the clone.
 | `--rebuttal` | Give each critic one reply to the merged version (one more call per critic) |
 | `--critics <list>` | Who critiques, each `provider[=model]`. Default `claude-code,antigravity,grok-cli`, for example `--critics claude-code,grok-cli=grok-4.6` |
 | `--merger <seat>` | Who merges, `provider[=model]`. Default Claude (`claude-code=latest`), which resolves to the newest Opus before the merge |
-| `--allow-missing-seats` | Continue when a critic fails the model check or gives no critique. The merger still has to pass the model check. Off by default |
+| `--allow-missing-seats` | Continue when a critic fails the model check. The merger still has to pass. Off by default. A missing critique after a passed check is a gap either way, and the merge continues when at least one critic answered |
 | `-o, --out <dir>` | Write `polish.md` and `polish.json` here instead of `~/.council/polish/<id>/` |
 
 ## 📉 Why ideas, not code
@@ -185,7 +185,7 @@ It also handed back a bad idea. The merged version added a feature that doesn't 
 - **Every critic gets the same prompt.** You can't assign roles such as one for, one against and one judge. A debate written into the idea gets flattened by the fixed sections and the merge.
 - **The merger rewrites the pitch.** Good for polish, not for a ruling on specific questions.
 - **Claude critiques and merges by default**, so it may favor its own points even blind. `--merger` picks another model.
-- **Seats can fail.** By default an expired login or an exhausted quota stops the run before any critique. With `--allow-missing-seats`, that critic is dropped and the run goes on with the rest. The write-up lists who actually ran under **Gaps**. If the merge itself fails, the critiques are still saved.
+- **Seats can fail.** By default an expired login or an exhausted quota stops the run at the model check, before any critique. With `--allow-missing-seats`, that critic is dropped and the run goes on with the rest. A critique that fails after the check is listed under **Gaps**, and the merge continues when at least one critic answered. If the merge itself fails, the critiques are still saved.
 - **Facts are unverified.** Market sizes and legal claims from the critics are guesses until you check them.
 - **It runs on your quota.** 4 to 7 calls per run on your own plans; nothing is billed to anyone else.
 
