@@ -7,9 +7,35 @@ import { assistantText, captureExec, stopReasonOf } from './trace.js';
 
 /**
  * Web search and web fetch only. `--disable-web-search` is not set: that flag would remove the search this mode exists to do.
- * 40 turns matches the plan-mode budget. 16 was used up by search calls, so the final JSON never arrived.
+ * `--permission-mode plan` asks before every web fetch, and a headless run cancels that turn
+ * (`permission required: Fetch: ... was not run`). `bypassPermissions` is grok's always-approve mode.
+ * The tool list is only those two, and Bash, Edit, and Write stay denied, so a write or a command cannot run.
+ * 40 turns leaves room for the search and the final JSON. 16 was used up by search calls.
  */
-export const GROK_RESEARCH_ARGS = ['--tools', 'web_search,web_fetch', '--permission-mode', 'plan', '--max-turns', '40', '--no-subagents', '--no-memory'];
+export const GROK_RESEARCH_ARGS = [
+  '--tools', 'web_search,web_fetch',
+  '--permission-mode', 'bypassPermissions',
+  '--allow', 'WebFetch',
+  '--deny', 'Bash',
+  '--deny', 'Edit',
+  '--deny', 'Write',
+  '--max-turns', '40',
+  '--no-subagents',
+  '--no-memory'
+];
+
+/** A headless stop that is not a missing verdict: a permission refusal, or `stopReason: cancelled`. */
+export function grokHeadlessStop(stop: string, stderr: string): string | null {
+  const line = String(stderr || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).find(s => /permission required/i.test(s));
+  if (line) {
+    const short = line.replace(/https?:\/\/\S+/g, url => url.length > 40 ? `${url.slice(0, 40)}…` : url);
+    return `grok-cli stopped: ${short.slice(0, 160)}`;
+  }
+  if (/^cancelled$/i.test(String(stop || '').trim())) {
+    return 'grok-cli stopped because the turn was cancelled. A headless run cannot ask for approval.';
+  }
+  return null;
+}
 
 export class GrokCliAdapter implements AgentAdapter {
   readonly name = 'grok-cli';
@@ -72,7 +98,7 @@ export class GrokCliAdapter implements AgentAdapter {
     }
 
     try {
-      const { stdout } = await captureExec(bin, args, {
+      const { stdout, stderr } = await captureExec(bin, args, {
         cwd: options.cwd,
         timeout: (options.timeoutSeconds || 480) * 1000,
         trace: options.trace,
@@ -80,6 +106,8 @@ export class GrokCliAdapter implements AgentAdapter {
       });
       const text = assistantText(stdout);
       const stop = stopReasonOf(stdout);
+      const stopped = grokHeadlessStop(stop, stderr);
+      if (stopped) throw new Error(stopped);
       if (!text.trim() && /max.?turns|max_turns|max_tokens/i.test(stop)) {
         throw new Error(`grok-cli stopped at its turn limit (${stop})`);
       }

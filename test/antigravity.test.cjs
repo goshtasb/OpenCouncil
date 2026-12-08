@@ -199,6 +199,15 @@ test('research uses agy print mode, with the prompt immediately after -p, and pl
       cwd: dir, permissionMode: 'research', model: ANTIGRAVITY_DEFAULT_MODEL, timeoutSeconds: 30
     });
     assert.equal(wrapped, '{"verdict":{"decision":"no-go"}}');
+    process.env.FAKE_AGY_STDOUT = JSON.stringify({
+      status: 'ERROR',
+      finished_reason: 'print_timeout',
+      response: 'print timeout after 1m30s with the turn still in progress'
+    });
+    await assert.rejects(
+      () => new AntigravityAdapter().runPrompt('again', { cwd: dir, permissionMode: 'research', model: ANTIGRAVITY_DEFAULT_MODEL, timeoutSeconds: 30 }),
+      /antigravity stopped: print timeout after 1m30s with the turn still in progress/
+    );
     assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:fetch', { cwd: dir, permissionMode: 'plan', timeoutSeconds: 30 }), 'DENIED');
   });
 });

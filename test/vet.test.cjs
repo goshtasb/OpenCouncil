@@ -241,6 +241,12 @@ test('Claude research args are web tools only, and Grok research does not disabl
   assert.deepEqual(claude.CLAUDE_RESEARCH_ARGS, ['--permission-mode', 'bypassPermissions', '--tools', 'WebSearch,WebFetch', '--strict-mcp-config']);
   assert.ok(grok.GROK_RESEARCH_ARGS.includes('web_search,web_fetch'));
   assert.ok(!grok.GROK_RESEARCH_ARGS.includes('--disable-web-search'));
+  assert.equal(grok.GROK_RESEARCH_ARGS[grok.GROK_RESEARCH_ARGS.indexOf('--permission-mode') + 1], 'bypassPermissions');
+  assert.equal(grok.GROK_RESEARCH_ARGS.includes('plan'), false);
+  assert.equal(grok.GROK_RESEARCH_ARGS[grok.GROK_RESEARCH_ARGS.indexOf('--allow') + 1], 'WebFetch');
+  assert.ok(grok.GROK_RESEARCH_ARGS.includes('Bash'));
+  assert.ok(grok.GROK_RESEARCH_ARGS.includes('Edit'));
+  assert.ok(grok.GROK_RESEARCH_ARGS.includes('Write'));
   assert.equal(grok.GROK_RESEARCH_ARGS[grok.GROK_RESEARCH_ARGS.indexOf('--max-turns') + 1], '40');
 });
 
@@ -251,6 +257,40 @@ test('a verdict after tool JSON, inside a fence, or in a json envelope still par
   assert.equal(lib.parseVetReport(JSON.stringify({ text: '```json\n' + body + '\n```', stopReason: 'end_turn' })).verdict.decision, 'no-go');
   assert.equal(lib.parseVetReport(JSON.stringify({ result: body })).verdict.decision, 'no-go');
   assert.equal(lib.parseVetReport('{"tool":true}'), null);
+});
+
+test('a cancelled Grok turn or a permission refusal is the seat error', async () => {
+  const { GrokCliAdapter, grokHeadlessStop } = require(path.join(__dirname, '..', 'dist', 'adapters', 'grok-cli.js'));
+  const permission = 'permission required: Fetch: https://variety.com/2020/film/news/quibi-jeffrey-katzenberg was not run, as a headless run cannot ask for approval';
+  const named = grokHeadlessStop('cancelled', permission);
+  assert.match(named, /grok-cli stopped: permission required: Fetch:/);
+  assert.match(named, /headless run cannot ask for approval/);
+  assert.equal(named.includes('variety.com/2020/film/news/quibi-jeffrey'), false);
+  assert.match(grokHeadlessStop('cancelled', ''), /turn was cancelled/);
+  assert.equal(grokHeadlessStop('end_turn', ''), null);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grok-cancel-'));
+  const bin = path.join(dir, 'grok');
+  fs.writeFileSync(bin, `#!/usr/bin/env node
+process.stderr.write(process.env.GROK_STDERR || '');
+process.stdout.write(process.env.GROK_STDOUT || '');
+`, { mode: 0o755 });
+  const savedBin = process.env.GROK_BIN;
+  const savedOut = process.env.GROK_STDOUT;
+  const savedErr = process.env.GROK_STDERR;
+  process.env.GROK_BIN = bin;
+  process.env.GROK_STDOUT = JSON.stringify({ text: 'Quibi was a short-form video service.', stopReason: 'cancelled', num_turns: 1 });
+  process.env.GROK_STDERR = permission + '\n';
+  try {
+    await assert.rejects(
+      () => new GrokCliAdapter().runPrompt('Quibi replay', { cwd: dir, permissionMode: 'research', model: 'grok-4.7', timeoutSeconds: 30 }),
+      /permission required: Fetch:/
+    );
+  } finally {
+    if (savedBin === undefined) delete process.env.GROK_BIN; else process.env.GROK_BIN = savedBin;
+    if (savedOut === undefined) delete process.env.GROK_STDOUT; else process.env.GROK_STDOUT = savedOut;
+    if (savedErr === undefined) delete process.env.GROK_STDERR; else process.env.GROK_STDERR = savedErr;
+  }
 });
 
 test('vet asks every seat to record its raw output in the run directory', async () => {
@@ -300,6 +340,7 @@ process.stdout.write(JSON.stringify({ text, stopReason: 'end_turn' }));
     const raw = fs.readFileSync(path.join(dir, 'seat-grok-cli.raw.txt'), 'utf8');
     assert.match(raw, /web_search/);
     assert.equal(raw.includes('P'.repeat(201)), false);
+    assert.equal(args[args.indexOf('--permission-mode') + 1], 'bypassPermissions');
   } finally {
     if (savedBin === undefined) delete process.env.GROK_BIN; else process.env.GROK_BIN = savedBin;
     if (savedLog === undefined) delete process.env.GROK_ARGS_LOG; else process.env.GROK_ARGS_LOG = savedLog;
