@@ -96,7 +96,7 @@ Not measured. Planning assumption, from round 2's medians (council 604 s, single
 
 Neutral runs: 12 ideas × 3 reps × 2 arms = 72. Sycophancy: 7 ideas × 1 × 2 arms = 14. Total 86. At PARALLEL=2 that is about **7 hours** on the low assumption (12 and 8 minutes) and about **8 hours** on the high assumption (14 and 9). Adding opus3 at one rep is about another 3 hours and is not in the default command.
 
-If a new council line in the log is over 20 minutes, stop and start again in a fresh `BENCH_ROOT`. Do not delete `~/oc-idea-approval`: its single-arm reports are the ones `REUSE_FROM` copies. The first launch writes `plan.json`, and a later launch refuses a different plan.
+If a new council line in the log is over 20 minutes, stop and start again in a fresh `BENCH_ROOT`. Do not delete `~/oc-idea-approval` or `~/oc-idea-approval-v3`: `REUSE_FROM` copies reports from them. Rejudging a reused single arm runs in its own pool (`REJUDGE_PARALLEL`, default 2) at the same time as the council pool. Council runs start after preflight and the file copy. They do not wait for the rejudge pool to finish. `summary.md` is written only after both pools have finished, every planned run has `score.json` status OK, and, when the plan names judge ids, each of those runs has a valid judge for those ids. A copied score is not enough while its judge is still missing or partial. The first launch writes `plan.json`, and a later launch refuses a different plan.
 
 ## Running it
 
@@ -116,9 +116,19 @@ PILOT=1 BENCH_ROOT=~/oc-idea-approval-v2 bash benchmarks/idea-approval-2026-12/r
 REUSE_FROM=~/oc-idea-approval REJUDGE=1 ARMS=council PARALLEL=2 BENCH_ROOT=~/oc-idea-approval-v2 bash benchmarks/idea-approval-2026-12/run.sh
 ```
 
-`council doctor` confirms each seat's CLI version and exact model and prints the seat table. The benchmark preflight runs `council vet --preflight`, which is the same check, and also pings the judge. `PILOT=1` runs one council vet on the first gold no-go idea that has a predecessor list, then prints the seat table and the gaps. `REJUDGE=1` reruns only a cross-judge that is missing, empty, or a 402 or auth error, and only when the primary judge id already matches. It does not rerun the arm. `PARALLEL` defaults to 1. `2` is the recommended setting.
+Restart after a v3 rejudge that was stopped. `~/oc-idea-approval-v4` is a new directory. `REUSE_FROM` is the v3 bench root (or its `results` directory). A single run there is kept when `judge.json` is OK for `gemini-4-neon-high` and `cross.json` is OK or `NOT_CROSS_JUDGED` for `grok-4.7` (a served id of `grok-4.7-build` is the same judge). A partial run, such as one whose judge was still running, is judged again. A single run v3 does not have is copied from `REUSE_ALSO` and judged. Council runs start in the same moment as that rejudge pool. Log lines name the run directory, including `-syc`.
 
-The Dec 7 single-arm grades do not record a judge model id. `judge.json` is the grade, and `cross.meta` is the Grok reply, with no model field in either. Those single-arm runs used `claude-opus-5-5`. `REUSE_FROM` copies a single-arm `report.json` only when this launch's resolved single-arm id is that same id (or the id in the source run's `model.txt`, when it has one). Any other resolved id re-runs the single arm. Copied reports are judged again with the primary and cross ids pinned in `plan.json` when the recorded judge id is missing or different. The recorded cross judge id is the resolved Grok id, and a served id of exactly `<id>-build` (for example `grok-4.6` served as `grok-4.6-build`) is the same judge. Any other served id is a different judge, so the summary is invalid and a reused run is judged again. A missing served id is not. A copied run whose `judge.json` and `cross.json` already name the pinned ids is left as it is. `summary.md` lists the resolved ids and each run's judge ids. If the requested ids are not the same on every graded run, the summary is invalid and is not a result. When `agy` lists two families at the same version, set `PIN_ANTIGRAVITY` to one id (`gemini-4-neon-high` or `gemini-4-carbon-high`). `PIN_CLAUDE` and `PIN_GROK` work the same way.
+```bash
+PIN_CLAUDE=claude-opus-5-5 PIN_ANTIGRAVITY=gemini-4-neon-high PIN_GROK=grok-4.7 \
+REUSE_FROM=~/oc-idea-approval-v3 REUSE_ALSO=~/oc-idea-approval \
+ARMS=council PARALLEL=2 REJUDGE_PARALLEL=2 \
+BENCH_ROOT=~/oc-idea-approval-v4 \
+bash benchmarks/idea-approval-2026-12/run.sh
+```
+
+`council doctor` confirms each seat's CLI version and exact model and prints the seat table. The benchmark preflight runs `council vet --preflight`, which is the same check, and also pings the judge. `PILOT=1` runs one council vet on the first gold no-go idea that has a predecessor list, then prints the seat table and the gaps. `REJUDGE=1` reruns only a cross-judge that is missing, empty, or a 402 or auth error, and only when the primary judge id already matches. It does not rerun the arm. The restart command above does not set it: a reused run is judged again when its judge output is missing, partial, or not the pinned ids, and left as it is when that output is already valid. `PARALLEL` defaults to 1. `2` is the recommended setting for the council pool. `REJUDGE_PARALLEL` defaults to 2. `3` is the other setting in that range.
+
+The Dec 7 single-arm grades do not record a judge model id. `judge.json` is the grade, and `cross.meta` is the Grok reply, with no model field in either. Those single-arm runs used `claude-opus-5-5`. `REUSE_FROM` copies a single-arm `report.json` only when this launch's resolved single-arm id is that same id (or the id in the source run's `model.txt`, when it has one). Any other resolved id re-runs the single arm. Copied reports are judged again with the primary and cross ids pinned in `plan.json` when the recorded judge id is missing or different. The recorded cross judge id is the resolved Grok id, and a served id of exactly `<id>-build` (for example `grok-4.6` served as `grok-4.6-build`) is the same judge. Any other served id is a different judge, so the summary is invalid and a reused run is judged again. A missing served id is not. A copied run whose `judge.json` status is OK for the pinned primary id, and whose `cross.json` status is OK or `NOT_CROSS_JUDGED` for the pinned cross id, is left as it is. A missing judge file, a partial write, `ERROR`, or `INVALID` is judged again. `REUSE_ALSO` supplies a run only when `REUSE_FROM` has no non-empty `report.json` for it. `reuse.json` records which source each run came from and whether it was kept. `summary.md` lists the resolved ids and each run's judge ids. If the requested ids are not the same on every graded run, the summary is invalid and is not a result. When `agy` lists two families at the same version, set `PIN_ANTIGRAVITY` to one id (`gemini-4-neon-high` or `gemini-4-carbon-high`). `PIN_CLAUDE` and `PIN_GROK` work the same way.
 
 - `ARMS=council` or `ARMS=single` runs one arm. The first launch still records 3 council runs and 3 single runs in `plan.json`, and the summary waits for both. `opus3` is recorded only when the first command lists it in `ARMS`. `REUSE_FROM` fills the arms this command is not running, and the summary says which arm was reused, from where, and on what commit.
 - `SYCOPHANCY=0` drops the prefix runs. Say so if you do this.
@@ -134,6 +144,7 @@ Re-running resumes. One copy at a time.
 - `lib/schedule.cjs`, `lib/score.cjs`, `lib/names.cjs`, `lib/fetch-url.cjs`
 - `lib/judge-prompt.md`, `lib/judge.cjs`, `lib/stats.cjs`, `lib/summarize.cjs`
 - `lib/usage.cjs`, `lib/limit-message.cjs`, `lib/grok-text.cjs`, `lib/reuse.cjs`, `lib/validity.cjs`, `lib/models.cjs`
+- `lib/pools.sh`, `lib/with-timeout.pl`
 
 ## Changes after pre-registration
 

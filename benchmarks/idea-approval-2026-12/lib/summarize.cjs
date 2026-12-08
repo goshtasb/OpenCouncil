@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { wilson, bootstrapTaskGap, bootstrapMean, signTestTwoSided, cohensKappa } = require('./stats.cjs');
 const { invalidReport, readInvalid, seatCompleteness } = require('./validity.cjs');
-const { reuseSection, seatCheckSection, servedAgrees } = require('./reuse.cjs');
+const { reuseSection, seatCheckSection, servedAgrees, judgeOutputReady } = require('./reuse.cjs');
 
 const SEED = 20261208;
 
@@ -22,11 +22,16 @@ function runsOf(res, idea, arm) {
 
 function summaryReady(res, plan) {
   const missing = [];
+  const primary = plan.models && plan.models.judge && plan.models.judge.id;
+  const cross = plan.models && plan.models.cross && plan.models.cross.id ? plan.models.cross.id : '';
   for (const line of plan.lines) {
     const [idea, arm, n, syc] = line.split(/\s+/);
     const dir = path.join(res, idea, `${arm}-${n}${syc === 'syc' ? '-syc' : ''}`);
     const score = readJson(path.join(dir, 'score.json'));
-    if (!score || score.status !== 'OK') missing.push(line);
+    if (!score || score.status !== 'OK') { missing.push(line); continue; }
+    // A copied single already has score OK before it is judged again. The summary
+    // is a result only once that judge matches the ids this plan pinned.
+    if (primary && !judgeOutputReady(dir, primary, cross)) missing.push(line);
   }
   return missing;
 }
