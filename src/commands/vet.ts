@@ -17,11 +17,11 @@ function parseSeat(spec: string): VetSeat {
 export function registerVetCommands(program: Command): void {
   program
     .command('vet [idea...]')
-    .description('Research an idea and return one go / no-go / conditional verdict. Each seat may search the web and may not read local files or write. This is not `council approve`, which releases a document a human already signed.')
+    .description('Research an idea and write Idea breakdown, Strong parts, Weak parts, Research, and one go / no-go / conditional verdict, in that order. Each seat may search the web and may not read local files or write. This is not `council approve`, which releases a document a human already signed.')
     .option('-f, --file <path>', 'Read the idea from this file (or pipe it on stdin)')
     .option('--researchers <list>', `Comma-separated seats, each provider[=model] (default ${DEFAULT_VET_RESEARCHERS.map(s => s.provider).join(',')})`)
     .option('--merger <seat>', `Who merges, provider[=model] (default ${DEFAULT_VET_MERGER.provider}=${DEFAULT_VET_MERGER.model})`)
-    .option('-o, --out <dir>', 'Write vet.md and vet.json here (default ~/.council/vet/<id>/)')
+    .option('-o, --out <dir>', 'Write vet.md, each research brief, and vet.json here (default ~/.council/vet/<id>/)')
     .action(action(async (words: string[], options: { file?: string; researchers?: string; merger?: string; out?: string }) => {
       let idea = words.join(' ').trim();
       if (!idea && options.file) idea = fs.readFileSync(options.file, 'utf8');

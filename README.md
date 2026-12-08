@@ -30,7 +30,15 @@ Open Council is an idea council. `council vet` researches an idea on the live we
 
 ## 🔍 Vet an idea
 
-`council vet` takes a pitch, a plan, or a paragraph and looks it up. Each seat searches and fetches the live web on its own. One seat then merges the three reports, which it sees only as Researcher A, B and C, into one verdict. The write-up lands in `~/.council/vet/<id>/vet.md`: current competitors, companies that tried the idea and failed and why, and a **go**, **no-go**, or **conditional** verdict. It needs no repository. It does not change your files.
+`council vet` takes a pitch, a plan, or a paragraph and looks it up. Each seat searches and fetches the live web on its own and writes a research brief. One seat then merges the three briefs, which it sees only as Researcher A, B and C, into one report. The same five sections, in this order, are in each brief, in the merge prompt, and in `~/.council/vet/<id>/vet.md`:
+
+1. **Idea breakdown.** The problem, the target customer, how it makes money, the key assumptions, and what has to be true for it to work.
+2. **Strong parts.** What is genuinely good about it, with reasons.
+3. **Weak parts.** Where it is fragile, risky, or unproven, with reasons.
+4. **Research**, from the live web. Who is doing this now, with links. Who tried it before and failed, and why, with sources. If few people or nobody is doing it, why others might be staying away: regulation, unit economics, technical, distribution, or timing.
+5. **Verdict.** **go**, **no-go**, or **conditional**, with reasoning that ties back to the four sections above. A conditional verdict lists its conditions.
+
+Each brief is also saved as `brief-A.md`, `brief-B.md`, and `brief-C.md` next to `vet.md`. It needs no repository. It does not change your files.
 
 That is 4 calls on your own CLI subscriptions: three research calls and one merge. `council approve` is a different command. That one is the human releasing a document the seats already signed.
 

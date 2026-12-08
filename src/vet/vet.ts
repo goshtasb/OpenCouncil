@@ -167,6 +167,10 @@ function writeFiles(dir: string, r: Saved): string {
   const body = r.report ? renderVetMarkdown(r.report) : `# Idea verdict\n\nThe merger did not return the required JSON.\n\n${r.merged}\n`;
   const gaps = r.gaps.length ? `**Gaps:**\n${r.gaps.map(g => `- ${g}`).join('\n')}\n\n` : '';
   fs.writeFileSync(mdPath, `${body}${gaps}`, 'utf8');
+  for (const researcher of r.researchers) {
+    if (!researcher.report || !researcher.label) continue;
+    fs.writeFileSync(path.join(dir, `brief-${researcher.label}.md`), renderVetMarkdown(researcher.report), 'utf8');
+  }
   fs.writeFileSync(path.join(dir, 'vet.json'), JSON.stringify({
     id: r.id, idea: r.idea, merger: r.merger, calls: r.calls, seconds: r.seconds, gaps: r.gaps,
     report: r.report,
