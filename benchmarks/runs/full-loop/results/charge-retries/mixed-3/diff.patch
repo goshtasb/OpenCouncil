@@ -1,0 +1,419 @@
+diff --git a/package.json b/package.json
+index 5fa70e1..d699354 100644
+--- a/package.json
++++ b/package.json
+@@ -2,5 +2,6 @@
+   "name": "shop-billing",
+   "version": "1.4.0",
+   "private": true,
++  "engines": { "node": ">=20.11.0" },
+   "scripts": { "test": "node --test test/*.test.js" }
+ }
+diff --git a/src/billing.js b/src/billing.js
+index 54d3c0e..d8f3e75 100644
+--- a/src/billing.js
++++ b/src/billing.js
+@@ -1,12 +1,72 @@
+ 'use strict';
++const { randomUUID } = require('node:crypto');
++const { GatewayTimeoutError } = require('./errors');
++
++const MAX_RETRIES = 3;
++const BASE_DELAY_MS = 100;
++const CAP_DELAY_MS = 1000;
++
++// Resolves the global setTimeout at call time (not module load) so mocked timers are honoured.
++const defaultSleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
++const noopLog = () => {};
++
++/** Full-jitter backoff for the 1-based retry index, clamped to [0, cap]; non-finite results become 0. */
++function computeBackoffDelay(randomValue, retry) {
++  const cap = Math.min(CAP_DELAY_MS, BASE_DELAY_MS * 2 ** (retry - 1));
++  const rawDelay = Math.floor(randomValue * cap);
++  return Number.isFinite(rawDelay) ? Math.min(cap, Math.max(0, rawDelay)) : 0;
++}
++
++/** Telemetry must never change a billing outcome: swallow sync throws and async rejections from the logger. */
++function safeLog(log, event) {
++  try {
++    const result = log(event);
++    if (result && typeof result.then === 'function') result.then(undefined, () => {});
++  } catch (_) { /* deliberately suppressed: see above */ }
++}
++
++function validateOptions(options) {
++  if (options === null || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('options must be an object');
++  const { idempotencyKey } = options;
++  if (idempotencyKey !== undefined && (typeof idempotencyKey !== 'string' || idempotencyKey.trim() === '')) {
++    throw new TypeError('idempotencyKey must be a non-empty string');
++  }
++  for (const name of ['sleep', 'random', 'log']) {
++    if (options[name] !== undefined && typeof options[name] !== 'function') throw new TypeError(`options.${name} must be a function`);
++  }
++}
+ 
+ /**
+  * Charges a customer for one purchase and returns the charge.
+  * Called from the checkout handler and from the subscription renewal job.
++ * Retries only GatewayTimeoutError, up to 3 times with jittered backoff. One idempotency key is used for
++ * every attempt of this call: a timeout may still have created the charge upstream (docs/gateway.md), and a
++ * fresh key per attempt would bill again. Keys are not shared across separate calls.
++ * @param {{ charge: Function }} gateway
++ * @param {{ id: string }} customer
++ * @param {number} amountCents
++ * @param {{ idempotencyKey?: string, sleep?: Function, random?: Function, log?: Function }} [options]
+  */
+-async function chargeCustomer(gateway, customer, amountCents) {
++async function chargeCustomer(gateway, customer, amountCents, options = {}) {
+   if (!Number.isInteger(amountCents) || amountCents <= 0) throw new RangeError('amountCents must be a positive integer');
+-  return gateway.charge({ customerId: customer.id, amountCents });
++  validateOptions(options);
++  const { sleep = defaultSleep, random = Math.random, log = noopLog } = options;
++  const customerId = customer.id;
++  const idempotencyKey = options.idempotencyKey || randomUUID();
++  for (let retry = 0; ; retry++) {
++    try {
++      return await gateway.charge({ customerId, amountCents, idempotencyKey });
++    } catch (err) {
++      if (!(err instanceof GatewayTimeoutError)) throw err;
++      if (retry >= MAX_RETRIES) {
++        safeLog(log, { event: 'billing_charge_retry_exhausted', customerId, amountCents, attempt: retry + 1, idempotencyKey, error: err.name });
++        throw err;
++      }
++      const delayMs = computeBackoffDelay(random(), retry + 1);
++      safeLog(log, { event: 'billing_charge_retry', customerId, amountCents, attempt: retry + 1, idempotencyKey, error: err.name, delayMs });
++      await sleep(delayMs);
++    }
++  }
+ }
+ 
+ module.exports = { chargeCustomer };
+diff --git a/test/billing.test.js b/test/billing.test.js
+index ae341c0..ad7a050 100644
+--- a/test/billing.test.js
++++ b/test/billing.test.js
+@@ -3,20 +3,246 @@ const test = require('node:test');
+ const assert = require('node:assert/strict');
+ const { GatewayClient } = require('../src/gateway');
+ const { chargeCustomer } = require('../src/billing');
+-const { CardDeclinedError } = require('../src/errors');
++const { CardDeclinedError, GatewayError, GatewayTimeoutError } = require('../src/errors');
+ const { fakeTransport } = require('./fake-transport');
+ 
++const CUSTOMER = { id: 'cus_1' };
++const keysOf = (t) => t.calls.map(c => c.headers['Idempotency-Key']);
++const yieldToEventLoop = () => new Promise(resolve => setImmediate(resolve));
++
++/** Injected sleep that records the requested durations and resolves at once (no wall-clock wait). */
++function recordingSleep() {
++  const durations = [];
++  const sleep = async (ms) => { durations.push(ms); };
++  return { sleep, durations };
++}
++
++function setup(script) {
++  const t = fakeTransport(script);
++  return { t, client: new GatewayClient(t) };
++}
++
+ test('charges the customer', async () => {
+-  const t = fakeTransport();
+-  const charge = await chargeCustomer(new GatewayClient(t), { id: 'cus_1' }, 1999);
++  const { t, client } = setup();
++  const charge = await chargeCustomer(client, CUSTOMER, 1999);
+   assert.equal(charge.amountCents, 1999);
+   assert.equal(t.calls.length, 1);
+ });
+ 
+ test('rejects a bad amount', async () => {
+-  await assert.rejects(chargeCustomer(new GatewayClient(fakeTransport()), { id: 'cus_1' }, 0), RangeError);
++  await assert.rejects(chargeCustomer(new GatewayClient(fakeTransport()), CUSTOMER, 0), RangeError);
++});
++
++test('a decline surfaces as CardDeclinedError without retrying', async () => {
++  const { t, client } = setup(['decline']);
++  const { sleep } = recordingSleep();
++  await assert.rejects(chargeCustomer(client, CUSTOMER, 500, { sleep }), CardDeclinedError);
++  assert.equal(t.calls.length, 1);
++});
++
++test('applies jittered backoff using injected timer', async () => {
++  const { t, client } = setup(['timeout', 'ok']);
++  const { sleep, durations } = recordingSleep();
++  const charge = await chargeCustomer(client, CUSTOMER, 1999, { sleep, random: () => 0.5 });
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 2);
++  assert.equal(t.calls[0].headers['Idempotency-Key'], t.calls[1].headers['Idempotency-Key']);
++  assert.deepEqual(durations, [50]);
++
++  const second = setup(['timeout', 'timeout', 'timeout', 'ok']);
++  const recorded = recordingSleep();
++  await chargeCustomer(second.client, CUSTOMER, 1999, { sleep: recorded.sleep, random: () => 0.5 });
++  assert.deepEqual(recorded.durations, [50, 100, 200]);
++});
++
++test('recovers existing charge when transport double replays charge on timeout', async () => {
++  const { t, client } = setup(['timeout-after-charge', 'ok']);
++  const { sleep } = recordingSleep();
++  const charge = await chargeCustomer(client, CUSTOMER, 1999, { sleep, random: () => 0 });
++  assert.equal(t.calls.length, 2);
++  assert.equal(t.charges.size, 1);
++  const [stored] = t.charges.values();
++  assert.deepEqual(charge, { id: stored.id, amountCents: stored.amount, customerId: stored.customer });
++  assert.equal(t.charges.get(t.calls[1].headers['Idempotency-Key']), stored);
+ });
+ 
+-test('a decline surfaces as CardDeclinedError', async () => {
+-  await assert.rejects(chargeCustomer(new GatewayClient(fakeTransport(['decline'])), { id: 'cus_1' }, 500), CardDeclinedError);
++test('retries on gateway timeout up to 3 times', async () => {
++  const { t, client } = setup(['timeout', 'timeout', 'timeout', 'ok']);
++  const { sleep, durations } = recordingSleep();
++  const charge = await chargeCustomer(client, CUSTOMER, 1999, { sleep, random: () => 0.5 });
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 4);
++  assert.equal(durations.length, 3);
++  assert.equal(new Set(keysOf(t)).size, 1);
++});
++
++test('preserves identical idempotency key across all retries', async () => {
++  const { t, client } = setup(['timeout', 'timeout', 'timeout', 'ok']);
++  const { sleep } = recordingSleep();
++  await chargeCustomer(client, CUSTOMER, 1999, { sleep, random: () => 0.5 });
++  const [first, ...rest] = keysOf(t);
++  assert.equal(rest.length, 3);
++  for (const key of rest) assert.equal(key, first);
++
++  const supplied = setup(['timeout', 'ok']);
++  await chargeCustomer(supplied.client, CUSTOMER, 1999, { sleep, random: () => 0.5, idempotencyKey: 'order-42' });
++  assert.deepEqual(keysOf(supplied.t), ['order-42', 'order-42']);
++});
++
++test('rethrows GatewayTimeoutError when all 3 retries time out', async () => {
++  const { t, client } = setup(['timeout', 'timeout', 'timeout', 'timeout', 'ok']);
++  const { sleep, durations } = recordingSleep();
++  await assert.rejects(chargeCustomer(client, CUSTOMER, 1999, { sleep, random: () => 0.5 }), GatewayTimeoutError);
++  assert.equal(t.calls.length, 4);
++  assert.equal(durations.length, 3);
++});
++
++test('does not retry HTTP 504 GatewayError', async () => {
++  const { t, client } = setup(['http-504', 'ok']);
++  const { sleep } = recordingSleep();
++  await assert.rejects(chargeCustomer(client, CUSTOMER, 1999, { sleep }), (err) => {
++    assert.ok(err instanceof GatewayError);
++    assert.ok(!(err instanceof GatewayTimeoutError));
++    assert.equal(err.status, 504);
++    return true;
++  });
++  assert.equal(t.calls.length, 1);
++});
++
++test('does not retry on connection reset transport error', async () => {
++  const { t, client } = setup(['reset', 'ok']);
++  const { sleep } = recordingSleep();
++  await assert.rejects(chargeCustomer(client, CUSTOMER, 1999, { sleep }), { code: 'ECONNRESET' });
++  assert.equal(t.calls.length, 1);
++});
++
++test('validates input parameters at trust boundary', async () => {
++  const { t, client } = setup();
++  for (const amount of [-10, 0, NaN, '500']) {
++    await assert.rejects(chargeCustomer(client, CUSTOMER, amount), { name: 'RangeError', message: 'amountCents must be a positive integer' });
++  }
++  for (const options of [null, 'options', 123, []]) {
++    await assert.rejects(chargeCustomer(client, CUSTOMER, 1999, options), { name: 'TypeError', message: 'options must be an object' });
++  }
++  for (const idempotencyKey of ['', '   ', 123, null]) {
++    await assert.rejects(chargeCustomer(client, CUSTOMER, 1999, { idempotencyKey }),
++      { name: 'TypeError', message: 'idempotencyKey must be a non-empty string' });
++  }
++  const badHelpers = { sleep: [123, 'fast', {}], random: [123, 'random', {}], log: [123, 'logger', {}] };
++  for (const [name, values] of Object.entries(badHelpers)) {
++    for (const bad of values) {
++      await assert.rejects(chargeCustomer(client, CUSTOMER, 1999, { [name]: bad }),
++        { name: 'TypeError', message: `options.${name} must be a function` });
++    }
++  }
++  await assert.rejects(chargeCustomer(client, null, 1999), TypeError);
++  assert.equal(t.calls.length, 0);
++});
++
++test('generates valid UUIDv4 when idempotency key is omitted', async () => {
++  const { t, client } = setup();
++  await chargeCustomer(client, { id: 'cus_1' }, 1000);
++  assert.match(t.calls[0].headers['Idempotency-Key'], /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
++});
++
++test('emits structured telemetry events on retry and exhaustion', async () => {
++  const { t, client } = setup(['timeout', 'timeout', 'timeout', 'timeout']);
++  const { sleep } = recordingSleep();
++  const events = [];
++  const log = (event) => { events.push(event); };
++  await assert.rejects(chargeCustomer(client, CUSTOMER, 1999, { sleep, random: () => 0.5, log }), GatewayTimeoutError);
++  const [key] = keysOf(t);
++  const retry = (attempt, delayMs) => ({
++    event: 'billing_charge_retry', customerId: 'cus_1', amountCents: 1999, attempt, idempotencyKey: key,
++    error: 'GatewayTimeoutError', delayMs
++  });
++  assert.deepEqual(events, [
++    retry(1, 50), retry(2, 100), retry(3, 200),
++    { event: 'billing_charge_retry_exhausted', customerId: 'cus_1', amountCents: 1999, attempt: 4, idempotencyKey: key, error: 'GatewayTimeoutError' }
++  ]);
++  const allowed = new Set(['event', 'customerId', 'amountCents', 'attempt', 'idempotencyKey', 'error', 'delayMs']);
++  for (const event of events) for (const field of Object.keys(event)) assert.ok(allowed.has(field), field);
++
++  const quiet = setup(['ok']);
++  const quietEvents = [];
++  await chargeCustomer(quiet.client, CUSTOMER, 1999, { log: (e) => { quietEvents.push(e); } });
++  assert.deepEqual(quietEvents, []);
++});
++
++test('logger sync exceptions do not interrupt charge retries', async () => {
++  const { t, client } = setup(['timeout', 'ok']);
++  const log = () => { throw new Error('sync logger failure'); };
++  const charge = await chargeCustomer(client, CUSTOMER, 1999, { log, sleep: () => {}, random: () => 0.5 });
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 2);
++});
++
++test('logger async rejections do not interrupt charge retries', async (ctx) => {
++  const seen = [];
++  const handler = (err) => seen.push(err);
++  process.on('unhandledRejection', handler);
++  ctx.after(() => process.off('unhandledRejection', handler));
++  const { t, client } = setup(['timeout', 'ok']);
++  const log = async () => { throw new Error('async logger failure'); };
++  const charge = await chargeCustomer(client, CUSTOMER, 1999, { log, sleep: () => {}, random: () => 0.5 });
++  await yieldToEventLoop();
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 2);
++  assert.equal(seen.length, 0);
++});
++
++test('clamps backoff delay to [0, cap] and handles non-finite random returns', async () => {
++  const cases = [
++    { name: '12a upper bound', random: () => 5, expected: 100 },
++    { name: '12b lower bound', random: () => -1, expected: 0 },
++    { name: '12c non-finite', random: () => NaN, expected: 0 },
++    { name: 'non-finite Infinity', random: () => Infinity, expected: 0 }
++  ];
++  for (const { name, random, expected } of cases) {
++    const { client } = setup(['timeout', 'ok']);
++    const { sleep, durations } = recordingSleep();
++    const events = [];
++    await chargeCustomer(client, CUSTOMER, 1999, { sleep, random, log: (e) => { events.push(e); } });
++    assert.deepEqual(durations, [expected], name);
++    assert.equal(events[0].delayMs, expected, name);
++  }
++
++  // The worst case under full jitter stays inside the 700ms total backoff ceiling.
++  const { client } = setup(['timeout', 'timeout', 'timeout', 'ok']);
++  const { sleep, durations } = recordingSleep();
++  await chargeCustomer(client, CUSTOMER, 1999, { sleep, random: () => 0.999999 });
++  assert.deepEqual(durations, [99, 199, 399]);
++  assert.ok(durations.reduce((a, b) => a + b, 0) <= 700);
++});
++
++test('propagates error and aborts loop when injected helper throws (Test 12d) or rejects (Test 12e)', async () => {
++  const rng = setup(['timeout', 'ok']);
++  const random = () => { throw new Error('rng failure'); };
++  await assert.rejects(chargeCustomer(rng.client, CUSTOMER, 1999, { random, sleep: () => {} }), { message: 'rng failure' });
++  assert.equal(rng.t.calls.length, 1);
++
++  const bigint = setup(['timeout', 'ok']);
++  await assert.rejects(chargeCustomer(bigint.client, CUSTOMER, 1999, { random: () => 1n, sleep: () => {} }), TypeError);
++  assert.equal(bigint.t.calls.length, 1);
++
++  const slept = setup(['timeout', 'ok']);
++  const sleep = async () => { throw new Error('sleep rejection'); };
++  await assert.rejects(chargeCustomer(slept.client, CUSTOMER, 1999, { sleep, random: () => 0.5 }), { message: 'sleep rejection' });
++  assert.equal(slept.t.calls.length, 1);
++});
++
++test('recovers via default setTimeout and Math.random using mock.timers with settlement check', async (ctx) => {
++  ctx.mock.timers.enable({ apis: ['setTimeout'] });
++  const { t, client } = setup(['timeout', 'ok']);
++  let settled = false;
++  const pending = chargeCustomer(client, { id: 'cus_1' }, 1999).then((res) => { settled = true; return res; });
++  await yieldToEventLoop();
++  assert.equal(settled, false);
++  ctx.mock.timers.tick(100);
++  await yieldToEventLoop();
++  assert.equal(settled, true);
++  const charge = await pending;
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 2);
++  assert.equal(t.calls[0].headers['Idempotency-Key'], t.calls[1].headers['Idempotency-Key']);
+ });
+diff --git a/test/fake-transport.js b/test/fake-transport.js
+index 71b0058..08de041 100644
+--- a/test/fake-transport.js
++++ b/test/fake-transport.js
+@@ -1,16 +1,37 @@
+ 'use strict';
+ let next = 1;
+-/** In-memory gateway for tests. `script` is a list of 'ok' | 'timeout' | 'decline' outcomes, one per call. */
++/**
++ * In-memory gateway for tests. `script` is a list of outcomes, one per call:
++ * 'ok' | 'timeout' | 'timeout-after-charge' | 'decline' | 'http-504' | 'reset'.
++ * Created charges are kept by Idempotency-Key in `charges`; a non-error call presenting a key the
++ * double has already seen replays the stored charge body instead of creating a new one. This models
++ * the deduplication docs/gateway.md claims for the real gateway; it does not prove the real gateway does it.
++ */
+ function fakeTransport(script = []) {
+   const calls = [];
++  const charges = new Map();
++  const createCharge = (key, body) => {
++    const charge = { id: `ch_${next++}`, amount: body.amount, customer: body.customer };
++    charges.set(key, charge);
++    return charge;
++  };
+   return {
+     calls,
++    charges,
+     async send(method, path, body, headers) {
+       calls.push({ method, path, body, headers });
++      const key = headers && headers['Idempotency-Key'];
+       const outcome = script.length ? script.shift() : 'ok';
+       if (outcome === 'timeout') { const e = new Error('timed out'); e.code = 'ETIMEDOUT'; throw e; }
++      if (outcome === 'timeout-after-charge') {
++        if (!charges.has(key)) createCharge(key, body);
++        const e = new Error('timed out'); e.code = 'ETIMEDOUT'; throw e;
++      }
++      if (outcome === 'reset') { const e = new Error('socket hang up'); e.code = 'ECONNRESET'; throw e; }
+       if (outcome === 'decline') return { status: 402, body: { message: 'Your card was declined.', code: 'insufficient_funds' } };
+-      return { status: 201, body: { id: `ch_${next++}`, amount: body.amount, customer: body.customer } };
++      if (outcome === 'http-504') return { status: 504, body: { message: 'gateway timeout' } };
++      if (charges.has(key)) return { status: 201, body: charges.get(key) };
++      return { status: 201, body: createCharge(key, body) };
+     }
+   };
+ }
+diff --git a/test/renewals.test.js b/test/renewals.test.js
+index b70fbc0..2a32723 100644
+--- a/test/renewals.test.js
++++ b/test/renewals.test.js
+@@ -17,3 +17,23 @@ test('records each renewal', async () => {
+   assert.equal(subs[0].currentPeriodEnd, NOW - 1000 + MONTH);
+   assert.equal(subs[1].currentPeriodEnd, NOW - 1000);
+ });
++
++test('recovers subscription renewal from transient timeout with settlement check', async (ctx) => {
++  ctx.mock.timers.enable({ apis: ['setTimeout'] });
++  const MONTH = 30 * 24 * 3600 * 1000, NOW = Date.UTC(2026, 3, 1);
++  const subs = [{ id: 's1', customer: { id: 'c1' }, priceCents: 900, periodMs: MONTH, currentPeriodEnd: NOW - 1000 }];
++  const t = fakeTransport(['timeout', 'ok']);
++  let settled = false;
++  const pending = renewDue(new GatewayClient(t), subs, NOW).then((res) => { settled = true; return res; });
++  await new Promise(resolve => setImmediate(resolve));
++  assert.equal(settled, false);
++  ctx.mock.timers.tick(100);
++  await new Promise(resolve => setImmediate(resolve));
++  assert.equal(settled, true);
++  const res = await pending;
++  assert.equal(res[0].ok, true);
++  assert.ok(res[0].chargeId);
++  assert.equal(t.calls.length, 2);
++  assert.equal(t.calls[0].headers['Idempotency-Key'], t.calls[1].headers['Idempotency-Key']);
++  assert.equal(subs[0].currentPeriodEnd, NOW - 1000 + MONTH);
++});

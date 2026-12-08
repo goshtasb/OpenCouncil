@@ -1,0 +1,28 @@
+{
+  "round": 1,
+  "expectedObjections": 4,
+  "rulingsCount": 4,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "Root-Cause Closures. update() compares a getById model wrapped by createOrganizationAwareIdentityProviderModel (organization-disabled isEnabled() is false) with an unwrapped updated model, so a hideOnLogin, linkOnly, or non-public change while the organization is disabled takes the both-false return and the hit path never reapplies getLoginPredicate(). Decide from idpDelegate.getById(model.getInternalId()) against the incoming updated model, and add the disable-organization, hide, re-enable test; keep getForLogin free of an isEnabled filter, which this diff does not implement and which still leaves a hidden or non-public id in the cached set."
+    },
+    {
+      "id": 2,
+      "ruling": "MEASURE",
+      "reason": "Read CacheManager.invalidateObject, bumpVersion, and addRevisioned (CacheManager.java:124-170) and the pre-existing addRevisioned(..., cache.getCurrentCounter()) calls in this class (the list-query method immediately above getForLogin) and at RealmCacheSession.java:1111. If bumpVersion stores counter.next() and the guard skips the put when that revision is greater than the second argument, delete NFR-2, Risk 2, and Executive Summary item 2 and keep getCurrentCounter(); if the guard accepts a put only when the second argument is the session startupRevision, NFR-2 stands and :240 must pass startupRevision."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "ISO/IEC/IEEE 29148 requirements quality and Evidence Over Rhetoric. getForLogin resolves cached ids through getById and does not filter disabled models (OrganizationAwareIdentityProviderBean does), and OrganizationCacheTest.java:401-415 only asserts a cache entry after a cold miss, so FR-2, the unconditional 0-SQL and ≤1 ms p99 in NFR-1, and the North Star citation are not established by this change. Restate FR-2 as the cached-id behavior and replace NFR-1 with a second getForLogin that returns the expected aliases while the same IdentityProviderListQuery remains; drop the latency and SQL figures or name a harness in this repository that measures them."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §6 and Proportionality. The new cleanups register the literal \"alias\" (OrganizationCacheTest.java:381 and :425), and testCacheIDPForLogin never asserts the returned stream, never uses a warm entry, never adds a second search key, and never creates or removes a login-eligible IDP. Adopt Test Plan items 2–3 and the disabled-organization test from objection 1, and correct only those new cleanups; line 303 is on main and stays out of this diff."
+    }
+  ],
+  "summary": "Ship only after update invalidation uses the unwrapped stored IDP, FR-2 and NFR-1 match the code with a warm-hit test, and the new test fixes its own aliases and covers the missing paths, leaving addRevisioned(..., cache.getCurrentCounter()) unchanged unless the CacheManager read in ruling 2 shows the guard requires startupRevision."
+}

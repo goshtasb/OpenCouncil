@@ -1,0 +1,8 @@
+{
+  "round": 3,
+  "verdict": "SHIP WITH CHANGES",
+  "openObjections": 5,
+  "converged": false,
+  "replySha256": "ca63c2449749e08867d6b1cc6996935770aa3d7a71755fb910c7efc6c3a6855f",
+  "planSha256": "bd575a5c84c337c57becca4089d153450bb2b04f63367995f3674af5c7fac6bf"
+}

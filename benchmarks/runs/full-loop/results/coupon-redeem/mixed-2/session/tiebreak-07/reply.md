@@ -1,0 +1,3 @@
+The objection is about two success-metric baselines. I'll read the unread tail of the request, then rule from the document and the standards.RULING 1: MINOR — The two Success Metrics baselines misstate HEAD: key derivation exists once at `src/coupons.js:10`, and no redemption path exists that could throw on a missing `userUses` map (S-03 Documentation §6; Constitution Law 4). That is wording in a metrics table; set both baselines to "N/A — no redemption path at HEAD" (the parity row may note the single derivation at `src/coupons.js:10`).
+
+SUMMARY: Objection 1 is a documentation-baseline correction and does not block sign-off.

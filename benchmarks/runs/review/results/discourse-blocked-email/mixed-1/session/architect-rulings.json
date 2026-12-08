@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Should blocked-email matching (and the stored blockedemails.email) be normalized with the repo's existing Email.downcase, which lowercases only the domain, or lowercased in full? Full lowercasing departs from both RFC 5321 §2.4 and how invite.rb:20 and userscontroller.rb:269 currently normalize.",
+    "ruling": "Blocked-email writes and lookups MUST canonicalize with the existing Email.downcase (fold the domain only and preserve local-part case) before the unique-index compare, and a BlockedEmail unit test MUST assert that a row stored as Email.downcase(\"User@Example.COM\") (\"User@example.com\") blocks \"User@EXAMPLE.com\" and does not block \"user@example.com\". — Single Source of Truth: invite.rb:20 and userscontroller.rb:269 already define mailbox identity as Email.downcase, and RFC 5321 §2.4 keeps the local-part case-sensitive. A block-list-only full lowercase would be a second identity, so folding the local-part is out of scope for this change."
+  }
+]

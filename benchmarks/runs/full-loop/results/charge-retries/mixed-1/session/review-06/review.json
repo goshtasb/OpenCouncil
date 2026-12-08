@@ -1,0 +1,10 @@
+{
+  "round": 6,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "Bounded timeout-only retries, one pinned idempotency key, fail-closed attribution, and named in-repo tests meet the constitution, R1, R2, and the starred checklist items with no remaining concern.",
+  "planSha256": "7bb62cd1d24cf904c5c2484f6a159168f2c8f0278a1fc8d671402aef926b590a",
+  "replySha256": "1ec9215d85c591f90f7a5d0d86c22ec870c5044bfaaedcdf696673f3665c741a"
+}

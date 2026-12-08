@@ -1,0 +1,17 @@
+{
+  "verifiedAt": "2026-11-17T02:39:45.238Z",
+  "headSha": "668bcb50be0fa66a938ffdc03ee1383edd69ff43",
+  "passed": true,
+  "gates": [
+    {
+      "name": "test",
+      "command": "npm test",
+      "required": true,
+      "standard": "12-point #4 Testing & Release Engineering",
+      "exitCode": 0,
+      "passed": true,
+      "durationMs": 199,
+      "output": "\n> shop-billing@1.4.0 test\n> node --test test/*.test.js\n\n✔ charges the customer (0.954667ms)\n✔ rejects a bad amount (0.472333ms)\n✔ a decline surfaces as CardDeclinedError without retrying (0.1025ms)\n✔ applies jittered backoff using injected timer (0.480458ms)\n✔ recovers existing charge when transport double replays charge on timeout (0.125666ms)\n✔ retries on gateway timeout up to 3 times (0.15075ms)\n✔ preserves identical idempotency key across all retries (0.177ms)\n✔ rethrows GatewayTimeoutError when all 3 retries time out (0.122084ms)\n✔ does not retry HTTP 504 GatewayError (0.116708ms)\n✔ does not retry on connection reset transport error (0.1385ms)\n✔ validates input parameters at trust boundary (0.320125ms)\n✔ generates valid UUIDv4 when idempotency key is omitted (0.1365ms)\n✔ emits structured telemetry events on retry and exhaustion (0.1685ms)\n✔ logger sync exceptions do not interrupt charge retries (0.063375ms)\n✔ logger async rejections do not interrupt charge retries (2.5335ms)\n✔ clamps backoff delay to [0, cap] and handles non-finite random returns (0.247542ms)\n✔ propagates error and aborts loop when injected helper throws (Test 12d) or rejects (Test 12e) (0.124917ms)\n✔ recovers via default setTimeout and Math.random using mock.timers with settlement check (0.952625ms)\n✔ records each renewal (1.065292ms)\n✔ recovers subscription renewal from transient timeout with settlement check (1.79975ms)\nℹ tests 20\nℹ suites 0\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 50.029958"
+    }
+  ]
+}

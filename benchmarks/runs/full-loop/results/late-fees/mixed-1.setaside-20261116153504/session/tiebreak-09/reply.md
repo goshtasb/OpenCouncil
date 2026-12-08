@@ -1,0 +1,3 @@
+The tie-break needs the numbered objections and the Lead's rationale. I'll read that section of the request now.The numbered open objections were not in the text available to me, and repository access is blocked, so I cannot read the offloaded section that contains them. I will not invent objection text or rulings.
+
+SUMMARY: No tie-break is issued because the Chief Engineer's numbered objections and the Lead's rationale were not in the material placed before me.

@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115025214-review-pr</code>, quick profile, base commit <code>e5f2689</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 1 · app/controllers/users_controller.rb:265-286</header><div class="md"><p><strong>Problem #3 (<code>change_email</code>) is wrong as stated.</strong></p><p>It is true that <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) creates an <code>EmailToken</code> and queues the <code>:authorize_email</code> job without validating the address.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 1 · app/models/blocked_email.rb:12-16</header><div class="md"><p><strong>FR-1 says &quot;atomically increment&quot; but doesn&#39;t say how, so there&#39;s no test for it.</strong></p><p>Today the code reads the row, increments the count in Ruby, and saves (<code>app/models/blocked_email.rb:12-16</code>). That loses updates when two requests overlap.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 3, round 1 · users_controller.rb:168</header><div class="md"><p><strong>FR-3 forbids the double count but doesn&#39;t say how to prevent it.</strong></p><p>I confirmed the double count: <code>user.valid?</code> (<code>users_controller.rb:168</code>) and then <code>user.save</code> (<code>:172</code>) each run every validation. So when <code>call_discourse_hub?</code> is true, <code>should_block?</code> writes twice.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 4, round 1 · app/models/user.rb:46</header><div class="md"><p><strong>FR-4 doesn&#39;t fix the misleading message the draft itself flags, and &quot;resets cleanly&quot; is undefined.</strong></p><p>Every email error the server returns, including &quot;has already been taken&quot; from the uniqueness check (<code>app/models/user.rb:46</code>), gets pushed into <code>rejectedEmails</code> (<code>create_account_controller.js:274-276</code>). The field then shows <code>user.email.invalid</code>, which reads &quot;Please enter a valid email address.&quot; (<code>config/locales/client.en.yml:216</code>).</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 5, round 2 · spec/models/blocked_email_spec.rb:13-14</header><div class="md"><p><strong>FR-1/NFR-1: normalizing only in Ruby misses manually loaded rows, which the diff itself says are expected.</strong></p><p><code>spec/models/blocked_email_spec.rb:13-14</code> says: &quot;If we manually load the table with some emails…&quot;.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;Problem #3 (change_email) is wrong as stated&quot; (app/controllers/users_controller.rb:265-286). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (10): app/assets/javascripts/discourse/controllers/create_account_controller.js, app/controllers/users_controller.rb, app/models/blocked_email.rb, app/models/user.rb, config/locales/server.en.yml, db/migrate/20130724201552_create_blocked_emails.rb, lib/validators/email_validator.rb, spec/components/validators/email_validator_spec.rb, spec/fabricators/blocked_email_fabricator.rb, spec/models/blocked_email_spec.rb</p>
+<pre><code class="lang-diff">diff --git a/app/assets/javascripts/discourse/controllers/create_account_controller.js b/app/assets/javascripts/discourse/controllers/create_account_controller.js
+index 6ec6c8f..7f48f71 100644
+--- a/app/assets/javascripts/discourse/controllers/create_account_controller.js
++++ b/app/assets/javascripts/discourse/controllers/create_account_controller.js
+@@ -14,6 +14,7 @@ Discourse.CreateAccountController = Discourse.Controller.extend(Discourse.ModalF
+   accountPasswordConfirm: 0,
+   accountChallenge: 0,
+   formSubmitted: false,
++  rejectedEmails: Em.A([]),
+ 
+   submitDisabled: function() {
+     if (this.get(&#39;formSubmitted&#39;)) return true;
+@@ -64,6 +65,14 @@ Discourse.CreateAccountController = Discourse.Controller.extend(Discourse.ModalF
+     }
+ 
+     email = this.get(&quot;accountEmail&quot;);
++
++    if (this.get(&#39;rejectedEmails&#39;).contains(email)) {
++      return Discourse.InputValidation.create({
++        failed: true,
++        reason: I18n.t(&#39;user.email.invalid&#39;)
++      });
++    }
++
+     if ((this.get(&#39;authOptions.email&#39;) === email) &amp;&amp; this.get(&#39;authOptions.email_valid&#39;)) {
+       return Discourse.InputValidation.create({
+         ok: true,
+@@ -84,7 +93,7 @@ Discourse.CreateAccountController = Discourse.Controller.extend(Discourse.ModalF
+       failed: true,
+       reason: I18n.t(&#39;user.email.invalid&#39;)
+     });
+-  }.property(&#39;accountEmail&#39;),
++  }.property(&#39;accountEmail&#39;, &#39;rejectedEmails.@each&#39;),
+ 
+   usernameMatch: function() {
+     if (this.usernameNeedsToBeValidatedWithEmail()) {
+@@ -262,6 +271,9 @@ Discourse.CreateAccountController = Discourse.Controller.extend(Discourse.ModalF
+         createAccountController.set(&#39;complete&#39;, true);
+       } else {
+         createAccountController.flash(result.message || I18n.t(&#39;create_account.failed&#39;), &#39;error&#39;);
++        if (result.errors &amp;&amp; result.errors.email &amp;&amp; result.values) {
++          createAccountController.get(&#39;rejectedEmails&#39;).pushObject(result.values.email);
++        }
+         createAccountController.set(&#39;formSubmitted&#39;, false);
+       }
+       if (result.active) {
+diff --git a/app/controllers/users_controller.rb b/app/controllers/users_controller.rb
+index 69c028e..168ab56 100644
+--- a/app/controllers/users_controller.rb
++++ b/app/controllers/users_controller.rb
+@@ -194,7 +194,9 @@ class UsersController &lt; ApplicationController
+     else
+       render json: {
+         success: false,
+-        message: I18n.t(&quot;login.errors&quot;, errors: user.errors.full_messages.join(&quot;\n&quot;))
++        message: I18n.t(&quot;login.errors&quot;, errors: user.errors.full_messages.join(&quot;\n&quot;)),
++        errors: user.errors.to_hash,
++        values: user.attributes.slice(&quot;name&quot;, &quot;username&quot;, &quot;email&quot;)
+       }
+     end
+   rescue ActiveRecord::StatementInvalid
+diff --git a/app/models/blocked_email.rb b/app/models/blocked_email.rb
+new file mode 100644
+index 0000000..6bc8a48
+--- /dev/null
++++ b/app/models/blocked_email.rb
+@@ -0,0 +1,25 @@
++class BlockedEmail &lt; ActiveRecord::Base
++
++  before_validation :set_defaults
++
++  validates :email, presence: true, uniqueness: true
++
++  def self.actions
++    @actions ||= Enum.new(:block, :do_nothing)
++  end
++
++  def self.should_block?(email)
++    record = BlockedEmail.where(email: email).first
++    if record
++      record.match_count += 1
++      record.last_match_at = Time.zone.now
++      record.save
++    end
++    record &amp;&amp; record.action_type == actions[:block]
++  end
++
++  def set_defaults
++    self.action_type ||= BlockedEmail.actions[:block]
++  end
++
++end
+diff --git a/app/models/user.rb b/app/models/user.rb
+index c8b7f1e..f4f5d9f 100644
+--- a/app/models/user.rb
++++ b/app/models/user.rb
+@@ -42,10 +42,9 @@ class User &lt; ActiveRecord::Base
+   has_one :user_search_data
+ 
+   validates_presence_of :username
+-  validates_presence_of :email
+-  validates_uniqueness_of :email
+   validate :username_validator
+-  validate :email_validator, if: :email_changed?
++  validates :email, presence: true, uniqueness: true
++  validates :email, email: true, if: :email_changed?
+   validate :password_validator
+ 
+   before_save :cook
+@@ -565,24 +564,6 @@ class User &lt; ActiveRecord::Base
+     end
+   end
+ 
+-  def email_validator
+-    if (setting = SiteSetting.email_domains_whitelist).present?
+-      unless email_in_restriction_setting?(setting)
+-        errors.add(:email, I18n.t(:&#39;user.email.not_allowed&#39;))
+-      end
+-    elsif (setting = SiteSetting.email_domains_blacklist).present?
+-      if email_in_restriction_setting?(setting)
+-        errors.add(:email, I18n.t(:&#39;user.email.not_allowed&#39;))
+-      end
+-    end
+-  end
+-
+-  def email_in_restriction_setting?(setting)
+-    domains = setting.gsub(&#39;.&#39;, &#39;\.&#39;)
+-    regexp = Regexp.new(&quot;@(#{domains})&quot;, true)
+-    self.email =~ regexp
+-  end
+-
+   def password_validator
+     if (@raw_password &amp;&amp; @raw_password.length &lt; 6) || (@password_required &amp;&amp; !@raw_password)
+       errors.add(:password, &quot;must be 6 letters or longer&quot;)
+diff --git a/config/locales/server.en.yml b/config/locales/server.en.yml
+index 356e0e7..6ce5772 100644
+--- a/config/locales/server.en.yml
++++ b/config/locales/server.en.yml
+@@ -731,6 +731,7 @@ en:
+       must_begin_with_alphanumeric: &quot;must begin with a letter or number&quot;
+     email:
+       not_allowed: &quot;is not allowed from that email provider. Please use another email address.&quot;
++      blocked: &quot;is not allowed.&quot;
+ 
+   invite_mailer:
+     subject_template: &quot;[%{site_name}] %{invitee_name} invited you to join a discussion on %{site_name}&quot;
+diff --git a/db/migrate/20130724201552_create_blocked_emails.rb b/db/migrate/20130724201552_create_blocked_emails.rb
+new file mode 100644
+index 0000000..2c669e3
+--- /dev/null
++++ b/db/migrate/20130724201552_create_blocked_emails.rb
+@@ -0,0 +1,12 @@
++class CreateBlockedEmails &lt; ActiveRecord::Migration
++  def change
++    create_table :blocked_emails do |t|
++      t.string :email, null: false
++      t.integer :action_type, null: false
++      t.integer :match_count, null: false, default: 0
++      t.datetime :last_match_at
++      t.timestamps
++    end
++    add_index :blocked_emails, :email, unique: true
++  end
++end
+diff --git a/lib/validators/email_validator.rb b/lib/validators/email_validator.rb
+new file mode 100644
+index 0000000..c2e4284
+--- /dev/null
++++ b/lib/validators/email_validator.rb
+@@ -0,0 +1,24 @@
++class EmailValidator &lt; ActiveModel::EachValidator
++
++  def validate_each(record, attribute, value)
++    if (setting = SiteSetting.email_domains_whitelist).present?
++      unless email_in_restriction_setting?(setting, value)
++        record.errors.add(attribute, I18n.t(:&#39;user.email.not_allowed&#39;))
++      end
++    elsif (setting = SiteSetting.email_domains_blacklist).present?
++      if email_in_restriction_setting?(setting, value)
++        record.errors.add(attribute, I18n.t(:&#39;user.email.not_allowed&#39;))
++      end
++    end
++    if record.errors[attribute].blank? and BlockedEmail.should_block?(value)
++      record.errors.add(attribute, I18n.t(:&#39;user.email.blocked&#39;))
++    end
++  end
++
++  def email_in_restriction_setting?(setting, value)
++    domains = setting.gsub(&#39;.&#39;, &#39;\.&#39;)
++    regexp = Regexp.new(&quot;@(#{domains})&quot;, true)
++    value =~ regexp
++  end
++
++end
+\ No newline at end of file
+diff --git a/spec/components/validators/email_validator_spec.rb b/spec/components/validators/email_validator_spec.rb
+new file mode 100644
+index 0000000..2591a1e
+--- /dev/null
++++ b/spec/components/validators/email_validator_spec.rb
+@@ -0,0 +1,23 @@
++require &#39;spec_helper&#39;
++
++describe EmailValidator do
++
++  let(:record) { Fabricate.build(:user, email: &quot;bad@spamclub.com&quot;) }
++  let(:validator) { described_class.new({attributes: :email}) }
++  subject(:validate) { validator.validate_each(record,:email,record.email) }
++
++  context &quot;blocked email&quot; do
++    it &quot;doesn&#39;t add an error when email doesn&#39;t match a blocked email&quot; do
++      BlockedEmail.stubs(:should_block?).with(record.email).returns(false)
++      validate
++      record.errors[:email].should_not be_present
++    end
++
++    it &quot;adds an error when email matches a blocked email&quot; do
++      BlockedEmail.stubs(:should_block?).with(record.email).returns(true)
++      validate
++      record.errors[:email].should be_present
++    end
++  end
++
++end
+diff --git a/spec/fabricators/blocked_email_fabricator.rb b/spec/fabricators/blocked_email_fabricator.rb
+new file mode 100644
+index 0000000..7e93250
+--- /dev/null
++++ b/spec/fabricators/blocked_email_fabricator.rb
+@@ -0,0 +1,4 @@
++Fabricator(:blocked_email) do
++  email { sequence(:email) { |n| &quot;bad#{n}@spammers.org&quot; } }
++  action_type BlockedEmail.actions[:block]
++end
+diff --git a/spec/models/blocked_email_spec.rb b/spec/models/blocked_email_spec.rb
+new file mode 100644
+index 0000000..d1a6fe8
+--- /dev/null
++++ b/spec/models/blocked_email_spec.rb
+@@ -0,0 +1,48 @@
++require &#39;spec_helper&#39;
++
++describe BlockedEmail do
++
++  let(:email) { &#39;block@spamfromhome.org&#39; }
++
++  describe &quot;new record&quot; do
++    it &quot;sets a default action_type&quot; do
++      BlockedEmail.create(email: email).action_type.should == BlockedEmail.actions[:block]
++    end
++
++    it &quot;last_match_at is null&quot; do
++      # If we manually load the table with some emails, we can see whether those emails
++      # have ever been blocked by looking at last_match_at.
++      BlockedEmail.create(email: email).last_match_at.should be_nil
++    end
++  end
++
++  describe &quot;#should_block?&quot; do
++    subject { BlockedEmail.should_block?(email) }
++
++    it &quot;returns false if a record with the email doesn&#39;t exist&quot; do
++      subject.should be_false
++    end
++
++    shared_examples &quot;when a BlockedEmail record matches&quot; do
++      it &quot;updates statistics&quot; do
++        Timecop.freeze(Time.zone.now) do
++          expect { subject }.to change { blocked_email.reload.match_count }.by(1)
++          blocked_email.last_match_at.should be_within_one_second_of(Time.zone.now)
++        end
++      end
++    end
++
++    context &quot;action_type is :block&quot; do
++      let!(:blocked_email) { Fabricate(:blocked_email, email: email, action_type: BlockedEmail.actions[:block]) }
++      it { should be_true }
++      include_examples &quot;when a BlockedEmail record matches&quot;
++    end
++
++    context &quot;action_type is :do_nothing&quot; do
++      let!(:blocked_email) { Fabricate(:blocked_email, email: email, action_type: BlockedEmail.actions[:do_nothing]) }
++      it { should be_false }
++      include_examples &quot;when a BlockedEmail record matches&quot;
++    end
++  end
++
++end</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit e5f2689dbccc43df20b894e2dbd32e7b671bacdc</td></tr><tr><td>05:03</td><td>Saved plan-v1 (5a79d3cfb76e36cff81a351b218d761ad1e3c628e39cecfec81cf574727e4c8e)</td></tr><tr><td>06:41</td><td>Round 1 finished: SHIP WITH CHANGES, objections: 6, converged: false</td></tr><tr><td>08:28</td><td>Chief Architect issued 1 ruling(s) for chief_engineer (round 1).</td></tr><tr><td>13:07</td><td>Tie-break completed with 6 rulings (expected 6).</td></tr><tr><td>16:16</td><td>Saved changes-v2 (762e2142ef80f96f1c1d6191b7808070288469337bdc311943ab826962e7a27e)</td></tr><tr><td>16:16</td><td>Saved plan-v2 (56b5ec1f3b363105d1ccb182396897203a262aca02e0a677ad28bf5d8814dfea)</td></tr><tr><td>17:29</td><td>Round 2 finished: SHIP WITH CHANGES, objections: 4, converged: false</td></tr><tr><td>17:29</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>17:29</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Binding rulings from the Chief Architect</h2><section class="seat arch"><header><span class="who">Chief Architect</span> ruling 1, asked by chief_engineer</header><div class="md"><p><strong>Q:</strong> Some defects sit in code that this diff moves verbatim or leaves untouched: the domain regex with no end anchor (lib/validators/emailvalidator.rb:19-20, copied unchanged from the old Useremailinrestrictionsetting?), and changeemail sending mail before validating (2). Are fixes for these in scope for this change, or tracked separately? FR-2&#39;s &quot;anchored to end of domain&quot; and the draft&#39;s changeemail requirement depend on the answer. The Operator asked for no scope beyond what the diff shows.</p><p><strong>Ruling:</strong> The missing end anchor is in scope for this change and blocks ship: emailinrestrictionsetting? in lib/validators/emailvalidator.rb MUST end-anchor the domain (\z), and spec/components/validators/emailvalidatorspec.rb MUST fail a match of user@allowed.com.evil.com when the setting is allowed.com. UsersControllerchangeemail stays out of this PRD: do not add a requirement or edit that action; record userscontroller.rb:265-286 as a separate tracked defect, and do not claim this change blocks email changes or confirmation mail. — The regex is in lines this diff adds, so a verbatim move from Useremailinrestrictionsetting? does not grandfather it (Root-Cause Closures; Operator scope is the diff, and these lines are in it). changeemail is outside the diff, so implementing it here would expand scope, while dropping the finding would waive a defect the review charter forbids.</p></div></section>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change extracts user email domain restriction logic (<code>email_domains_whitelist</code> and <code>email_domains_blacklist</code>) from <code>User</code> into a reusable <code>EmailValidator</code>, introduces a <code>BlockedEmail</code> model and <code>blocked_emails</code> table to block specific email addresses and record match statistics (<code>match_count</code>, <code>last_match_at</code>), returns structured validation <code>errors</code> and attribute <code>values</code> from <code>UsersController#create</code> on signup failure, and updates <code>Discourse.CreateAccountController</code> to mark server-rejected emails as invalid in the signup modal.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Previously, Discourse only restricted registration by domain-wide settings (<code>SiteSetting.email_domains_whitelist</code> and <code>SiteSetting.email_domains_blacklist</code> in <code>app/models/user.rb:568-584</code>) and did not block specific abusive email addresses or return field-level email error state to the signup modal (<code>app/controllers/users_controller.rb:194-197</code>, <code>app/assets/javascripts/discourse/controllers/create_account_controller.js:58-96</code>). However, as implemented in commit <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code>, the diff introduces critical defects:</p>
+<ol><li><strong>Case-sensitive &amp; unnormalized lookup bypass</strong>: <code>BlockedEmail.should_block?</code> (<code>app/models/blocked_email.rb:12</code>) queries <code>BlockedEmail.where(email: email).first</code> without normalizing case or whitespace, allowing trivial bypass (e.g., <code>Bad@SpamClub.com</code>).</li><li><strong>Database writes inside validation</strong>: <code>BlockedEmail.should_block?</code> (<code>app/models/blocked_email.rb:11-18</code>) mutates <code>match_count</code> and <code>last_match_at</code> during <code>EmailValidator#validate_each</code> (<code>lib/validators/email_validator.rb:13</code>). When <code>SiteSetting.call_discourse_hub?</code> is enabled, <code>UsersController#create</code> (<code>app/controllers/users_controller.rb:168-172</code>) calls <code>user.valid?</code> and then <code>user.save</code>, double-incrementing <code>match_count</code> for <code>:do_nothing</code> records and risking lost updates under concurrency.</li><li><strong>Unvalidated email change dispatch</strong>: <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) does not invoke <code>EmailValidator</code> before creating an <code>EmailToken</code> and enqueuing <code>:authorize_email</code> jobs to blocked addresses.</li><li><strong>Client prototype state &amp; misleading error</strong>: <code>CreateAccountController</code> (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,69-74</code>) defines <code>rejectedEmails: Em.A([])</code> on the class prototype and displays <code>I18n.t(&#39;user.email.invalid&#39;)</code> (&quot;Please enter a valid email address.&quot;) instead of the server rejection reason.</li></ol>
+<h5>Solution &amp; Scope</h5>
+<p><strong>Prioritization (WSJF)</strong>: High cost of delay (spam account prevention and broken validation semantics) with small job size across 10 files justifies immediate remediation before merge.</p>
+<ul><li><strong>In Scope</strong>:<ul><li><code>BlockedEmail</code> persistence, normalization, atomic hit tracking, and <code>:block</code> / <code>:do_nothing</code> actions (<code>db/migrate/20130724201552_create_blocked_emails.rb</code>, <code>app/models/blocked_email.rb</code>).</li><li><code>EmailValidator</code> domain whitelist/blacklist and <code>BlockedEmail</code> checks (<code>lib/validators/email_validator.rb</code>, <code>app/models/user.rb</code>, <code>config/locales/server.en.yml</code>).</li><li><code>UsersController#create</code> failure JSON (<code>errors</code>, <code>values</code>) and <code>CreateAccountController</code> rejected-email feedback (<code>app/controllers/users_controller.rb</code>, <code>app/assets/javascripts/discourse/controllers/create_account_controller.js</code>).</li><li>Unit and controller specs (<code>spec/models/blocked_email_spec.rb</code>, <code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/controllers/users_controller_spec.rb</code>, <code>test/javascripts/</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Admin UI or CRUD endpoints for <code>BlockedEmail</code> (not present in diff).</li><li>Retroactive invalidation of existing <code>User</code> records when <code>email_changed?</code> is false (<code>app/models/user.rb:47</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>New Registrant</strong>: When submitting the signup form (<code>CreateAccountController#createAccount</code>), if the email is blocked, domain-restricted, or taken, the server rejects creation and the form immediately flags the email field until edited.</li><li><strong>Site Administrator / System</strong>: When a registration or email update uses an address in <code>blocked_emails</code>, the system increments <code>match_count</code>, updates <code>last_match_at</code>, and blocks the change if <code>action_type == BlockedEmail.actions[:block]</code>.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 100% of signup/email-change attempts matching a <code>BlockedEmail</code> with <code>action_type = :block</code> are rejected (measured via <code>blocked_emails.match_count</code> and <code>last_match_at</code>).</li><li><strong>Guardrail Metrics</strong>: 0% regression in valid user signup success rate; 0 double-increments of <code>match_count</code> per request when <code>SiteSetting.call_discourse_hub?</code> is enabled.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Case/Whitespace Bypass Risk</strong>: Normalize emails (<code>strip.downcase</code>) before saving and querying in <code>BlockedEmail</code> and <code>EmailValidator</code>.</li><li><strong>Regex Prefix-Match Risk</strong>: <code>Regexp.new(&quot;@(#{domains})&quot;, true)</code> in <code>lib/validators/email_validator.rb:20</code> lacks an end anchor (<code>$</code>), matching <code>@whitelist.com.evil.com</code>; anchor regex with <code>\\z</code> or <code>$</code>.</li><li><strong>Prototype Mutation Risk</strong>: Initialize or reset <code>rejectedEmails</code> per controller instance/modal lifecycle in <code>create_account_controller.js</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li>Assume <code>BlockedEmail</code> rows are populated via Rails console/ActiveRecord or SQL prior to admin UI implementation; therefore DB column <code>action_type</code> requires a schema-level default (<code>1</code>) matching <code>BlockedEmail.actions[:block]</code>.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code> (diff against <code>main</code> <code>138eeacd00fad7e6efb57b2bb21fbf97088167b8</code>).</li><li><strong>Changed Files (10)</strong>: <code>app/assets/javascripts/discourse/controllers/create_account_controller.js</code>, <code>app/controllers/users_controller.rb</code>, <code>app/models/blocked_email.rb</code>, <code>app/models/user.rb</code>, <code>config/locales/server.en.yml</code>, <code>db/migrate/20130724201552_create_blocked_emails.rb</code>, <code>lib/validators/email_validator.rb</code>, <code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/fabricators/blocked_email_fabricator.rb</code>, <code>spec/models/blocked_email_spec.rb</code>.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (<code>BlockedEmail</code> Schema &amp; Model)</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb:1-12</code> and <code>app/models/blocked_email.rb:1-25</code> MUST define <code>blocked_emails</code> with unique index on <code>email</code>, default <code>action_type</code> to <code>BlockedEmail.actions[:block]</code> (<code>1</code>) in both ActiveRecord (<code>before_validation</code>) and DB migration, validate inclusion of <code>action_type</code> in <code>BlockedEmail.actions.values</code>, and normalize <code>email</code> (<code>strip.downcase</code>) before validation and in <code>should_block?(email)</code>.<ul><li><em>Given</em> a <code>BlockedEmail</code> with <code>email: &#39;block@spamfromhome.org&#39;</code> and <code>action_type: BlockedEmail.actions[:block]</code>, <em>When</em> <code>BlockedEmail.should_block?(&#39; BLOCK@spamfromhome.org &#39;)</code> is called, <em>Then</em> it MUST atomically increment <code>match_count</code> by 1, set <code>last_match_at</code> to <code>Time.zone.now</code>, and return <code>true</code> (and <code>false</code>, not <code>nil</code>, when no record matches).</li></ul></li><li><strong>FR-2 (<code>EmailValidator</code> &amp; <code>User</code> Validation)</strong>: <code>lib/validators/email_validator.rb:1-24</code> and <code>app/models/user.rb:46-47</code> MUST validate <code>email</code> when <code>email_changed?</code> is true against <code>SiteSetting.email_domains_whitelist</code>, <code>SiteSetting.email_domains_blacklist</code> (anchored to end of domain), and <code>BlockedEmail.should_block?(value)</code> only when <code>record.errors[attribute].blank?</code> and <code>value.present?</code>.<ul><li><em>Given</em> a <code>User</code> with a changed email matching a <code>:block</code> <code>BlockedEmail</code>, <em>When</em> validated, <em>Then</em> <code>user.errors[:email]</code> MUST include <code>I18n.t(:&#39;user.email.blocked&#39;)</code> (<code>&quot;is not allowed.&quot;</code>).</li></ul></li><li><strong>FR-3 (<code>UsersController#create</code> Error Payload)</strong>: <code>app/controllers/users_controller.rb:195-200</code> MUST return <code>errors: user.errors.to_hash</code> and <code>values: user.attributes.slice(&quot;name&quot;, &quot;username&quot;, &quot;email&quot;)</code> when <code>user.save</code> fails, and MUST NOT execute <code>BlockedEmail.should_block?</code> twice during a single <code>create</code> action when <code>SiteSetting.call_discourse_hub?</code> is true (<code>app/controllers/users_controller.rb:168-172</code>).<ul><li><em>Given</em> an invalid signup request, <em>When</em> <code>POST /users</code> fails validation, <em>Then</em> the JSON response MUST include <code>success: false</code>, <code>message</code>, <code>errors</code>, and <code>values</code> containing only <code>&quot;name&quot;</code>, <code>&quot;username&quot;</code>, and <code>&quot;email&quot;</code>.</li></ul></li><li><strong>FR-4 (<code>CreateAccountController</code> Rejected Emails)</strong>: <code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,69-74,96,274-276</code> MUST track server-rejected emails in <code>rejectedEmails</code>, re-evaluate <code>emailValidation</code> (<code>property(&#39;accountEmail&#39;, &#39;rejectedEmails.@each&#39;)</code>), and fail validation when <code>accountEmail</code> is in <code>rejectedEmails</code>.<ul><li><em>Given</em> <code>POST /users</code> returns <code>errors.email</code> and <code>values.email</code>, <em>When</em> the promise resolves in <code>CreateAccountController#createAccount</code>, <em>Then</em> <code>values.email</code> MUST be pushed to <code>rejectedEmails</code> and <code>emailValidation.failed</code> MUST be <code>true</code>.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Performance)</strong>: <code>BlockedEmail.should_block?</code> lookup MUST use the unique B-tree index <code>index_blocked_emails_on_email</code> (<code>db/migrate/20130724201552_create_blocked_emails.rb:10</code>) with p99 query latency &lt; 5ms.</li><li><strong>NFR-2 (Security &amp; Privacy)</strong>: <code>UsersController#create</code> error <code>values</code> (<code>app/controllers/users_controller.rb:199</code>) MUST slice only <code>(&quot;name&quot;, &quot;username&quot;, &quot;email&quot;)</code> and NEVER expose <code>password_hash</code>, <code>salt</code>, or <code>auth_token</code>.</li><li><strong>NFR-3 (Accessibility &amp; i18n)</strong>: All error strings MUST resolve through <code>I18n.t</code> (<code>config/locales/server.en.yml:734</code>, <code>config/locales/client.en.yml:216</code>) and render via <code>{{inputTip}}</code> (<code>app/assets/javascripts/discourse/templates/modal/create_account.js.handlebars:22</code>).</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Manual DB Loading Claim (<code>spec/models/blocked_email_spec.rb:13-14</code>)</strong>: Comment claims <code>&quot;If we manually load the table with some emails, we can see whether those emails have ever been blocked by looking at last_match_at.&quot;</code><ul><li><em>Check required before merge</em>: Verify migration <code>db/migrate/20130724201552_create_blocked_emails.rb:5</code> sets a DB default on <code>action_type</code> so raw SQL inserts without <code>action_type</code> do not fail <code>NOT NULL</code> constraints.</li></ul></li><li><strong>Commit Message Claim (<code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code>)</strong>: Commit message claims <code>&quot;Add comprehensive email validation for blocked users&quot;</code>.<ul><li><em>Check required before merge</em>: Verify <code>BlockedEmail</code> normalizes case/whitespace and <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) validates against <code>EmailValidator</code> before sending confirmation emails.</li></ul></li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Existing users with unchanged emails (<code>email_changed? == false</code>, <code>app/models/user.rb:47</code>) MUST remain valid even if their email or domain is later blocked (<code>spec/models/user_spec.rb:522-526</code>).</li><li><code>EmailValidator</code> resides in <code>lib/validators/email_validator.rb</code>, autoloaded via <code>config/application.rb:36</code>.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest</strong>: Full-stack feature touching DB, model, validator, controller, and Ember controller; S-01, S-02, and S-03 apply.</li><li><strong>01 Architecture §2</strong>: Validator logic is isolated in <code>lib/validators/email_validator.rb</code>; persistence in <code>app/models/blocked_email.rb</code>.</li><li><strong>02 Coding Practices §1.1 &amp; §2 (SRP &amp; Functional Core / Imperative Shell)</strong>: <code>BlockedEmail.should_block?</code> violates Functional Core by mutating DB state inside ActiveModel validation; side effects and domain regex checks must be isolated cleanly.</li><li><strong>02 Coding Practices §3 (File-Size Limits)</strong>: New files are ≤48 lines (<code>blocked_email.rb</code> 25L, <code>email_validator.rb</code> 24L, specs 23L/48L), well within the 250-line limit; touched legacy files (<code>user.rb</code> 657L, <code>users_controller.rb</code> 414L, <code>create_account_controller.js</code> 288L) are net-reduced or minimally modified.</li><li><strong>02 Coding Practices §6 (Testing)</strong>: Unit specs must cover <code>EmailValidator</code>, <code>BlockedEmail</code>, <code>UsersController#create</code>, and <code>CreateAccountController</code>.</li><li><strong>03 Documentation §5</strong>: Inline comments must explain <em>why</em>, not unverified external workflows.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Privacy/Data Minimization</strong>: <code>blocked_emails</code> stores only the blocked email string, integer <code>action_type</code>, <code>match_count</code>, and timestamps.</li><li><strong>Rollback Safety</strong>: Migration <code>CreateBlockedEmails</code> (<code>db/migrate/20130724201552_create_blocked_emails.rb</code>) uses reversible <code>change</code> (<code>create_table</code> / <code>add_index</code>).</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Unit (<code>spec/models/blocked_email_spec.rb</code>)</strong>: Verify default <code>action_type</code>, <code>nil</code> initial <code>last_match_at</code>, case-insensitive <code>should_block?</code> returning boolean <code>true</code>/<code>false</code>, and <code>match_count</code>/<code>last_match_at</code> updates under <code>Timecop.freeze</code>.</li><li><strong>Unit (<code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/models/user_spec.rb</code>)</strong>: Verify whitelist, blacklist, blocked email error addition, and short-circuiting (<code>BlockedEmail.should_block?</code> not called when domain validation already failed).</li><li><strong>Controller (<code>spec/controllers/users_controller_spec.rb</code>)</strong>: Verify failed <code>POST /users</code> returns <code>errors</code> hash and <code>values</code> slice (<code>name</code>, <code>username</code>, <code>email</code>), and single <code>match_count</code> increment when <code>call_discourse_hub?</code> is true.</li><li><strong>Frontend (<code>test/javascripts/controllers/create_account_controller_test.js</code>)</strong>: Verify <code>rejectedEmails</code> marks <code>emailValidation.failed == true</code> on rejected email and resets cleanly.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1 (<code>BlockedEmail</code> model &amp; schema)</td><td><code>spec/models/blocked_email_spec.rb</code></td></tr><tr><td>FR-2 (<code>EmailValidator</code> &amp; <code>User</code>)</td><td><code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/models/user_spec.rb</code></td></tr><tr><td>FR-3 (<code>UsersController#create</code> JSON)</td><td><code>spec/controllers/users_controller_spec.rb</code></td></tr><tr><td>FR-4 (<code>CreateAccountController</code>)</td><td><code>test/javascripts/controllers/create_account_controller_test.js</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><code>blocked_emails.match_count</code> and <code>blocked_emails.last_match_at</code> (<code>app/models/blocked_email.rb:14-15</code>) provide built-in DB telemetry on blocked signup attempts.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Run <code>rake db:migrate</code> to create <code>blocked_emails</code>; feature is inert until rows are inserted into <code>blocked_emails</code> (<code>action_type = 2</code> (<code>:do_nothing</code>) supports shadow/audit mode before <code>:block</code>).</li><li><strong>Rollback</strong>: Set <code>action_type = 2</code> (<code>:do_nothing</code>) on <code>blocked_emails</code> rows to disable blocking immediately without code deploy, or revert commit <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code> and run <code>rake db:rollback</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new gems, JS libraries, or external dependencies are added (<code>Gemfile</code> and <code>Gemfile.lock</code> unchanged).</p>
+<h4>Executive Summary</h4>
+<p>This change extracts email domain restrictions into <code>EmailValidator</code>, adds <code>BlockedEmail</code> to block specific addresses with hit counters, and wires server email errors into <code>CreateAccountController</code>. Before shipping, the patch must fix case-sensitive <code>BlockedEmail</code> lookups (<code>app/models/blocked_email.rb:12</code>), double-counting during <code>UsersController#create</code> validation (<code>app/controllers/users_controller.rb:168-172</code>), missing <code>UsersController#create</code> and QUnit tests, and prototype-shared <code>rejectedEmails</code> state (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17</code>).</p></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 6 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 6</p>
+<p>I checked the diff against the code at <code>e5f2689</code>. Most of the draft&#39;s defect list holds up. One claim is materially wrong (#2), one item is labelled as an Architect ruling when no ruling exists (#1), and several requirements can&#39;t be tested as written (#3–#6).</p>
+<ol><li><strong>A &quot;Chief Architect Ruling&quot; that doesn&#39;t exist.</strong><ul><li>The section &quot;Key Assumptions &amp; Chief Architect Rulings&quot; requires a database default on <code>action_type</code>. No Architect ruling exists for this session.</li><li>The comment it relies on (<code>spec/models/blocked_email_spec.rb:13-14</code>) only says that <code>last_match_at</code> shows whether a manually loaded email was ever matched. It says nothing about inserting rows without <code>action_type</code>.</li><li>As the migration stands (<code>db/migrate/20130724201552_create_blocked_emails.rb:5</code>, <code>null: false</code>, no default), any insert that bypasses ActiveRecord must supply <code>action_type</code>. The only default is the model callback (<code>app/models/blocked_email.rb:3,21-23</code>).</li><li><strong>Fix:</strong> rename the section &quot;Assumptions&quot;. Either remove the database-default requirement or move it into FR-1 as an explicit migration change with a test that inserts by raw SQL without <code>action_type</code> and expects it to succeed.</li></ul></li><li><strong>Problem #3 (<code>change_email</code>) is wrong as stated.</strong><ul><li>It is true that <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) creates an <code>EmailToken</code> and queues the <code>:authorize_email</code> job without validating the address.</li><li>But the change is still rejected later. When the link is clicked, <code>EmailToken.confirm</code> sets <code>user.email = email_token.email</code> and calls <code>user.save!</code> (<code>app/models/email_token.rb:52-53</code>). That runs <code>EmailValidator</code>, because the email has changed. The resulting <code>RecordInvalid</code> is caught (<code>:57</code>), so <code>confirm</code> returns nil and the user sees <code>change_email.error</code> (<code>users_controller.rb:288-294</code>).</li><li>The real defect is narrower: a confirmation email is still sent to the blocked address, the user gets a generic error, and <code>match_count</code> only increases when the link is clicked.</li><li><strong>Fix:</strong> restate Problem #3 that way. Whether to add a check before sending is a scope question for the Architect (below); this diff doesn&#39;t touch <code>change_email</code>.</li></ul></li><li><strong>NFR-1 (&quot;p99 &lt; 5ms&quot;) has no way to be measured.</strong> I found no benchmark harness or latency metric for this lookup in the repo.<ul><li><strong>Fix:</strong> replace it with structural checks: a unique index on <code>blocked_emails.email</code> exists (migration <code>:10</code>), and the lookup query uses equality on that column. Or name the tool and environment that would measure p99.</li></ul></li><li><strong>FR-1 says &quot;atomically increment&quot; but doesn&#39;t say how, so there&#39;s no test for it.</strong> Today the code reads the row, increments the count in Ruby, and saves (<code>app/models/blocked_email.rb:12-16</code>). That loses updates when two requests overlap.<ul><li><strong>Fix:</strong> require an increment done in the database, e.g. <code>where(id: record.id).update_all([&quot;match_count = match_count + 1, last_match_at = ?&quot;, Time.zone.now])</code>.</li><li>Add a test that loads a stale copy of the row, bumps the count once by another route, calls <code>should_block?</code>, and expects the count to have gone up by 2.</li><li>Also specify that the return value is a strict boolean. Today it returns <code>nil</code> when there is no record, because of <code>record &amp;&amp; ...</code> on <code>:18</code>.</li></ul></li><li><strong>FR-3 forbids the double count but doesn&#39;t say how to prevent it.</strong><ul><li>I confirmed the double count: <code>user.valid?</code> (<code>users_controller.rb:168</code>) and then <code>user.save</code> (<code>:172</code>) each run every validation. So when <code>call_discourse_hub?</code> is true, <code>should_block?</code> writes twice.</li><li>The guard on <code>:168</code> is needed so the hub registration only happens for a valid user, so dropping it isn&#39;t an option.</li><li><strong>Fix:</strong> the PRD has to choose a design. My recommendation: split <code>BlockedEmail</code> into a lookup with no side effects, which the validator calls, and a separate counting step called once per request. That also removes the 02 Coding Practices §2 problem the draft already cites.</li><li>Test: in <code>spec/controllers/users_controller_spec.rb</code>, set <code>SiteSetting.call_discourse_hub?</code> to true, stub <code>DiscourseHub.register_nickname</code>, post a blocked email, and expect <code>match_count</code> to rise by exactly 1.</li><li>Also add the missing failure-path assertions on the JSON keys <code>errors</code> and <code>values</code>. The existing &quot;failed signup&quot; examples only check that <code>success</code> is not true (around spec lines 471-480).</li></ul></li><li><strong>FR-4 doesn&#39;t fix the misleading message the draft itself flags, and &quot;resets cleanly&quot; is undefined.</strong><ul><li>Every email error the server returns, including &quot;has already been taken&quot; from the uniqueness check (<code>app/models/user.rb:46</code>), gets pushed into <code>rejectedEmails</code> (<code>create_account_controller.js:274-276</code>). The field then shows <code>user.email.invalid</code>, which reads &quot;Please enter a valid email address.&quot; (<code>config/locales/client.en.yml:216</code>).</li><li><strong>Fix:</strong> FR-4 must say which reason the field shows. I recommend the server&#39;s <code>errors.email[0]</code>.</li><li>It must also say when <code>rejectedEmails</code> is cleared. As written, the array defined at <code>:17</code> lives on the class and keeps its contents for the whole page session.</li><li>Only then can the planned <code>test/javascripts/controllers/create_account_controller_test.js</code> assert anything. That directory exists; it currently contains only <code>topic_controller_test.js</code>.</li></ul></li></ol>
+<p>QUESTION FOR ARCHITECT: Some defects sit in code that this diff moves verbatim or leaves untouched: the domain regex with no end anchor (<code>lib/validators/email_validator.rb:19-20</code>, copied unchanged from the old <code>User#email_in_restriction_setting?</code>), and <code>change_email</code> sending mail before validating (#2). Are fixes for these in scope for this change, or tracked separately? FR-2&#39;s &quot;anchored to end of domain&quot; and the draft&#39;s <code>change_email</code> requirement depend on the answer. The Operator asked for no scope beyond what the diff shows.</p>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>What I verified:<ul><li>The enum values are <code>block = 1</code> and <code>do_nothing = 2</code> (<code>lib/enum.rb:17</code>), so the draft&#39;s rollback step (&quot;set <code>action_type = 2</code>&quot;) is correct. Rows set that way still update the counters.</li><li><code>values</code> is sliced to <code>name</code>, <code>username</code> and <code>email</code> (<code>users_controller.rb:199</code>), as NFR-2 requires.</li><li><code>lib/validators/</code> is autoloaded (<code>config/application.rb:36</code>).</li><li>The existing domain-list specs in <code>spec/models/user_spec.rb:488-530</code> still cover the moved logic.</li></ul></li><li>FR-1&#39;s <code>strip.downcase</code> lowercases the part of the address before the <code>@</code>. Existing code only lowercases the domain (<code>lib/email.rb:19-22</code>), and signup stores the raw input (<code>app/models/user.rb:87</code>). That&#39;s acceptable for matching against the block list, but the PRD should say it is deliberate.</li><li><code>lib/validators/email_validator.rb</code> has no newline at the end of the file.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I ran no tests, linters or migrations. The machine has Ruby 4.0.6, the lockfile pins Rails 3.2.12, and there is no <code>vendor/bundle</code>, so the suite can&#39;t run here. The behaviour above comes from reading the code, not from runs.</li><li>I did not run the QUnit/Ember tests.</li><li>I did not look for other callers that save a <code>User</code> with a changed email (admin tools, invites, <code>User.create_for_email</code> at <code>user.rb:93</code>) and would now pick up the block-list check and the counter writes.</li><li>I did not check locales other than <code>en</code>.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ol><li><strong>Objection 1 &amp; Ruling 1 (STANDS — Fabricated Architect Ruling / <code>action_type</code> DB Default)</strong>: Adopted. Removed the database-default requirement on <code>blocked_emails.action_type</code>. <code>db/migrate/20130724201552_create_blocked_emails.rb:5</code> keeps <code>action_type</code> as <code>null: false</code> with no schema default so raw SQL inserts omitting <code>action_type</code> fail closed, and <code>BlockedEmail#set_defaults</code> (<code>app/models/blocked_email.rb:3,21-23</code>) remains the only default (<code>BlockedEmail.actions[:block]</code>, <code>1</code>). Updated <code>## Key Assumptions &amp; Chief Architect Rulings</code> to record only verified assumptions and actual Round 1 rulings (R1, Rulings 1–6).</li><li><strong>Objection 2, Ruling 2 (MEASURE — <code>UsersController#change_email</code> &amp; <code>EmailToken.confirm</code>) &amp; R1</strong>: Measured and adopted. Reading <code>app/controllers/users_controller.rb:265-296</code> and <code>app/models/email_token.rb:37-60</code> confirms that <code>UsersController#change_email</code> (<code>:265-286</code>) creates an <code>EmailToken</code> (<code>:276</code>) and enqueues <code>:authorize_email</code> (<code>:277-283</code>) without invoking <code>EmailValidator</code>. When the confirmation link is visited, <code>UsersController#authorize_email</code> (<code>:288-296</code>) calls <code>EmailToken.confirm(params[:token])</code> (<code>app/models/email_token.rb:37-60</code>), which assigns <code>user.email = email_token.email</code> (<code>:52</code>) and calls <code>user.save!</code> (<code>:53</code>) inside <code>User.transaction</code> (<code>:45</code>). Because <code>email_changed?</code> is <code>true</code> (<code>app/models/user.rb:47</code>), <code>EmailValidator</code> runs, raises <code>ActiveRecord::RecordInvalid</code>, rolls back the transaction, and is rescued at <code>app/models/email_token.rb:57</code>, returning <code>nil</code> and rendering generic <code>I18n.t(&#39;change_email.error&#39;)</code> (<code>users_controller.rb:293</code>). Problem #3 is restated accordingly; per R1 and Ruling 2, <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) is recorded as a separate tracked defect outside this PRD&#39;s scope, no FR edits <code>change_email</code>, and no section claims confirmation mail is blocked.</li><li><strong>Objection 3 &amp; Ruling 3 (STANDS — Unmeasurable Latency NFR-1)</strong>: Adopted. Replaced <code>p99 &lt; 5ms</code> in NFR-1 with checkable structural requirements: the unique index <code>index_blocked_emails_on_email</code> (<code>db/migrate/20130724201552_create_blocked_emails.rb:10</code>) exists, and lookups use equality on <code>blocked_emails.email</code>.</li><li><strong>Objection 4 &amp; Ruling 4 (STANDS — Atomic Counter Update &amp; Strict Boolean)</strong>: Adopted. Updated FR-1 to require a single SQL update <code>BlockedEmail.where(id: record.id).update_all([&quot;match_count = match_count + 1, last_match_at = ?&quot;, Time.zone.now])</code>, a strict boolean return (<code>true</code>/<code>false</code>, never <code>nil</code>), deliberate full-address <code>strip.downcase</code> normalization (including local part before <code>@</code>, unlike <code>Email.downcase</code> in <code>lib/email.rb:19-22</code>), and a stale-row concurrency test in <code>spec/models/blocked_email_spec.rb</code> asserting <code>match_count</code> increases by <code>2</code> when a stale row is incremented elsewhere before calling <code>should_block?</code>.</li><li><strong>Objection 5 &amp; Ruling 5 (STANDS — Side-Effect-Free Validator Lookup &amp; Single Counter Increment in <code>UsersController#create</code>)</strong>: Adopted. Updated FR-1, FR-2, and FR-3 so <code>EmailValidator#validate_each</code> (<code>lib/validators/email_validator.rb:13</code>) calls side-effect-free <code>BlockedEmail.blocks?(value)</code> only when <code>record.errors[attribute].blank?</code>, and <code>UsersController#create</code> (<code>app/controllers/users_controller.rb:168-200</code>) invokes <code>BlockedEmail.should_block?(user.email)</code> once per request when a <code>BlockedEmail</code> row matches, tested in <code>spec/controllers/users_controller_spec.rb</code> with <code>SiteSetting.call_discourse_hub?</code> set to <code>true</code> (<code>match_count</code> <code>+1</code>) and assertions on <code>errors</code> and <code>values</code>.</li><li><strong>Objection 6 &amp; Ruling 6 (STANDS — <code>CreateAccountController</code> Server Error Reason &amp; Per-Instance <code>rejectedEmails</code>)</strong>: Adopted. Updated FR-4 so <code>Discourse.CreateAccountController</code> (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,69-74,274-276</code>) initializes <code>rejectedEmails</code> inside <code>init</code> (preventing shared prototype state across instances), stores and displays <code>result.errors.email[0]</code> as <code>emailValidation.reason</code>, defines reset as a newly constructed controller having an empty <code>rejectedEmails</code> collection, and tests <code>reason</code>, <code>failed: true</code>, and two-instance isolation in <code>test/javascripts/controllers/create_account_controller_test.js</code>.</li><li><strong>R1 &amp; Chief Engineer Notes (Domain Regex End-Anchor &amp; Trailing Newline)</strong>: Adopted. FR-2 requires <code>EmailValidator#email_in_restriction_setting?</code> (<code>lib/validators/email_validator.rb:18-22</code>) to end-anchor the domain with <code>\z</code> (<code>Regexp.new(&quot;@(#{domains})\\z&quot;, true)</code>), tested in <code>spec/components/validators/email_validator_spec.rb</code> against <code>user@allowed.com.evil.com</code> when <code>email_domains_whitelist</code> is <code>&#39;allowed.com&#39;</code>, and requires a trailing newline at <code>lib/validators/email_validator.rb:24</code>.</li></ol></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change extracts email domain restrictions (<code>email_domains_whitelist</code> and <code>email_domains_blacklist</code>) from <code>User</code> into <code>EmailValidator</code>, adds <code>BlockedEmail</code> (<code>blocked_emails</code> table) to block specific addresses and track match statistics (<code>match_count</code>, <code>last_match_at</code>), returns structured <code>errors</code> and <code>values</code> from <code>UsersController#create</code> on signup failure, and updates <code>Discourse.CreateAccountController</code> to display server-rejected email errors in the signup modal.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Previously, Discourse restricted emails only by domain settings (<code>app/models/user.rb:568-584</code>) and returned only a flattened error string on signup failure (<code>app/controllers/users_controller.rb:194-197</code>). Commit <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code> adds address-level blocking and client feedback, but contains five defects:</p>
+<ol><li><strong>Case/whitespace bypass &amp; lost updates in <code>BlockedEmail</code></strong>: <code>BlockedEmail.should_block?</code> (<code>app/models/blocked_email.rb:11-19</code>) queries <code>where(email: email)</code> without normalizing case or whitespace, performs a non-atomic read-modify-write on <code>match_count</code> (<code>:14-16</code>), and returns <code>nil</code> instead of <code>false</code> when no record matches (<code>:18</code>).</li><li><strong>Double counter writes during <code>UsersController#create</code></strong>: <code>EmailValidator#validate_each</code> (<code>lib/validators/email_validator.rb:13</code>) mutates the database during validation. When <code>SiteSetting.call_discourse_hub?</code> is true, <code>UsersController#create</code> calls <code>user.valid?</code> (<code>app/controllers/users_controller.rb:168</code>) and <code>user.save</code> (<code>:172</code>), incrementing <code>match_count</code> twice per signup request.</li><li><strong>Unanchored domain regex in <code>EmailValidator</code></strong>: <code>EmailValidator#email_in_restriction_setting?</code> (<code>lib/validators/email_validator.rb:19-20</code>) builds <code>Regexp.new(&quot;@(#{domains})&quot;, true)</code> without an end anchor (<code>\z</code>), allowing <code>user@allowed.com.evil.com</code> to match <code>allowed.com</code>.</li><li><strong>Confirmation mail sent before validation in <code>UsersController#change_email</code> (tracked separately)</strong>: <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) creates an <code>EmailToken</code> (<code>:276</code>) and enqueues <code>:authorize_email</code> (<code>:277-283</code>) without running <code>EmailValidator</code>; rejection only happens when the confirmation link runs <code>EmailToken.confirm</code> (<code>app/models/email_token.rb:52-57</code>), where <code>user.save!</code> fails validation, rolls back, and renders generic <code>I18n.t(&#39;change_email.error&#39;)</code> (<code>users_controller.rb:293</code>).</li><li><strong>Prototype-shared <code>rejectedEmails</code> &amp; wrong error reason</strong>: <code>CreateAccountController</code> (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,69-74,274-276</code>) defines <code>rejectedEmails: Em.A([])</code> on the class prototype and displays <code>I18n.t(&#39;user.email.invalid&#39;)</code> (&quot;Please enter a valid email address.&quot;) instead of <code>result.errors.email[0]</code>.</li></ol>
+<h5>Solution &amp; Scope</h5>
+<p><strong>Prioritization (WSJF)</strong>: High cost of delay (spam signup bypass, lost/double counter updates, and broken signup feedback) across 10 touched files requires fixing in-diff defects before merge.</p>
+<ul><li><strong>In Scope</strong>:<ul><li><code>BlockedEmail</code> normalization (<code>strip.downcase</code>), side-effect-free <code>blocks?(email)</code> lookup, and single-query atomic <code>should_block?(email)</code> counter update (<code>db/migrate/20130724201552_create_blocked_emails.rb</code>, <code>app/models/blocked_email.rb</code>).</li><li><code>EmailValidator</code> end-anchored domain regex (<code>\z</code>) and side-effect-free <code>BlockedEmail.blocks?</code> check (<code>lib/validators/email_validator.rb</code>, <code>app/models/user.rb</code>, <code>config/locales/server.en.yml</code>).</li><li>Single counter update and failure JSON (<code>errors</code>, <code>values</code>) in <code>UsersController#create</code> (<code>app/controllers/users_controller.rb</code>).</li><li>Per-instance <code>rejectedEmails</code> initialization in <code>init</code> and displaying <code>errors.email[0]</code> in <code>CreateAccountController</code> (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js</code>).</li><li>RSpec and QUnit test suites (<code>spec/models/blocked_email_spec.rb</code>, <code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/controllers/users_controller_spec.rb</code>, <code>test/javascripts/controllers/create_account_controller_test.js</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Editing <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>), tracked separately per Chief Architect Ruling R1.</li><li>Admin UI or CRUD endpoints for <code>BlockedEmail</code>.</li><li>Validating existing <code>User</code> records when <code>email_changed?</code> is false (<code>app/models/user.rb:47</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>New Registrant</strong>: When submitting the signup form (<code>CreateAccountController#createAccount</code>), if the email is blocked, domain-restricted, or already taken, <code>POST /users</code> rejects creation and the email field immediately displays the server&#39;s <code>errors.email[0]</code> message until the email is edited.</li><li><strong>Site Administrator / System</strong>: When a signup request in <code>UsersController#create</code> matches a <code>BlockedEmail</code> record, the system atomically increments <code>match_count</code> once, updates <code>last_match_at</code>, and rejects signup when <code>action_type == BlockedEmail.actions[:block]</code>.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 100% of <code>UsersController#create</code> signup attempts and <code>User</code> saves with <code>email_changed? == true</code> matching a <code>:block</code> <code>BlockedEmail</code> (case-insensitively) are rejected, measured via <code>blocked_emails.match_count</code> and <code>last_match_at</code>.</li><li><strong>Guardrail Metrics</strong>: 0 double-increments of <code>match_count</code> per <code>UsersController#create</code> request when <code>SiteSetting.call_discourse_hub?</code> is true; 0 subdomain prefix bypasses on <code>email_domains_whitelist</code>.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Case/Whitespace &amp; Subdomain Bypass Risk</strong>: Normalize <code>BlockedEmail</code> addresses with <code>strip.downcase</code> and anchor domain regex with <code>\z</code>.</li><li><strong>Concurrency &amp; Double-Counting Risk</strong>: Separate pure validation lookup (<code>BlockedEmail.blocks?</code>) from atomic SQL increment (<code>update_all</code>) executed once in <code>UsersController#create</code>.</li><li><strong>Cross-Instance UI State Leak Risk</strong>: Initialize <code>rejectedEmails</code> inside <code>CreateAccountController#init</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling 1 (<code>action_type</code> Default)</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb:5</code> keeps <code>action_type</code> as <code>null: false</code> with no DB column default so raw SQL inserts omitting <code>action_type</code> fail closed; <code>BlockedEmail#set_defaults</code> (<code>app/models/blocked_email.rb:3,21-23</code>) is the sole default (<code>BlockedEmail.actions[:block]</code>, <code>1</code>).</li><li><strong>Ruling 2 &amp; R1 (Scope of Domain Anchor vs. <code>change_email</code>)</strong>: End-anchoring <code>EmailValidator#email_in_restriction_setting?</code> (<code>lib/validators/email_validator.rb:19-20</code>) with <code>\z</code> is in scope and blocks ship; <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) is out of scope and tracked as a separate defect.</li><li><strong>Rulings 3–6</strong>: NFR-1 uses structural index/query checks; <code>BlockedEmail</code> uses a side-effect-free lookup in <code>EmailValidator</code> and one atomic SQL <code>match_count = match_count + 1</code> update in <code>UsersController#create</code>; <code>CreateAccountController</code> initializes <code>rejectedEmails</code> in <code>init</code> and displays <code>errors.email[0]</code>.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code> (diff against <code>main</code> <code>138eeacd00fad7e6efb57b2bb21fbf97088167b8</code>, 10 changed files).</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (<code>BlockedEmail</code> Schema &amp; Model)</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb:1-12</code> and <code>app/models/blocked_email.rb:1-25</code> MUST define <code>blocked_emails</code> with <code>null: false</code> (no DB default) on <code>action_type</code>, unique index on <code>email</code>, default <code>action_type</code> to <code>BlockedEmail.actions[:block]</code> (<code>1</code>) in <code>before_validation :set_defaults</code>, and normalize <code>email</code> via <code>strip.downcase</code> before validation and in lookups (deliberately lowercasing both local part and domain for blocklist matching, unlike <code>Email.downcase</code> at <code>lib/email.rb:19-22</code>). <code>BlockedEmail.blocks?(email)</code> MUST perform a side-effect-free equality lookup on normalized <code>email</code> and return a strict boolean (<code>true</code>/<code>false</code>). <code>BlockedEmail.should_block?(email)</code> MUST look up the normalized <code>email</code>, execute <code>BlockedEmail.where(id: record.id).update_all([&quot;match_count = match_count + 1, last_match_at = ?&quot;, Time.zone.now])</code> when found, and return a strict boolean (<code>true</code> if <code>record.action_type == actions[:block]</code>, <code>false</code> otherwise, never <code>nil</code>).<ul><li><em>Given</em> a <code>BlockedEmail</code> with <code>email: &#39;block@spamfromhome.org&#39;</code> and a stale in-memory copy where another process has incremented <code>match_count</code> by 1, <em>When</em> <code>BlockedEmail.should_block?(&#39; BLOCK@spamfromhome.org &#39;)</code> is called, <em>Then</em> <code>match_count</code> in the database MUST have increased by 2, <code>last_match_at</code> MUST be updated, and it MUST return <code>true</code> (and strict <code>false</code> when no record matches).</li></ul></li><li><strong>FR-2 (<code>EmailValidator</code> &amp; <code>User</code> Validation)</strong>: <code>lib/validators/email_validator.rb:1-24</code> (with trailing newline) and <code>app/models/user.rb:46-47</code> MUST validate <code>email</code> when <code>email_changed?</code> is true against <code>SiteSetting.email_domains_whitelist</code> and <code>SiteSetting.email_domains_blacklist</code> using <code>Regexp.new(&quot;@(#{domains})\\z&quot;, true)</code>, and when <code>record.errors[attribute].blank?</code> and <code>BlockedEmail.blocks?(value)</code> is true, add <code>I18n.t(:&#39;user.email.blocked&#39;)</code> (<code>&quot;is not allowed.&quot;</code>, <code>config/locales/server.en.yml:734</code>) without mutating database state.<ul><li><em>Given</em> <code>SiteSetting.email_domains_whitelist = &#39;allowed.com&#39;</code>, <em>When</em> <code>EmailValidator</code> validates <code>&#39;user@allowed.com.evil.com&#39;</code>, <em>Then</em> <code>record.errors[:email]</code> MUST include <code>I18n.t(:&#39;user.email.not_allowed&#39;)</code>.</li></ul></li><li><strong>FR-3 (<code>UsersController#create</code> Counter &amp; Error Payload)</strong>: <code>app/controllers/users_controller.rb:157-201</code> MUST invoke <code>BlockedEmail.should_block?(user.email)</code> at most once per <code>create</code> request when a <code>BlockedEmail</code> row matches the submitted address (preventing double increments when <code>SiteSetting.call_discourse_hub?</code> is true at <code>:168-172</code>), and when <code>user.save</code> fails (<code>:194-200</code>), MUST render JSON with <code>success: false</code>, <code>message</code>, <code>errors: user.errors.to_hash</code>, and <code>values: user.attributes.slice(&quot;name&quot;, &quot;username&quot;, &quot;email&quot;)</code>.<ul><li><em>Given</em> <code>SiteSetting.call_discourse_hub?</code> is <code>true</code> and a <code>:block</code> <code>BlockedEmail</code> matches <code>params[:email]</code>, <em>When</em> <code>POST /users</code> executes, <em>Then</em> <code>blocked_email.reload.match_count</code> MUST increment by 1 and the JSON response MUST include <code>errors[&quot;email&quot;]</code> and <code>values</code> with keys <code>&quot;name&quot;</code>, <code>&quot;username&quot;</code>, and <code>&quot;email&quot;</code>.</li></ul></li><li><strong>FR-4 (<code>CreateAccountController</code> Rejected Emails)</strong>: <code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,69-74,96,274-276</code> MUST initialize <code>rejectedEmails</code> inside <code>init</code> so controller instances do not share state (defining reset as a newly constructed controller having an empty <code>rejectedEmails</code>), record the rejected email and server reason <code>result.errors.email[0]</code> when <code>POST /users</code> returns <code>result.errors.email</code> and <code>result.values.email</code>, and return <code>Discourse.InputValidation.create({ failed: true, reason: &lt;errors.email[0]&gt; })</code> from <code>emailValidation</code> when <code>accountEmail</code> matches.<ul><li><em>Given</em> <code>POST /users</code> fails with <code>errors: { email: [&quot;is not allowed.&quot;] }</code> and <code>values: { email: &quot;bad@spam.com&quot; }</code>, <em>When</em> <code>createAccount</code> resolves, <em>Then</em> <code>emailValidation.failed</code> MUST be <code>true</code>, <code>emailValidation.reason</code> MUST equal <code>&quot;is not allowed.&quot;</code>, and a newly constructed <code>Discourse.CreateAccountController.create()</code> MUST have an empty <code>rejectedEmails</code> list.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Performance / Indexing)</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb:10</code> MUST define a unique index on <code>blocked_emails.email</code>, and <code>BlockedEmail.blocks?</code> / <code>BlockedEmail.should_block?</code> MUST query equality on <code>blocked_emails.email</code>.</li><li><strong>NFR-2 (Security &amp; Privacy)</strong>: <code>UsersController#create</code> (<code>app/controllers/users_controller.rb:199</code>) MUST slice only <code>(&quot;name&quot;, &quot;username&quot;, &quot;email&quot;)</code> and never expose <code>password_hash</code>, <code>salt</code>, or <code>auth_token</code>.</li><li><strong>NFR-3 (Accessibility &amp; i18n)</strong>: Server errors MUST use <code>I18n.t</code> (<code>config/locales/server.en.yml:733-734</code>) and render in <code>CreateAccountController</code> via <code>{{inputTip validation=emailValidation}}</code> (<code>app/assets/javascripts/discourse/templates/modal/create_account.js.handlebars:22</code>).</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Manual DB Loading Comment (<code>spec/models/blocked_email_spec.rb:13-14</code>)</strong>: Claims manual table loads can inspect <code>last_match_at</code> to see if emails were ever blocked.<ul><li><em>Check before merge</em>: <code>spec/models/blocked_email_spec.rb:12-16</code> verifies <code>last_match_at</code> defaults to <code>nil</code>; raw SQL loaders must supply <code>action_type</code> because <code>db/migrate/20130724201552_create_blocked_emails.rb:5</code> is <code>null: false</code> without a DB default.</li></ul></li><li><strong>Commit Message (<code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code>)</strong>: Claims <code>&quot;Add comprehensive email validation for blocked users&quot;</code>.<ul><li><em>Check before merge</em>: Verify <code>BlockedEmail</code> normalizes case/whitespace and <code>EmailValidator</code> end-anchors domains (<code>\z</code>); note that <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) still sends confirmation mail before <code>EmailToken.confirm</code> (<code>app/models/email_token.rb:52-57</code>) rejects the change.</li></ul></li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Existing <code>User</code> records with <code>email_changed? == false</code> (<code>app/models/user.rb:47</code>) MUST remain valid even if their email or domain is later blocked (<code>spec/models/user_spec.rb:522-526</code>).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest &amp; 01 Architecture §2</strong>: Full-stack change isolating validation in <code>lib/validators/email_validator.rb</code> and persistence in <code>app/models/blocked_email.rb</code>.</li><li><strong>02 Coding Practices §1.1 &amp; §2 (SRP &amp; Functional Core / Imperative Shell)</strong>: <code>EmailValidator</code> calls pure <code>BlockedEmail.blocks?</code> (Functional Core), while <code>UsersController#create</code> performs the single <code>BlockedEmail.should_block?</code> counter write (Imperative Shell).</li><li><strong>02 Coding Practices §3 &amp; §6 (File Size &amp; Testing)</strong>: New files are ≤48 lines (limit 250); unit, controller, and QUnit tests cover all changed paths.</li><li><strong>03 Documentation §5</strong>: Comments explain rationale without asserting unverified external behavior.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Rollback Safety</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb</code> uses reversible <code>change</code>.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Model (<code>spec/models/blocked_email_spec.rb</code>)</strong>: Test default <code>action_type</code>, <code>nil</code> <code>last_match_at</code>, case/whitespace normalization, <code>blocks?</code> purity, <code>should_block?</code> strict boolean return (<code>false</code> when missing), and stale-row atomic <code>+2</code> increment.</li><li><strong>Validator (<code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/models/user_spec.rb</code>)</strong>: Test <code>BlockedEmail.blocks?</code> error addition, short-circuiting when domain check fails, and rejection of <code>user@allowed.com.evil.com</code> when <code>email_domains_whitelist</code> is <code>&#39;allowed.com&#39;</code>.</li><li><strong>Controller (<code>spec/controllers/users_controller_spec.rb</code>)</strong>: Test failed <code>POST /users</code> JSON keys <code>errors</code> and <code>values</code> (<code>name</code>, <code>username</code>, <code>email</code>), and single <code>match_count</code> increment (<code>+1</code>) when <code>SiteSetting.call_discourse_hub?</code> is <code>true</code>.</li><li><strong>Frontend (<code>test/javascripts/controllers/create_account_controller_test.js</code>)</strong>: Test <code>emailValidation.failed === true</code>, <code>emailValidation.reason === errors.email[0]</code>, and <code>rejectedEmails</code> isolation between two controller instances.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1 (<code>BlockedEmail</code> model &amp; atomic counter)</td><td><code>spec/models/blocked_email_spec.rb</code></td></tr><tr><td>FR-2 (<code>EmailValidator</code> <code>\z</code> anchor &amp; pure lookup)</td><td><code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/models/user_spec.rb</code></td></tr><tr><td>FR-3 (<code>UsersController#create</code> single count &amp; JSON)</td><td><code>spec/controllers/users_controller_spec.rb</code></td></tr><tr><td>FR-4 (<code>CreateAccountController</code> reason &amp; <code>init</code>)</td><td><code>test/javascripts/controllers/create_account_controller_test.js</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><code>blocked_emails.match_count</code> and <code>blocked_emails.last_match_at</code> track signup match frequency and recency.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Run <code>rake db:migrate</code>; rows with <code>action_type = 2</code> (<code>:do_nothing</code>) record hits without blocking before switching to <code>action_type = 1</code> (<code>:block</code>).</li><li><strong>Rollback</strong>: Update <code>blocked_emails</code> rows to <code>action_type = 2</code> (<code>:do_nothing</code>), or revert commit <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code> and run <code>rake db:rollback</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new gems or JavaScript dependencies are introduced (<code>Gemfile</code> and <code>Gemfile.lock</code> are unchanged).</p>
+<h4>Executive Summary</h4>
+<p>This change introduces <code>BlockedEmail</code>, <code>EmailValidator</code>, and signup modal error handling for rejected emails, but cannot ship as-is. Before merge, it must normalize <code>BlockedEmail</code> lookups (<code>strip.downcase</code>), end-anchor <code>EmailValidator</code> domain regexes with <code>\z</code> (<code>lib/validators/email_validator.rb:20</code>), decouple pure validation (<code>BlockedEmail.blocks?</code>) from a single atomic SQL counter increment (<code>update_all</code>) in <code>UsersController#create</code> (<code>app/controllers/users_controller.rb:168-172</code>), initialize <code>rejectedEmails</code> per <code>CreateAccountController</code> instance in <code>init</code> while displaying <code>errors.email[0]</code> (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,72</code>), and add the missing RSpec and QUnit tests.</p></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 4 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 4</p>
+<p>Draft v2 handles every Round 1 ruling (Rulings 1–6, R1). I checked these points against the code: <code>users_controller.rb:157-201</code> (<code>valid?</code> at :168, <code>save</code> at :172), <code>email_token.rb:37-60</code> (<code>email=</code> at :52, <code>save!</code> at :53, rescue at :57), <code>lib/email.rb:19-22</code>, the existing email specs at <code>spec/models/user_spec.rb:488-565</code>, and that <code>test/javascripts/controllers/</code> exists (it holds <code>topic_controller_test.js</code>). The four objections below are new problems that v2&#39;s own design introduces or leaves unclear.</p>
+<ol><li><strong>FR-1/FR-3: the required <code>strip.downcase</code> crashes on a nil email, so <code>POST /users</code> returns a 500.</strong><ul><li>FR-3 has <code>UsersController#create</code> call <code>BlockedEmail.should_block?(user.email)</code>. If the request has no <code>email</code> param, <code>user.email</code> is nil, and FR-1&#39;s <code>strip.downcase</code> raises <code>NoMethodError</code>.</li><li>Neither rescue at <code>users_controller.rb:201-203</code> catches that. The client gets a 500 instead of the <code>success: false</code> / <code>errors</code> / <code>values</code> JSON that FR-3 promises.</li><li>The same crash can happen inside <code>EmailValidator</code>. <code>user.rb:47</code> has no <code>allow_nil</code>, and <code>ActiveModel::EachValidator</code> only skips nil when <code>allow_nil</code> is set. So an existing user whose email is set to nil reaches <code>BlockedEmail.blocks?(nil)</code>.</li><li><code>BlockedEmail</code>&#39;s own <code>before_validation</code> normalization also runs before <code>presence: true</code> (<code>blocked_email.rb:3,5</code>).</li><li><strong>Change:</strong> FR-1 must make normalization nil-safe (for example <code>email.to_s.strip.downcase</code>, or an early <code>false</code> for blank input). Then:<ul><li><code>blocks?(nil)</code> and <code>should_block?(nil)</code> must return <code>false</code>.</li><li><code>BlockedEmail.new(email: nil)</code> must be invalid with a presence error, not an exception.</li><li>Test plan: a <code>POST /users</code> with no <code>email</code> returns <code>success: false</code> JSON with <code>errors[&quot;email&quot;]</code>, and one <code>blocked_email_spec</code> case for each nil path.</li></ul></li></ul></li><li><strong>FR-1/NFR-1: normalizing only in Ruby misses manually loaded rows, which the diff itself says are expected.</strong><ul><li><code>spec/models/blocked_email_spec.rb:13-14</code> says: &quot;If we manually load the table with some emails…&quot;.</li><li>A raw-SQL insert skips the <code>before_validation</code> normalization. A row like <code>&#39;Spammer@X.com&#39;</code> would then never equal the lowercased lookup in <code>blocks?</code> or <code>should_block?</code>, so that address would never be blocked.</li><li>The unique index at <code>migration:10</code> is case-sensitive, so <code>&#39;a@x.com&#39;</code> and <code>&#39;A@x.com&#39;</code> can both exist.</li><li>Ruling 1 already set the fail-closed principle for raw inserts that omit <code>action_type</code>. The same reasoning applies here.</li><li><strong>Change:</strong> add a DB CHECK constraint to the new migration (<code>email = lower(trim(email))</code>) so non-normalized raw inserts fail. Use <code>up</code>/<code>down</code>, or <code>reversible</code>, so <code>rake db:rollback</code> still works. Add a spec asserting that a raw <code>INSERT</code> of a mixed-case email raises <code>ActiveRecord::StatementInvalid</code>.</li><li>Keeping the equality lookup and the plain unique index then still satisfies NFR-1.</li></ul></li><li><strong>FR-3: &quot;at most once&quot; contradicts its own acceptance test, and the call site is not fixed.</strong><ul><li>FR-3 says <code>should_block?</code> is invoked &quot;at most once&quot;, which allows zero calls. Its Given/When/Then requires <code>+1</code>.</li><li>FR-3 also doesn&#39;t say where the call goes. The <code>suspicious?</code> early return (:158), <code>valid?</code> (:168) and <code>save</code> (:172) give different counts depending on placement.</li><li><strong>Change:</strong> &quot;exactly once per <code>create</code> request that passes <code>suspicious?</code> (:158), placed before <code>user.valid?</code> (:168), whatever <code>call_discourse_hub?</code> is set to.&quot;</li><li>Test both <code>call_discourse_hub?</code> true and false (each gives <code>+1</code>).</li><li>Also test that a <code>:do_nothing</code> row gives <code>+1</code> and the signup succeeds.</li></ul></li><li><strong>The North Star metric can&#39;t be measured the way it&#39;s written.</strong><ul><li>It says &quot;100% of <code>UsersController#create</code> attempts and <code>User</code> saves with <code>email_changed? == true</code>… are rejected, measured via <code>match_count</code>/<code>last_match_at</code>.&quot;</li><li>Under FR-3, only <code>create</code> increments <code>match_count</code>. Other <code>User</code> saves don&#39;t, including <code>EmailToken.confirm</code> at <code>email_token.rb:52-53</code>, which R1 put out of scope.</li><li><code>match_count</code> counts matches, not rejections: <code>:do_nothing</code> rows increment it too.</li><li>There is also no denominator, so &quot;100%&quot; can&#39;t be computed.</li><li><strong>Change:</strong> restate it as a test-verified invariant. Two specs pin it:<ul><li>a <code>:block</code> row rejects <code>User#valid?</code> for case and whitespace variants;</li><li><code>create</code> increments the counter by exactly 1.</li></ul></li><li>Then either drop the claim about other save paths or label it as not instrumented.</li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>In the controller, <code>should_block?</code>&#39;s return value is unused; the controller calls it only for the counter. A name like <code>record_match!</code> would be clearer. This is optional.</li><li><code>user_spec.rb:554-558</code> (&quot;email whitelist should not be used to validate existing records&quot;) stubs <code>email_domains_blacklist</code> instead of the whitelist. That&#39;s a pre-existing test bug outside this diff, worth tracking.</li><li>The <code>&quot;is not allowed.&quot;</code> reason in FR-4 has no subject when shown alone in the input tip. This is a UX choice for the Lead.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not run RSpec, QUnit, migrations or linters. No test database is set up in this read-only checkout, so &quot;existing tests green&quot; is unverified.</li><li>I did not check that this Ember version supports <code>Em.A().contains</code> and <code>@each</code>.</li><li>I did not check <code>User</code> email write paths beyond those in <code>users_controller.rb</code> and <code>email_token.rb</code>.</li><li>I did not check non-English locale files for the <code>user.email.blocked</code> key.</li><li>I did not check what the DB adapter does with CHECK constraints across environments.</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115025214-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (10): app/assets/javascripts/discourse/controllers/create_account_controller.js, app/controllers/users_controller.rb, app/models/blocked_email.rb, app/models/user.rb, config/locales/server.en.yml, db/migrate/20130724201552_create_blocked_emails.rb, lib/validators/email_validator.rb, spec/components/validators/email_validator_spec.rb, spec/fabricators/blocked_email_fabricator.rb, spec/models/blocked_email_spec.rb</p>
+<pre><code class="lang-diff">diff --git a/app/assets/javascripts/discourse/controllers/create_account_controller.js b/app/assets/javascripts/discourse/controllers/create_account_controller.js
+index 6ec6c8f..7f48f71 100644
+--- a/app/assets/javascripts/discourse/controllers/create_account_controller.js
++++ b/app/assets/javascripts/discourse/controllers/create_account_controller.js
+@@ -14,6 +14,7 @@ Discourse.CreateAccountController = Discourse.Controller.extend(Discourse.ModalF
+   accountPasswordConfirm: 0,
+   accountChallenge: 0,
+   formSubmitted: false,
++  rejectedEmails: Em.A([]),
+ 
+   submitDisabled: function() {
+     if (this.get(&#39;formSubmitted&#39;)) return true;
+@@ -64,6 +65,14 @@ Discourse.CreateAccountController = Discourse.Controller.extend(Discourse.ModalF
+     }
+ 
+     email = this.get(&quot;accountEmail&quot;);
++
++    if (this.get(&#39;rejectedEmails&#39;).contains(email)) {
++      return Discourse.InputValidation.create({
++        failed: true,
++        reason: I18n.t(&#39;user.email.invalid&#39;)
++      });
++    }
++
+     if ((this.get(&#39;authOptions.email&#39;) === email) &amp;&amp; this.get(&#39;authOptions.email_valid&#39;)) {
+       return Discourse.InputValidation.create({
+         ok: true,
+@@ -84,7 +93,7 @@ Discourse.CreateAccountController = Discourse.Controller.extend(Discourse.ModalF
+       failed: true,
+       reason: I18n.t(&#39;user.email.invalid&#39;)
+     });
+-  }.property(&#39;accountEmail&#39;),
++  }.property(&#39;accountEmail&#39;, &#39;rejectedEmails.@each&#39;),
+ 
+   usernameMatch: function() {
+     if (this.usernameNeedsToBeValidatedWithEmail()) {
+@@ -262,6 +271,9 @@ Discourse.CreateAccountController = Discourse.Controller.extend(Discourse.ModalF
+         createAccountController.set(&#39;complete&#39;, true);
+       } else {
+         createAccountController.flash(result.message || I18n.t(&#39;create_account.failed&#39;), &#39;error&#39;);
++        if (result.errors &amp;&amp; result.errors.email &amp;&amp; result.values) {
++          createAccountController.get(&#39;rejectedEmails&#39;).pushObject(result.values.email);
++        }
+         createAccountController.set(&#39;formSubmitted&#39;, false);
+       }
+       if (result.active) {
+diff --git a/app/controllers/users_controller.rb b/app/controllers/users_controller.rb
+index 69c028e..168ab56 100644
+--- a/app/controllers/users_controller.rb
++++ b/app/controllers/users_controller.rb
+@@ -194,7 +194,9 @@ class UsersController &lt; ApplicationController
+     else
+       render json: {
+         success: false,
+-        message: I18n.t(&quot;login.errors&quot;, errors: user.errors.full_messages.join(&quot;\n&quot;))
++        message: I18n.t(&quot;login.errors&quot;, errors: user.errors.full_messages.join(&quot;\n&quot;)),
++        errors: user.errors.to_hash,
++        values: user.attributes.slice(&quot;name&quot;, &quot;username&quot;, &quot;email&quot;)
+       }
+     end
+   rescue ActiveRecord::StatementInvalid
+diff --git a/app/models/blocked_email.rb b/app/models/blocked_email.rb
+new file mode 100644
+index 0000000..6bc8a48
+--- /dev/null
++++ b/app/models/blocked_email.rb
+@@ -0,0 +1,25 @@
++class BlockedEmail &lt; ActiveRecord::Base
++
++  before_validation :set_defaults
++
++  validates :email, presence: true, uniqueness: true
++
++  def self.actions
++    @actions ||= Enum.new(:block, :do_nothing)
++  end
++
++  def self.should_block?(email)
++    record = BlockedEmail.where(email: email).first
++    if record
++      record.match_count += 1
++      record.last_match_at = Time.zone.now
++      record.save
++    end
++    record &amp;&amp; record.action_type == actions[:block]
++  end
++
++  def set_defaults
++    self.action_type ||= BlockedEmail.actions[:block]
++  end
++
++end
+diff --git a/app/models/user.rb b/app/models/user.rb
+index c8b7f1e..f4f5d9f 100644
+--- a/app/models/user.rb
++++ b/app/models/user.rb
+@@ -42,10 +42,9 @@ class User &lt; ActiveRecord::Base
+   has_one :user_search_data
+ 
+   validates_presence_of :username
+-  validates_presence_of :email
+-  validates_uniqueness_of :email
+   validate :username_validator
+-  validate :email_validator, if: :email_changed?
++  validates :email, presence: true, uniqueness: true
++  validates :email, email: true, if: :email_changed?
+   validate :password_validator
+ 
+   before_save :cook
+@@ -565,24 +564,6 @@ class User &lt; ActiveRecord::Base
+     end
+   end
+ 
+-  def email_validator
+-    if (setting = SiteSetting.email_domains_whitelist).present?
+-      unless email_in_restriction_setting?(setting)
+-        errors.add(:email, I18n.t(:&#39;user.email.not_allowed&#39;))
+-      end
+-    elsif (setting = SiteSetting.email_domains_blacklist).present?
+-      if email_in_restriction_setting?(setting)
+-        errors.add(:email, I18n.t(:&#39;user.email.not_allowed&#39;))
+-      end
+-    end
+-  end
+-
+-  def email_in_restriction_setting?(setting)
+-    domains = setting.gsub(&#39;.&#39;, &#39;\.&#39;)
+-    regexp = Regexp.new(&quot;@(#{domains})&quot;, true)
+-    self.email =~ regexp
+-  end
+-
+   def password_validator
+     if (@raw_password &amp;&amp; @raw_password.length &lt; 6) || (@password_required &amp;&amp; !@raw_password)
+       errors.add(:password, &quot;must be 6 letters or longer&quot;)
+diff --git a/config/locales/server.en.yml b/config/locales/server.en.yml
+index 356e0e7..6ce5772 100644
+--- a/config/locales/server.en.yml
++++ b/config/locales/server.en.yml
+@@ -731,6 +731,7 @@ en:
+       must_begin_with_alphanumeric: &quot;must begin with a letter or number&quot;
+     email:
+       not_allowed: &quot;is not allowed from that email provider. Please use another email address.&quot;
++      blocked: &quot;is not allowed.&quot;
+ 
+   invite_mailer:
+     subject_template: &quot;[%{site_name}] %{invitee_name} invited you to join a discussion on %{site_name}&quot;
+diff --git a/db/migrate/20130724201552_create_blocked_emails.rb b/db/migrate/20130724201552_create_blocked_emails.rb
+new file mode 100644
+index 0000000..2c669e3
+--- /dev/null
++++ b/db/migrate/20130724201552_create_blocked_emails.rb
+@@ -0,0 +1,12 @@
++class CreateBlockedEmails &lt; ActiveRecord::Migration
++  def change
++    create_table :blocked_emails do |t|
++      t.string :email, null: false
++      t.integer :action_type, null: false
++      t.integer :match_count, null: false, default: 0
++      t.datetime :last_match_at
++      t.timestamps
++    end
++    add_index :blocked_emails, :email, unique: true
++  end
++end
+diff --git a/lib/validators/email_validator.rb b/lib/validators/email_validator.rb
+new file mode 100644
+index 0000000..c2e4284
+--- /dev/null
++++ b/lib/validators/email_validator.rb
+@@ -0,0 +1,24 @@
++class EmailValidator &lt; ActiveModel::EachValidator
++
++  def validate_each(record, attribute, value)
++    if (setting = SiteSetting.email_domains_whitelist).present?
++      unless email_in_restriction_setting?(setting, value)
++        record.errors.add(attribute, I18n.t(:&#39;user.email.not_allowed&#39;))
++      end
++    elsif (setting = SiteSetting.email_domains_blacklist).present?
++      if email_in_restriction_setting?(setting, value)
++        record.errors.add(attribute, I18n.t(:&#39;user.email.not_allowed&#39;))
++      end
++    end
++    if record.errors[attribute].blank? and BlockedEmail.should_block?(value)
++      record.errors.add(attribute, I18n.t(:&#39;user.email.blocked&#39;))
++    end
++  end
++
++  def email_in_restriction_setting?(setting, value)
++    domains = setting.gsub(&#39;.&#39;, &#39;\.&#39;)
++    regexp = Regexp.new(&quot;@(#{domains})&quot;, true)
++    value =~ regexp
++  end
++
++end
+\ No newline at end of file
+diff --git a/spec/components/validators/email_validator_spec.rb b/spec/components/validators/email_validator_spec.rb
+new file mode 100644
+index 0000000..2591a1e
+--- /dev/null
++++ b/spec/components/validators/email_validator_spec.rb
+@@ -0,0 +1,23 @@
++require &#39;spec_helper&#39;
++
++describe EmailValidator do
++
++  let(:record) { Fabricate.build(:user, email: &quot;bad@spamclub.com&quot;) }
++  let(:validator) { described_class.new({attributes: :email}) }
++  subject(:validate) { validator.validate_each(record,:email,record.email) }
++
++  context &quot;blocked email&quot; do
++    it &quot;doesn&#39;t add an error when email doesn&#39;t match a blocked email&quot; do
++      BlockedEmail.stubs(:should_block?).with(record.email).returns(false)
++      validate
++      record.errors[:email].should_not be_present
++    end
++
++    it &quot;adds an error when email matches a blocked email&quot; do
++      BlockedEmail.stubs(:should_block?).with(record.email).returns(true)
++      validate
++      record.errors[:email].should be_present
++    end
++  end
++
++end
+diff --git a/spec/fabricators/blocked_email_fabricator.rb b/spec/fabricators/blocked_email_fabricator.rb
+new file mode 100644
+index 0000000..7e93250
+--- /dev/null
++++ b/spec/fabricators/blocked_email_fabricator.rb
+@@ -0,0 +1,4 @@
++Fabricator(:blocked_email) do
++  email { sequence(:email) { |n| &quot;bad#{n}@spammers.org&quot; } }
++  action_type BlockedEmail.actions[:block]
++end
+diff --git a/spec/models/blocked_email_spec.rb b/spec/models/blocked_email_spec.rb
+new file mode 100644
+index 0000000..d1a6fe8
+--- /dev/null
++++ b/spec/models/blocked_email_spec.rb
+@@ -0,0 +1,48 @@
++require &#39;spec_helper&#39;
++
++describe BlockedEmail do
++
++  let(:email) { &#39;block@spamfromhome.org&#39; }
++
++  describe &quot;new record&quot; do
++    it &quot;sets a default action_type&quot; do
++      BlockedEmail.create(email: email).action_type.should == BlockedEmail.actions[:block]
++    end
++
++    it &quot;last_match_at is null&quot; do
++      # If we manually load the table with some emails, we can see whether those emails
++      # have ever been blocked by looking at last_match_at.
++      BlockedEmail.create(email: email).last_match_at.should be_nil
++    end
++  end
++
++  describe &quot;#should_block?&quot; do
++    subject { BlockedEmail.should_block?(email) }
++
++    it &quot;returns false if a record with the email doesn&#39;t exist&quot; do
++      subject.should be_false
++    end
++
++    shared_examples &quot;when a BlockedEmail record matches&quot; do
++      it &quot;updates statistics&quot; do
++        Timecop.freeze(Time.zone.now) do
++          expect { subject }.to change { blocked_email.reload.match_count }.by(1)
++          blocked_email.last_match_at.should be_within_one_second_of(Time.zone.now)
++        end
++      end
++    end
++
++    context &quot;action_type is :block&quot; do
++      let!(:blocked_email) { Fabricate(:blocked_email, email: email, action_type: BlockedEmail.actions[:block]) }
++      it { should be_true }
++      include_examples &quot;when a BlockedEmail record matches&quot;
++    end
++
++    context &quot;action_type is :do_nothing&quot; do
++      let!(:blocked_email) { Fabricate(:blocked_email, email: email, action_type: BlockedEmail.actions[:do_nothing]) }
++      it { should be_false }
++      include_examples &quot;when a BlockedEmail record matches&quot;
++    end
++  end
++
++end</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 4</p>
+<p>Draft v2 handles every Round 1 ruling (Rulings 1–6, R1). I checked these points against the code: <code>users_controller.rb:157-201</code> (<code>valid?</code> at :168, <code>save</code> at :172), <code>email_token.rb:37-60</code> (<code>email=</code> at :52, <code>save!</code> at :53, rescue at :57), <code>lib/email.rb:19-22</code>, the existing email specs at <code>spec/models/user_spec.rb:488-565</code>, and that <code>test/javascripts/controllers/</code> exists (it holds <code>topic_controller_test.js</code>). The four objections below are new problems that v2&#39;s own design introduces or leaves unclear.</p>
+<ol><li><strong>FR-1/FR-3: the required <code>strip.downcase</code> crashes on a nil email, so <code>POST /users</code> returns a 500.</strong><ul><li>FR-3 has <code>UsersController#create</code> call <code>BlockedEmail.should_block?(user.email)</code>. If the request has no <code>email</code> param, <code>user.email</code> is nil, and FR-1&#39;s <code>strip.downcase</code> raises <code>NoMethodError</code>.</li><li>Neither rescue at <code>users_controller.rb:201-203</code> catches that. The client gets a 500 instead of the <code>success: false</code> / <code>errors</code> / <code>values</code> JSON that FR-3 promises.</li><li>The same crash can happen inside <code>EmailValidator</code>. <code>user.rb:47</code> has no <code>allow_nil</code>, and <code>ActiveModel::EachValidator</code> only skips nil when <code>allow_nil</code> is set. So an existing user whose email is set to nil reaches <code>BlockedEmail.blocks?(nil)</code>.</li><li><code>BlockedEmail</code>&#39;s own <code>before_validation</code> normalization also runs before <code>presence: true</code> (<code>blocked_email.rb:3,5</code>).</li><li><strong>Change:</strong> FR-1 must make normalization nil-safe (for example <code>email.to_s.strip.downcase</code>, or an early <code>false</code> for blank input). Then:<ul><li><code>blocks?(nil)</code> and <code>should_block?(nil)</code> must return <code>false</code>.</li><li><code>BlockedEmail.new(email: nil)</code> must be invalid with a presence error, not an exception.</li><li>Test plan: a <code>POST /users</code> with no <code>email</code> returns <code>success: false</code> JSON with <code>errors[&quot;email&quot;]</code>, and one <code>blocked_email_spec</code> case for each nil path.</li></ul></li></ul></li><li><strong>FR-1/NFR-1: normalizing only in Ruby misses manually loaded rows, which the diff itself says are expected.</strong><ul><li><code>spec/models/blocked_email_spec.rb:13-14</code> says: &quot;If we manually load the table with some emails…&quot;.</li><li>A raw-SQL insert skips the <code>before_validation</code> normalization. A row like <code>&#39;Spammer@X.com&#39;</code> would then never equal the lowercased lookup in <code>blocks?</code> or <code>should_block?</code>, so that address would never be blocked.</li><li>The unique index at <code>migration:10</code> is case-sensitive, so <code>&#39;a@x.com&#39;</code> and <code>&#39;A@x.com&#39;</code> can both exist.</li><li>Ruling 1 already set the fail-closed principle for raw inserts that omit <code>action_type</code>. The same reasoning applies here.</li><li><strong>Change:</strong> add a DB CHECK constraint to the new migration (<code>email = lower(trim(email))</code>) so non-normalized raw inserts fail. Use <code>up</code>/<code>down</code>, or <code>reversible</code>, so <code>rake db:rollback</code> still works. Add a spec asserting that a raw <code>INSERT</code> of a mixed-case email raises <code>ActiveRecord::StatementInvalid</code>.</li><li>Keeping the equality lookup and the plain unique index then still satisfies NFR-1.</li></ul></li><li><strong>FR-3: &quot;at most once&quot; contradicts its own acceptance test, and the call site is not fixed.</strong><ul><li>FR-3 says <code>should_block?</code> is invoked &quot;at most once&quot;, which allows zero calls. Its Given/When/Then requires <code>+1</code>.</li><li>FR-3 also doesn&#39;t say where the call goes. The <code>suspicious?</code> early return (:158), <code>valid?</code> (:168) and <code>save</code> (:172) give different counts depending on placement.</li><li><strong>Change:</strong> &quot;exactly once per <code>create</code> request that passes <code>suspicious?</code> (:158), placed before <code>user.valid?</code> (:168), whatever <code>call_discourse_hub?</code> is set to.&quot;</li><li>Test both <code>call_discourse_hub?</code> true and false (each gives <code>+1</code>).</li><li>Also test that a <code>:do_nothing</code> row gives <code>+1</code> and the signup succeeds.</li></ul></li><li><strong>The North Star metric can&#39;t be measured the way it&#39;s written.</strong><ul><li>It says &quot;100% of <code>UsersController#create</code> attempts and <code>User</code> saves with <code>email_changed? == true</code>… are rejected, measured via <code>match_count</code>/<code>last_match_at</code>.&quot;</li><li>Under FR-3, only <code>create</code> increments <code>match_count</code>. Other <code>User</code> saves don&#39;t, including <code>EmailToken.confirm</code> at <code>email_token.rb:52-53</code>, which R1 put out of scope.</li><li><code>match_count</code> counts matches, not rejections: <code>:do_nothing</code> rows increment it too.</li><li>There is also no denominator, so &quot;100%&quot; can&#39;t be computed.</li><li><strong>Change:</strong> restate it as a test-verified invariant. Two specs pin it:<ul><li>a <code>:block</code> row rejects <code>User#valid?</code> for case and whitespace variants;</li><li><code>create</code> increments the counter by exactly 1.</li></ul></li><li>Then either drop the claim about other save paths or label it as not instrumented.</li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>In the controller, <code>should_block?</code>&#39;s return value is unused; the controller calls it only for the counter. A name like <code>record_match!</code> would be clearer. This is optional.</li><li><code>user_spec.rb:554-558</code> (&quot;email whitelist should not be used to validate existing records&quot;) stubs <code>email_domains_blacklist</code> instead of the whitelist. That&#39;s a pre-existing test bug outside this diff, worth tracking.</li><li>The <code>&quot;is not allowed.&quot;</code> reason in FR-4 has no subject when shown alone in the input tip. This is a UX choice for the Lead.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not run RSpec, QUnit, migrations or linters. No test database is set up in this read-only checkout, so &quot;existing tests green&quot; is unverified.</li><li>I did not check that this Ember version supports <code>Em.A().contains</code> and <code>@each</code>.</li><li>I did not check <code>User</code> email write paths beyond those in <code>users_controller.rb</code> and <code>email_token.rb</code>.</li><li>I did not check non-English locale files for the <code>user.email.blocked</code> key.</li><li>I did not check what the DB adapter does with CHECK constraints across environments.</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change extracts email domain restrictions (<code>email_domains_whitelist</code> and <code>email_domains_blacklist</code>) from <code>User</code> into <code>EmailValidator</code>, adds <code>BlockedEmail</code> (<code>blocked_emails</code> table) to block specific addresses and track match statistics (<code>match_count</code>, <code>last_match_at</code>), returns structured <code>errors</code> and <code>values</code> from <code>UsersController#create</code> on signup failure, and updates <code>Discourse.CreateAccountController</code> to display server-rejected email errors in the signup modal.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Previously, Discourse restricted emails only by domain settings (<code>app/models/user.rb:568-584</code>) and returned only a flattened error string on signup failure (<code>app/controllers/users_controller.rb:194-197</code>). Commit <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code> adds address-level blocking and client feedback, but contains five defects:</p>
+<ol><li><strong>Case/whitespace bypass &amp; lost updates in <code>BlockedEmail</code></strong>: <code>BlockedEmail.should_block?</code> (<code>app/models/blocked_email.rb:11-19</code>) queries <code>where(email: email)</code> without normalizing case or whitespace, performs a non-atomic read-modify-write on <code>match_count</code> (<code>:14-16</code>), and returns <code>nil</code> instead of <code>false</code> when no record matches (<code>:18</code>).</li><li><strong>Double counter writes during <code>UsersController#create</code></strong>: <code>EmailValidator#validate_each</code> (<code>lib/validators/email_validator.rb:13</code>) mutates the database during validation. When <code>SiteSetting.call_discourse_hub?</code> is true, <code>UsersController#create</code> calls <code>user.valid?</code> (<code>app/controllers/users_controller.rb:168</code>) and <code>user.save</code> (<code>:172</code>), incrementing <code>match_count</code> twice per signup request.</li><li><strong>Unanchored domain regex in <code>EmailValidator</code></strong>: <code>EmailValidator#email_in_restriction_setting?</code> (<code>lib/validators/email_validator.rb:19-20</code>) builds <code>Regexp.new(&quot;@(#{domains})&quot;, true)</code> without an end anchor (<code>\z</code>), allowing <code>user@allowed.com.evil.com</code> to match <code>allowed.com</code>.</li><li><strong>Confirmation mail sent before validation in <code>UsersController#change_email</code> (tracked separately)</strong>: <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) creates an <code>EmailToken</code> (<code>:276</code>) and enqueues <code>:authorize_email</code> (<code>:277-283</code>) without running <code>EmailValidator</code>; rejection only happens when the confirmation link runs <code>EmailToken.confirm</code> (<code>app/models/email_token.rb:52-57</code>), where <code>user.save!</code> fails validation, rolls back, and renders generic <code>I18n.t(&#39;change_email.error&#39;)</code> (<code>users_controller.rb:293</code>).</li><li><strong>Prototype-shared <code>rejectedEmails</code> &amp; wrong error reason</strong>: <code>CreateAccountController</code> (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,69-74,274-276</code>) defines <code>rejectedEmails: Em.A([])</code> on the class prototype and displays <code>I18n.t(&#39;user.email.invalid&#39;)</code> (&quot;Please enter a valid email address.&quot;) instead of <code>result.errors.email[0]</code>.</li></ol>
+<h5>Solution &amp; Scope</h5>
+<p><strong>Prioritization (WSJF)</strong>: High cost of delay (spam signup bypass, lost/double counter updates, and broken signup feedback) across 10 touched files requires fixing in-diff defects before merge.</p>
+<ul><li><strong>In Scope</strong>:<ul><li><code>BlockedEmail</code> normalization (<code>strip.downcase</code>), side-effect-free <code>blocks?(email)</code> lookup, and single-query atomic <code>should_block?(email)</code> counter update (<code>db/migrate/20130724201552_create_blocked_emails.rb</code>, <code>app/models/blocked_email.rb</code>).</li><li><code>EmailValidator</code> end-anchored domain regex (<code>\z</code>) and side-effect-free <code>BlockedEmail.blocks?</code> check (<code>lib/validators/email_validator.rb</code>, <code>app/models/user.rb</code>, <code>config/locales/server.en.yml</code>).</li><li>Single counter update and failure JSON (<code>errors</code>, <code>values</code>) in <code>UsersController#create</code> (<code>app/controllers/users_controller.rb</code>).</li><li>Per-instance <code>rejectedEmails</code> initialization in <code>init</code> and displaying <code>errors.email[0]</code> in <code>CreateAccountController</code> (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js</code>).</li><li>RSpec and QUnit test suites (<code>spec/models/blocked_email_spec.rb</code>, <code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/controllers/users_controller_spec.rb</code>, <code>test/javascripts/controllers/create_account_controller_test.js</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Editing <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>), tracked separately per Chief Architect Ruling R1.</li><li>Admin UI or CRUD endpoints for <code>BlockedEmail</code>.</li><li>Validating existing <code>User</code> records when <code>email_changed?</code> is false (<code>app/models/user.rb:47</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ol><li><strong>New Registrant</strong>: When submitting the signup form (<code>CreateAccountController#createAccount</code>), if the email is blocked, domain-restricted, or already taken, <code>POST /users</code> rejects creation and the email field immediately displays the server&#39;s <code>errors.email[0]</code> message until the email is edited.</li><li><strong>Site Administrator / System</strong>: When a signup request in <code>UsersController#create</code> matches a <code>BlockedEmail</code> record, the system atomically increments <code>match_count</code> once, updates <code>last_match_at</code>, and rejects signup when <code>action_type == BlockedEmail.actions[:block]</code>.</li></ol>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 100% of <code>UsersController#create</code> signup attempts and <code>User</code> saves with <code>email_changed? == true</code> matching a <code>:block</code> <code>BlockedEmail</code> (case-insensitively) are rejected, measured via <code>blocked_emails.match_count</code> and <code>last_match_at</code>.</li><li><strong>Guardrail Metrics</strong>: 0 double-increments of <code>match_count</code> per <code>UsersController#create</code> request when <code>SiteSetting.call_discourse_hub?</code> is true; 0 subdomain prefix bypasses on <code>email_domains_whitelist</code>.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Case/Whitespace &amp; Subdomain Bypass Risk</strong>: Normalize <code>BlockedEmail</code> addresses with <code>strip.downcase</code> and anchor domain regex with <code>\z</code>.</li><li><strong>Concurrency &amp; Double-Counting Risk</strong>: Separate pure validation lookup (<code>BlockedEmail.blocks?</code>) from atomic SQL increment (<code>update_all</code>) executed once in <code>UsersController#create</code>.</li><li><strong>Cross-Instance UI State Leak Risk</strong>: Initialize <code>rejectedEmails</code> inside <code>CreateAccountController#init</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling 1 (<code>action_type</code> Default)</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb:5</code> keeps <code>action_type</code> as <code>null: false</code> with no DB column default so raw SQL inserts omitting <code>action_type</code> fail closed; <code>BlockedEmail#set_defaults</code> (<code>app/models/blocked_email.rb:3,21-23</code>) is the sole default (<code>BlockedEmail.actions[:block]</code>, <code>1</code>).</li><li><strong>Ruling 2 &amp; R1 (Scope of Domain Anchor vs. <code>change_email</code>)</strong>: End-anchoring <code>EmailValidator#email_in_restriction_setting?</code> (<code>lib/validators/email_validator.rb:19-20</code>) with <code>\z</code> is in scope and blocks ship; <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) is out of scope and tracked as a separate defect.</li><li><strong>Rulings 3–6</strong>: NFR-1 uses structural index/query checks; <code>BlockedEmail</code> uses a side-effect-free lookup in <code>EmailValidator</code> and one atomic SQL <code>match_count = match_count + 1</code> update in <code>UsersController#create</code>; <code>CreateAccountController</code> initializes <code>rejectedEmails</code> in <code>init</code> and displays <code>errors.email[0]</code>.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code> (diff against <code>main</code> <code>138eeacd00fad7e6efb57b2bb21fbf97088167b8</code>, 10 changed files).</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (<code>BlockedEmail</code> Schema &amp; Model)</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb:1-12</code> and <code>app/models/blocked_email.rb:1-25</code> MUST define <code>blocked_emails</code> with <code>null: false</code> (no DB default) on <code>action_type</code>, unique index on <code>email</code>, default <code>action_type</code> to <code>BlockedEmail.actions[:block]</code> (<code>1</code>) in <code>before_validation :set_defaults</code>, and normalize <code>email</code> via <code>strip.downcase</code> before validation and in lookups (deliberately lowercasing both local part and domain for blocklist matching, unlike <code>Email.downcase</code> at <code>lib/email.rb:19-22</code>). <code>BlockedEmail.blocks?(email)</code> MUST perform a side-effect-free equality lookup on normalized <code>email</code> and return a strict boolean (<code>true</code>/<code>false</code>). <code>BlockedEmail.should_block?(email)</code> MUST look up the normalized <code>email</code>, execute <code>BlockedEmail.where(id: record.id).update_all([&quot;match_count = match_count + 1, last_match_at = ?&quot;, Time.zone.now])</code> when found, and return a strict boolean (<code>true</code> if <code>record.action_type == actions[:block]</code>, <code>false</code> otherwise, never <code>nil</code>).<ul><li><em>Given</em> a <code>BlockedEmail</code> with <code>email: &#39;block@spamfromhome.org&#39;</code> and a stale in-memory copy where another process has incremented <code>match_count</code> by 1, <em>When</em> <code>BlockedEmail.should_block?(&#39; BLOCK@spamfromhome.org &#39;)</code> is called, <em>Then</em> <code>match_count</code> in the database MUST have increased by 2, <code>last_match_at</code> MUST be updated, and it MUST return <code>true</code> (and strict <code>false</code> when no record matches).</li></ul></li><li><strong>FR-2 (<code>EmailValidator</code> &amp; <code>User</code> Validation)</strong>: <code>lib/validators/email_validator.rb:1-24</code> (with trailing newline) and <code>app/models/user.rb:46-47</code> MUST validate <code>email</code> when <code>email_changed?</code> is true against <code>SiteSetting.email_domains_whitelist</code> and <code>SiteSetting.email_domains_blacklist</code> using <code>Regexp.new(&quot;@(#{domains})\\z&quot;, true)</code>, and when <code>record.errors[attribute].blank?</code> and <code>BlockedEmail.blocks?(value)</code> is true, add <code>I18n.t(:&#39;user.email.blocked&#39;)</code> (<code>&quot;is not allowed.&quot;</code>, <code>config/locales/server.en.yml:734</code>) without mutating database state.<ul><li><em>Given</em> <code>SiteSetting.email_domains_whitelist = &#39;allowed.com&#39;</code>, <em>When</em> <code>EmailValidator</code> validates <code>&#39;user@allowed.com.evil.com&#39;</code>, <em>Then</em> <code>record.errors[:email]</code> MUST include <code>I18n.t(:&#39;user.email.not_allowed&#39;)</code>.</li></ul></li><li><strong>FR-3 (<code>UsersController#create</code> Counter &amp; Error Payload)</strong>: <code>app/controllers/users_controller.rb:157-201</code> MUST invoke <code>BlockedEmail.should_block?(user.email)</code> at most once per <code>create</code> request when a <code>BlockedEmail</code> row matches the submitted address (preventing double increments when <code>SiteSetting.call_discourse_hub?</code> is true at <code>:168-172</code>), and when <code>user.save</code> fails (<code>:194-200</code>), MUST render JSON with <code>success: false</code>, <code>message</code>, <code>errors: user.errors.to_hash</code>, and <code>values: user.attributes.slice(&quot;name&quot;, &quot;username&quot;, &quot;email&quot;)</code>.<ul><li><em>Given</em> <code>SiteSetting.call_discourse_hub?</code> is <code>true</code> and a <code>:block</code> <code>BlockedEmail</code> matches <code>params[:email]</code>, <em>When</em> <code>POST /users</code> executes, <em>Then</em> <code>blocked_email.reload.match_count</code> MUST increment by 1 and the JSON response MUST include <code>errors[&quot;email&quot;]</code> and <code>values</code> with keys <code>&quot;name&quot;</code>, <code>&quot;username&quot;</code>, and <code>&quot;email&quot;</code>.</li></ul></li><li><strong>FR-4 (<code>CreateAccountController</code> Rejected Emails)</strong>: <code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,69-74,96,274-276</code> MUST initialize <code>rejectedEmails</code> inside <code>init</code> so controller instances do not share state (defining reset as a newly constructed controller having an empty <code>rejectedEmails</code>), record the rejected email and server reason <code>result.errors.email[0]</code> when <code>POST /users</code> returns <code>result.errors.email</code> and <code>result.values.email</code>, and return <code>Discourse.InputValidation.create({ failed: true, reason: &lt;errors.email[0]&gt; })</code> from <code>emailValidation</code> when <code>accountEmail</code> matches.<ul><li><em>Given</em> <code>POST /users</code> fails with <code>errors: { email: [&quot;is not allowed.&quot;] }</code> and <code>values: { email: &quot;bad@spam.com&quot; }</code>, <em>When</em> <code>createAccount</code> resolves, <em>Then</em> <code>emailValidation.failed</code> MUST be <code>true</code>, <code>emailValidation.reason</code> MUST equal <code>&quot;is not allowed.&quot;</code>, and a newly constructed <code>Discourse.CreateAccountController.create()</code> MUST have an empty <code>rejectedEmails</code> list.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Performance / Indexing)</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb:10</code> MUST define a unique index on <code>blocked_emails.email</code>, and <code>BlockedEmail.blocks?</code> / <code>BlockedEmail.should_block?</code> MUST query equality on <code>blocked_emails.email</code>.</li><li><strong>NFR-2 (Security &amp; Privacy)</strong>: <code>UsersController#create</code> (<code>app/controllers/users_controller.rb:199</code>) MUST slice only <code>(&quot;name&quot;, &quot;username&quot;, &quot;email&quot;)</code> and never expose <code>password_hash</code>, <code>salt</code>, or <code>auth_token</code>.</li><li><strong>NFR-3 (Accessibility &amp; i18n)</strong>: Server errors MUST use <code>I18n.t</code> (<code>config/locales/server.en.yml:733-734</code>) and render in <code>CreateAccountController</code> via <code>{{inputTip validation=emailValidation}}</code> (<code>app/assets/javascripts/discourse/templates/modal/create_account.js.handlebars:22</code>).</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Manual DB Loading Comment (<code>spec/models/blocked_email_spec.rb:13-14</code>)</strong>: Claims manual table loads can inspect <code>last_match_at</code> to see if emails were ever blocked.<ul><li><em>Check before merge</em>: <code>spec/models/blocked_email_spec.rb:12-16</code> verifies <code>last_match_at</code> defaults to <code>nil</code>; raw SQL loaders must supply <code>action_type</code> because <code>db/migrate/20130724201552_create_blocked_emails.rb:5</code> is <code>null: false</code> without a DB default.</li></ul></li><li><strong>Commit Message (<code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code>)</strong>: Claims <code>&quot;Add comprehensive email validation for blocked users&quot;</code>.<ul><li><em>Check before merge</em>: Verify <code>BlockedEmail</code> normalizes case/whitespace and <code>EmailValidator</code> end-anchors domains (<code>\z</code>); note that <code>UsersController#change_email</code> (<code>app/controllers/users_controller.rb:265-286</code>) still sends confirmation mail before <code>EmailToken.confirm</code> (<code>app/models/email_token.rb:52-57</code>) rejects the change.</li></ul></li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Existing <code>User</code> records with <code>email_changed? == false</code> (<code>app/models/user.rb:47</code>) MUST remain valid even if their email or domain is later blocked (<code>spec/models/user_spec.rb:522-526</code>).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest &amp; 01 Architecture §2</strong>: Full-stack change isolating validation in <code>lib/validators/email_validator.rb</code> and persistence in <code>app/models/blocked_email.rb</code>.</li><li><strong>02 Coding Practices §1.1 &amp; §2 (SRP &amp; Functional Core / Imperative Shell)</strong>: <code>EmailValidator</code> calls pure <code>BlockedEmail.blocks?</code> (Functional Core), while <code>UsersController#create</code> performs the single <code>BlockedEmail.should_block?</code> counter write (Imperative Shell).</li><li><strong>02 Coding Practices §3 &amp; §6 (File Size &amp; Testing)</strong>: New files are ≤48 lines (limit 250); unit, controller, and QUnit tests cover all changed paths.</li><li><strong>03 Documentation §5</strong>: Comments explain rationale without asserting unverified external behavior.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Rollback Safety</strong>: <code>db/migrate/20130724201552_create_blocked_emails.rb</code> uses reversible <code>change</code>.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Model (<code>spec/models/blocked_email_spec.rb</code>)</strong>: Test default <code>action_type</code>, <code>nil</code> <code>last_match_at</code>, case/whitespace normalization, <code>blocks?</code> purity, <code>should_block?</code> strict boolean return (<code>false</code> when missing), and stale-row atomic <code>+2</code> increment.</li><li><strong>Validator (<code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/models/user_spec.rb</code>)</strong>: Test <code>BlockedEmail.blocks?</code> error addition, short-circuiting when domain check fails, and rejection of <code>user@allowed.com.evil.com</code> when <code>email_domains_whitelist</code> is <code>&#39;allowed.com&#39;</code>.</li><li><strong>Controller (<code>spec/controllers/users_controller_spec.rb</code>)</strong>: Test failed <code>POST /users</code> JSON keys <code>errors</code> and <code>values</code> (<code>name</code>, <code>username</code>, <code>email</code>), and single <code>match_count</code> increment (<code>+1</code>) when <code>SiteSetting.call_discourse_hub?</code> is <code>true</code>.</li><li><strong>Frontend (<code>test/javascripts/controllers/create_account_controller_test.js</code>)</strong>: Test <code>emailValidation.failed === true</code>, <code>emailValidation.reason === errors.email[0]</code>, and <code>rejectedEmails</code> isolation between two controller instances.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1 (<code>BlockedEmail</code> model &amp; atomic counter)</td><td><code>spec/models/blocked_email_spec.rb</code></td></tr><tr><td>FR-2 (<code>EmailValidator</code> <code>\z</code> anchor &amp; pure lookup)</td><td><code>spec/components/validators/email_validator_spec.rb</code>, <code>spec/models/user_spec.rb</code></td></tr><tr><td>FR-3 (<code>UsersController#create</code> single count &amp; JSON)</td><td><code>spec/controllers/users_controller_spec.rb</code></td></tr><tr><td>FR-4 (<code>CreateAccountController</code> reason &amp; <code>init</code>)</td><td><code>test/javascripts/controllers/create_account_controller_test.js</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><code>blocked_emails.match_count</code> and <code>blocked_emails.last_match_at</code> track signup match frequency and recency.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Run <code>rake db:migrate</code>; rows with <code>action_type = 2</code> (<code>:do_nothing</code>) record hits without blocking before switching to <code>action_type = 1</code> (<code>:block</code>).</li><li><strong>Rollback</strong>: Update <code>blocked_emails</code> rows to <code>action_type = 2</code> (<code>:do_nothing</code>), or revert commit <code>e5f2689dbccc43df20b894e2dbd32e7b671bacdc</code> and run <code>rake db:rollback</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p>N/A: No new gems or JavaScript dependencies are introduced (<code>Gemfile</code> and <code>Gemfile.lock</code> are unchanged).</p>
+<h4>Executive Summary</h4>
+<p>This change introduces <code>BlockedEmail</code>, <code>EmailValidator</code>, and signup modal error handling for rejected emails, but cannot ship as-is. Before merge, it must normalize <code>BlockedEmail</code> lookups (<code>strip.downcase</code>), end-anchor <code>EmailValidator</code> domain regexes with <code>\z</code> (<code>lib/validators/email_validator.rb:20</code>), decouple pure validation (<code>BlockedEmail.blocks?</code>) from a single atomic SQL counter increment (<code>update_all</code>) in <code>UsersController#create</code> (<code>app/controllers/users_controller.rb:168-172</code>), initialize <code>rejectedEmails</code> per <code>CreateAccountController</code> instance in <code>init</code> while displaying <code>errors.email[0]</code> (<code>app/assets/javascripts/discourse/controllers/create_account_controller.js:17,72</code>), and add the missing RSpec and QUnit tests.</p></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

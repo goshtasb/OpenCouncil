@@ -1,0 +1,2 @@
+VERDICT: SIGN-OFF
+SUMMARY: Document v10 delivers an exceptionally thorough, empirically verified specification for `redeemCoupon` that honors all constitutional invariants, resolves edge cases with fail-closed precision, and leaves zero remaining concerns.

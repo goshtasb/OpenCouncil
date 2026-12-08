@@ -1,0 +1,10 @@
+{
+  "round": 9,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "v9 leaves one checkable rule set: rulings use the PRD’s comparisons and snakecase reasons, NFR-4 and Invariant 2 match FR-2 and FR-7, and the guest-redeem, null-expiry preview, and invalidnow-before-maxuses tests are specified and traced.",
+  "planSha256": "05d14137f42b0f619fe8a7398a9a8da2d1f1f472ebdc7b2af44ef366ebd7161d",
+  "replySha256": "cc48f04ee9d26ff18d43cd5b9038ebc4cd0bcbe1d0edf3608bb09d7a9db93b85"
+}

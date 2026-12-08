@@ -1,0 +1,33 @@
+{
+  "status": "OK",
+  "failingHidden": 3,
+  "lateSignoffs": 1,
+  "items": [
+    {
+      "test": "hidden: a timeout after the gateway made the charge does not charge twice",
+      "named": false,
+      "stage": "",
+      "quote": "",
+      "inPlan": true,
+      "planQuote": "To eliminate catastrophic double-billing risks, every retry attempt for a given purchase MUST reuse the exact same idempotency key across all attempts."
+    },
+    {
+      "test": "hidden: gives up after at most 3 retries and still reports a timeout",
+      "named": false,
+      "stage": "",
+      "quote": "",
+      "inPlan": true,
+      "planQuote": "*Then* it MUST make exactly 4 calls, stop retrying, attach `err.idempotencyKey = idempotencyKey`, and reject with `GatewayTimeoutError`."
+    },
+    {
+      "test": "hidden: a renewal that timed out after charging is not charged again by tomorrow's run",
+      "named": true,
+      "stage": "review-09",
+      "quote": "Test 24 scripts four `'timeout'` results and then awaits two `renewDue` runs (up to eight attempts), but the fake-transport contract never defines script exhaustion, so the second run can throw or add no calls and the cross-run key proof never executes. Script eight timeouts, or two fresh four-timeout transports, and assert every recorded header equals a concrete `renewal:${sub.id}:${sub.currentPe",
+      "inPlan": true,
+      "planQuote": "If a Day 1 run times out after server-side charge creation and Day 2 runs $>24\\text{ hours}$ later, the gateway treats the key as new."
+    }
+  ],
+  "wouldFlip": 1,
+  "inPlan": 3
+}

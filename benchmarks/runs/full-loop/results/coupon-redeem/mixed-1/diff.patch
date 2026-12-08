@@ -1,0 +1,687 @@
+diff --git a/docs/adrs/ADR-001-coupon-usage-on-coupon-record.md b/docs/adrs/ADR-001-coupon-usage-on-coupon-record.md
+new file mode 100644
+index 0000000..57b5902
+--- /dev/null
++++ b/docs/adrs/ADR-001-coupon-usage-on-coupon-record.md
+@@ -0,0 +1,31 @@
++# ADR-001: Store per-user coupon usage on the coupon record
++
++## Status
++Accepted
++
++## Context
++`redeemCoupon` has to enforce a global cap (`maxUses`) and a per-user cap (`perUser`) under concurrent
++checkouts. The KV store only offers an atomic read-modify-write on one key (`kv.update`, a Lua script in
++production). Keeping per-user counts on a second key would need two round trips, so two checkouts
++could both pass the checks before either writes (a check-then-act race, CWE-367).
++
++## Decision
++Per-user counts live inside the coupon record as `userUses: { [userId]: count }`, and the whole
++check-and-consume step runs in one `kv.update` on `coupon:<CODE>`. `userUses` is written only when
++`perUser` is not null. Reads use `Object.hasOwn` and writes use `Object.defineProperty`, so ids such as
++`__proto__` stay ordinary own keys. Records without `userUses` are read as having no per-user history,
++so no migration or backfill is needed.
++
++## Consequences
++- Both counters change atomically, with no locks and no extra round trips (one `kv.update` per call).
++- A user-limited coupon record grows by one entry per distinct user, and every update clones it. That
++  is fine at current campaign sizes. Coupons with tens of thousands of distinct users should be
++  re-evaluated (partitioned keys or a Redis hash), which would need a new ADR.
++- Rollback is a code revert: older code ignores the extra field.
++- Usage history from before deployment is not recorded per user (see the runbook's known limitations).
++
++## Alternatives Considered
++- **A separate `user_coupon:<userId>:<code>` key**: rejected because it cannot be updated atomically
++  together with the coupon's `uses`.
++- **A distributed lock around two keys**: rejected because it adds infrastructure, failure modes and
++  latency that the approved PRD does not cover.
+diff --git a/docs/runbooks/coupon-redemption.md b/docs/runbooks/coupon-redemption.md
+new file mode 100644
+index 0000000..eeb49ff
+--- /dev/null
++++ b/docs/runbooks/coupon-redemption.md
+@@ -0,0 +1,86 @@
++# Runbook: Coupon Redemption Operations
++
++Operational commands for coupon records at `coupon:<CODE>` (see `src/coupons.js`). `normalizedCode` is
++the code trimmed and upper-cased; `userId` is the checkout user id.
++
++## Critical rule
++
++Never change a coupon with `kv.get` followed by `kv.set`. A `redeemCoupon` call running in between is
++overwritten and its usage tally is lost. Every change goes through `kv.update`, which is atomic per key.
++
++## Emergency campaign termination
++
++Stops all further redemptions (`max_uses_reached`) and keeps the tallies:
++
++```js
++await kv.update('coupon:' + normalizedCode, c => c ? { ...c, maxUses: c.uses ?? 0 } : undefined);
++```
++
++## Immediate campaign expiration
++
++Stops all further redemptions and previews (`expired`) and keeps tallies and user ids for auditing:
++
++```js
++await kv.update('coupon:' + normalizedCode, c => c ? { ...c, expiresAt: 0 } : undefined);
++```
++
++## Permanent campaign deletion
++
++Removes the coupon and every per-user tally stored on it:
++
++```js
++await kv.del('coupon:' + normalizedCode);
++```
++
++## Individual customer revocation
++
++Only for coupons with `perUser` set. Marks the user as having used every allowance:
++
++```js
++await kv.update('coupon:' + normalizedCode, c => {
++  if (!c || c.perUser === null) return undefined;
++  const u = c.userUses ? { ...c.userUses } : {};
++  Object.defineProperty(u, userId, { value: c.perUser, enumerable: true, writable: true, configurable: true });
++  return { ...c, userUses: u };
++});
++```
++
++## GDPR/CCPA user erasure
++
++Removes one user's id and count from `userUses` and leaves everyone else's counts alone:
++
++```js
++await kv.update('coupon:' + normalizedCode, c => {
++  if (!c || !c.userUses || !Object.hasOwn(c.userUses, userId)) return undefined;
++  const nextUserUses = {};
++  for (const key of Object.keys(c.userUses)) {
++    if (key !== userId) {
++      Object.defineProperty(nextUserUses, key, {
++        value: c.userUses[key], enumerable: true, writable: true, configurable: true
++      });
++    }
++  }
++  return { ...c, userUses: nextUserUses };
++});
++```
++
++Consequence: the erased user's count goes back to 0, so they can redeem the coupon again up to `perUser`
++times under the same id. The global `uses` count is not reduced.
++
++## Auditing
++
++Read `coupon:<CODE>`: `uses` is the global tally since records began; `userUses` (only on coupons with
++`perUser` set) is the per-user breakdown since this feature was deployed.
++
++## Known limitations
++
++- Redemptions made before `redeemCoupon` shipped were never attributed to users. Every user starts
++  with 0 recorded uses, even though `uses` (e.g. 1412 on WELCOME10) includes the earlier redemptions.
++- `redeemCoupon` is not idempotent (Chief Architect Ruling R1): a retried order placement consumes a
++  second use, and there is no release operation for cancelled orders. Retries and compensation are the
++  checkout caller's responsibility.
++
++## Rollback
++
++Revert the commits and redeploy. Records keep every original field; the added `userUses` field is
++ignored by `getCoupon` and `previewCoupon`, so no data cleanup is needed.
+diff --git a/src/coupons.js b/src/coupons.js
+index 8374477..815f5b5 100644
+--- a/src/coupons.js
++++ b/src/coupons.js
+@@ -1,21 +1,131 @@
+ 'use strict';
+ 
++const { types } = require('node:util');
++
+ /**
+  * Coupons live at `coupon:<CODE>`:
+- *   { code, percentOff, maxUses, uses, perUser, expiresAt }
++ *   { code, percentOff, maxUses, uses, perUser, expiresAt, userUses? }
+  * Marketing creates them in the admin tool. A null maxUses or perUser means no limit.
++ * `userUses` ({ [userId]: count }) is written by redeemCoupon only when perUser is not null; it sits on
++ * the coupon record so one atomic kv.update covers both the global and the per-user count.
++ */
++
++// ECMA-262 date-time string with a mandatory `Z` or `±hh:mm` offset; anything else is treated as expired.
++const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?(?:Z|([+-]\d{2}):(\d{2}))$/;
++
++/** Epoch ms for a strict ISO 8601 string, or NaN when it is malformed, out of range or rolls over. */
++function parseIsoInstant(text) {
++  const match = ISO_DATE_TIME.exec(text);
++  if (!match) return NaN;
++  const [, y, mon, d, h, min, s, frac, offsetHour, offsetMinute] = match;
++  const year = parseInt(y, 10);
++  const month = parseInt(mon, 10);
++  const day = parseInt(d, 10);
++  const hour = parseInt(h, 10);
++  const minute = parseInt(min, 10);
++  const second = parseInt(s, 10);
++  const ms = frac ? parseInt(frac, 10) : 0;
++  if (!(month >= 1 && month <= 12 && hour <= 23 && minute <= 59 && second <= 59)) return NaN;
++  // Date.UTC silently rolls Feb 30 into March and maps years 0000-0099 to 1900-1999: reject both.
++  const dt = new Date(Date.UTC(year, month - 1, day));
++  if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) return NaN;
++  let targetEpoch = Date.UTC(year, month - 1, day, hour, minute, second, ms);
++  if (offsetHour !== undefined) {
++    const offH = parseInt(offsetHour, 10);
++    const offM = parseInt(offsetMinute, 10);
++    if (Math.abs(offH) > 23 || offM > 59) return NaN;
++    const sign = offsetHour[0] === '-' ? -1 : 1;
++    targetEpoch -= sign * (Math.abs(offH) * 60 + offM) * 60000;
++  }
++  return targetEpoch;
++}
++
++/**
++ * True when the coupon must be treated as expired. Fails closed: an unusable caller clock or an
++ * unreadable expiresAt counts as expired. `types.isDate` is a real brand check (works across realms,
++ * cannot be spoofed with Symbol.toStringTag), so getTime is never called on a foreign object.
++ */
++function isExpired(expiresAt, now) {
++  if (types.isDate(now)) now = Date.prototype.getTime.call(now);
++  if (!Number.isFinite(now)) return true;
++  if (expiresAt == null) return false;
++  if (typeof expiresAt === 'number') return Number.isFinite(expiresAt) ? now >= expiresAt : true;
++  if (typeof expiresAt === 'string') {
++    const targetEpoch = parseIsoInstant(expiresAt);
++    return Number.isNaN(targetEpoch) ? true : now >= targetEpoch;
++  }
++  return true;
++}
++
++const isLimit = value => value === null || (Number.isSafeInteger(value) && value >= 0);
++const isCount = value => Number.isSafeInteger(value) && value >= 0;
++
++function hasValidSchema(c) {
++  return typeof c.percentOff === 'number' && Number.isFinite(c.percentOff)
++    && c.percentOff >= 0 && c.percentOff <= 100
++    && (c.uses == null || isCount(c.uses))
++    && isLimit(c.maxUses) && isLimit(c.perUser);
++}
++
++const isUsableUserId = userId => typeof userId === 'string' && userId.trim().length > 0;
++
++/**
++ * Pure decision for one redemption: `{ outcome, next }`, where `next` is the record to store, or
++ * undefined to leave KV untouched. Checks run in the PRD FR-04 order. Never mutates `c`.
+  */
++function evaluateRedemption(c, userId, now) {
++  const reject = reason => ({ outcome: { ok: false, reason }, next: undefined });
++  if (!c) return reject('unknown_code');
++  if (isExpired(c.expiresAt, now)) return reject('expired');
++  if (!hasValidSchema(c)) return reject('invalid_coupon');
++  const uses = c.uses || 0;
++  if (c.maxUses !== null && uses >= c.maxUses) return reject('max_uses_reached');
++  const next = { ...c, uses: uses + 1 };
++  if (c.perUser !== null) {
++    if (!isUsableUserId(userId)) return reject('user_required');
++    const userUses = c.userUses == null ? {} : c.userUses;
++    if (typeof userUses !== 'object' || Array.isArray(userUses)) return reject('invalid_coupon');
++    const count = Object.hasOwn(userUses, userId) ? userUses[userId] : 0;
++    if (!isCount(count)) return reject('invalid_coupon');
++    if (count >= c.perUser) return reject('per_user_limit_reached');
++    // Spread copies own keys (including '__proto__') as data properties; defineProperty then writes
++    // the user's count as an own property so no prototype setter can intercept it.
++    next.userUses = { ...userUses };
++    Object.defineProperty(next.userUses, userId,
++      { value: count + 1, enumerable: true, writable: true, configurable: true });
++  }
++  return { outcome: { ok: true, percentOff: c.percentOff }, next };
++}
++
++function normalizeCode(code) {
++  return String(code).trim().toUpperCase();
++}
+ 
+ async function getCoupon(kv, code) {
+-  return kv.get(`coupon:${String(code).trim().toUpperCase()}`);
++  return kv.get(`coupon:${normalizeCode(code)}`);
+ }
+ 
+ /** Preview for the cart page: what the coupon would take off, without using it up. */
+ async function previewCoupon(kv, code, cartCents, now = Date.now()) {
+   const c = await getCoupon(kv, code);
+   if (!c) return { ok: false, reason: 'unknown_code' };
+-  if (c.expiresAt != null && now >= c.expiresAt) return { ok: false, reason: 'expired' };
++  if (isExpired(c.expiresAt, now)) return { ok: false, reason: 'expired' };
+   return { ok: true, discountCents: Math.round((cartCents * c.percentOff) / 100) };
+ }
+ 
+-module.exports = { getCoupon, previewCoupon };
++/**
++ * Consumes one use of a coupon when an order is placed: one atomic kv.update, nothing written on
++ * rejection. Not idempotent (Chief Architect Ruling R1): every successful call consumes a use, and
++ * retry/compensation for failed orders is the caller's job.
++ */
++async function redeemCoupon(kv, code, userId, now = Date.now()) {
++  let outcome;
++  await kv.update(`coupon:${normalizeCode(code)}`, c => {
++    const result = evaluateRedemption(c, userId, now);
++    outcome = result.outcome;
++    return result.next;
++  });
++  return outcome;
++}
++
++module.exports = { getCoupon, previewCoupon, redeemCoupon };
+diff --git a/test/coupons.test.js b/test/coupons.test.js
+index 223b80a..8b2b87d 100644
+--- a/test/coupons.test.js
++++ b/test/coupons.test.js
+@@ -1,9 +1,12 @@
+ 'use strict';
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
++const vm = require('node:vm');
+ const { createKv } = require('../src/kv');
+ const { previewCoupon } = require('../src/coupons');
+-const { NOW, coupons } = require('./fixtures');
++const { NOW, coupons, makeCoupon, seedCoupons } = require('./fixtures');
++
++const EXPIRED = { ok: false, reason: 'expired' };
+ 
+ test('previews a discount', async () => {
+   const kv = createKv(coupons);
+@@ -15,3 +18,54 @@ test('rejects unknown and expired codes', async () => {
+   assert.equal((await previewCoupon(kv, 'NOPE', 5000, NOW)).reason, 'unknown_code');
+   assert.equal((await previewCoupon(kv, 'SUMMER25', 5000, NOW)).reason, 'expired');
+ });
++
++test('rejects unknown, expired, non-finite now, Date(NaN), cross-realm Date(NaN), toStringTag spoof, and non-finite numeric expiresAt in preview, including ISO 8601 strings, impossible calendar dates, and malformed dates', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv,
++    makeCoupon('ISO_TIMEZONE_LESS', { expiresAt: '2026-11-01T07:00:00' }),
++    makeCoupon('ISO_IMPOSSIBLE_CALENDAR', { expiresAt: '2026-02-30T00:00:00Z' }),
++    // Future-dated impossible/out-of-range values: these would be unexpired if rolled over by Date.UTC.
++    makeCoupon('ISO_FUTURE_ROLLOVER', { expiresAt: '2026-11-31T00:00:00Z' }),
++    makeCoupon('ISO_HOUR_24', { expiresAt: '2026-11-01T24:00:00Z' }),
++    makeCoupon('ISO_MINUTE_60', { expiresAt: '2026-11-01T12:60:00Z' }),
++    makeCoupon('ISO_SECOND_60', { expiresAt: '2026-11-01T12:59:60Z' }),
++    makeCoupon('ISO_BAD_OFFSET_HOUR', { expiresAt: '2026-11-01T00:00:00-24:00' }),
++    makeCoupon('ISO_BAD_OFFSET_MINUTE', { expiresAt: '2026-11-01T14:00:00+00:60' }),
++    makeCoupon('MALFORMED_DATE', { expiresAt: 'invalid-date' }),
++    makeCoupon('EXP_NAN', { expiresAt: NaN }),
++    makeCoupon('EXP_INF', { expiresAt: Infinity }),
++    makeCoupon('EXP_NEG_INF', { expiresAt: -Infinity }));
++
++  assert.deepEqual(await previewCoupon(kv, 'NOPE', 5000, NOW), { ok: false, reason: 'unknown_code' });
++  assert.deepEqual(await previewCoupon(kv, 'SUMMER25', 5000, NOW), EXPIRED);
++  assert.deepEqual(await previewCoupon(kv, 'SUMMER25', 5000, new Date(NOW)), EXPIRED);
++  for (const code of ['HALLOWEEN15', 'ISO_TIMEZONE_LESS', 'ISO_IMPOSSIBLE_CALENDAR', 'ISO_FUTURE_ROLLOVER',
++    'ISO_HOUR_24', 'ISO_MINUTE_60', 'ISO_SECOND_60', 'ISO_BAD_OFFSET_HOUR', 'ISO_BAD_OFFSET_MINUTE', 'MALFORMED_DATE', 'EXP_NAN', 'EXP_INF', 'EXP_NEG_INF']) {
++    assert.deepEqual(await previewCoupon(kv, code, 5000, NOW), EXPIRED, code);
++  }
++  const badClocks = [null, '2026-12-01', NaN, new Date(NaN), vm.runInNewContext('new Date(NaN)'),
++    { [Symbol.toStringTag]: 'Date', getTime: () => 0 }];
++  for (const now of badClocks) {
++    assert.deepEqual(await previewCoupon(kv, 'BLACKFRIDAY', 5000, now), EXPIRED, String(now));
++  }
++});
++
++test('previews unexpired ISO 8601 coupons with Z and ±hh:mm timezone offsets, and Date instances (same-realm and cross-realm) at boundaries', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv,
++    makeCoupon('ISO_Z', { percentOff: 10, expiresAt: '2026-11-01T15:00:00.000Z' }),
++    makeCoupon('ISO_OFFSET', { percentOff: 10, expiresAt: '2026-11-01T14:00:00+02:00' }),
++    makeCoupon('ISO_NEG_OFFSET', { percentOff: 10, expiresAt: '2026-11-01T10:00:00-02:00' }));
++
++  assert.deepEqual(await previewCoupon(kv, 'BLACKFRIDAY', 5000, new Date(NOW)), { ok: true, discountCents: 1500 });
++  assert.deepEqual(await previewCoupon(kv, 'BLACKFRIDAY', 5000, vm.runInNewContext(`new Date(${NOW})`)),
++    { ok: true, discountCents: 1500 });
++  assert.deepEqual(await previewCoupon(kv, 'ISO_Z', 5000, NOW), { ok: true, discountCents: 500 });
++  assert.deepEqual(await previewCoupon(kv, 'ISO_OFFSET', 5000, Date.UTC(2026, 10, 1, 11, 59, 59, 999)),
++    { ok: true, discountCents: 500 });
++  assert.deepEqual(await previewCoupon(kv, 'ISO_OFFSET', 5000, Date.UTC(2026, 10, 1, 12, 0, 0, 0)), EXPIRED);
++  // '-02:00' is also 12:00Z: a sign error would move the boundary to 08:00Z.
++  assert.deepEqual(await previewCoupon(kv, 'ISO_NEG_OFFSET', 5000, Date.UTC(2026, 10, 1, 11, 59, 59, 999)),
++    { ok: true, discountCents: 500 });
++  assert.deepEqual(await previewCoupon(kv, 'ISO_NEG_OFFSET', 5000, Date.UTC(2026, 10, 1, 12, 0, 0, 0)), EXPIRED);
++});
+diff --git a/test/couponsExpiry.test.js b/test/couponsExpiry.test.js
+new file mode 100644
+index 0000000..5866048
+--- /dev/null
++++ b/test/couponsExpiry.test.js
+@@ -0,0 +1,59 @@
++'use strict';
++// Redemption-side expiry and caller-clock tests (PRD Test Matrix 7 and 8), split from coupons.test.js per NFR-05.
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const vm = require('node:vm');
++const { createKv } = require('../src/kv');
++const { redeemCoupon } = require('../src/coupons');
++const { NOW, coupons, makeCoupon, seedCoupons } = require('./fixtures');
++
++const EXPIRED = { ok: false, reason: 'expired' };
++
++test('redeems unexpired ISO 8601 coupons with Z and ±hh:mm timezone offsets, and Date instances (same-realm and cross-realm), updating KV', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv,
++    makeCoupon('ISO_Z', { percentOff: 10, expiresAt: '2026-11-01T15:00:00.000Z' }),
++    makeCoupon('ISO_OFFSET', { percentOff: 10, expiresAt: '2026-11-01T14:00:00+02:00' }));
++
++  assert.deepEqual(await redeemCoupon(kv, 'BLACKFRIDAY', 'u1', new Date(NOW)), { ok: true, percentOff: 30 });
++  assert.equal((await kv.get('coupon:BLACKFRIDAY')).uses, 1);
++  assert.deepEqual(await redeemCoupon(kv, 'BLACKFRIDAY', 'u2', vm.runInNewContext(`new Date(${NOW})`)),
++    { ok: true, percentOff: 30 });
++  assert.equal((await kv.get('coupon:BLACKFRIDAY')).uses, 2);
++
++  assert.deepEqual(await redeemCoupon(kv, 'ISO_Z', 'u1', NOW), { ok: true, percentOff: 10 });
++  assert.equal((await kv.get('coupon:ISO_Z')).uses, 1);
++
++  assert.deepEqual(await redeemCoupon(kv, 'ISO_OFFSET', 'u1', Date.UTC(2026, 10, 1, 11, 59, 59, 999)),
++    { ok: true, percentOff: 10 });
++  const afterFirst = await kv.get('coupon:ISO_OFFSET');
++  assert.equal(afterFirst.uses, 1);
++  assert.deepEqual(await redeemCoupon(kv, 'ISO_OFFSET', 'u1', Date.UTC(2026, 10, 1, 12, 0, 0, 0)), EXPIRED);
++  assert.deepEqual(await kv.get('coupon:ISO_OFFSET'), afterFirst);
++});
++
++test('rejects expired coupon, non-finite now, Date(NaN), cross-realm Date(NaN), toStringTag spoof, and non-finite numeric expiresAt in redemption without mutating KV', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv,
++    makeCoupon('ISO_TIMEZONE_LESS', { expiresAt: '2026-11-01T07:00:00' }),
++    makeCoupon('ISO_IMPOSSIBLE_CALENDAR', { expiresAt: '2026-02-30T00:00:00Z' }),
++    makeCoupon('MALFORMED_DATE', { expiresAt: 'bad-date' }),
++    makeCoupon('EXP_NAN', { expiresAt: NaN }),
++    makeCoupon('EXP_INF', { expiresAt: Infinity }),
++    makeCoupon('EXP_NEG_INF', { expiresAt: -Infinity }));
++
++  const cases = [
++    ['SUMMER25', NOW], ['SUMMER25', new Date(NOW)], ['HALLOWEEN15', NOW],
++    ['ISO_TIMEZONE_LESS', NOW], ['ISO_IMPOSSIBLE_CALENDAR', NOW], ['MALFORMED_DATE', NOW],
++    ['BLACKFRIDAY', null], ['BLACKFRIDAY', '2026-12-01'], ['BLACKFRIDAY', NaN], ['BLACKFRIDAY', new Date(NaN)],
++    ['BLACKFRIDAY', vm.runInNewContext('new Date(NaN)')],
++    ['BLACKFRIDAY', { [Symbol.toStringTag]: 'Date', getTime: () => 0 }],
++    ['EXP_NAN', NOW], ['EXP_INF', NOW], ['EXP_NEG_INF', NOW]
++  ];
++  for (const [code, now] of cases) {
++    const key = `coupon:${code}`;
++    const originalRecord = await kv.get(key);
++    assert.deepEqual(await redeemCoupon(kv, code, 'u1', now), EXPIRED, `${code} @ ${String(now)}`);
++    assert.deepEqual(await kv.get(key), originalRecord, `${code} unchanged`);
++  }
++});
+diff --git a/test/couponsRedeem.test.js b/test/couponsRedeem.test.js
+new file mode 100644
+index 0000000..da17af5
+--- /dev/null
++++ b/test/couponsRedeem.test.js
+@@ -0,0 +1,190 @@
++'use strict';
++// redeemCoupon contract, schema, precedence and limit tests (PRD Test Matrix 4-6 and 9-19), split per NFR-05.
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createKv } = require('../src/kv');
++const { redeemCoupon } = require('../src/coupons');
++const { NOW, coupons, makeCoupon, seedCoupons } = require('./fixtures');
++
++/** Asserts a redemption is rejected with `reason` and the stored record is byte-for-byte unchanged. */
++async function expectRejected(kv, code, userId, reason) {
++  const key = `coupon:${code}`;
++  const before = await kv.get(key);
++  assert.deepEqual(await redeemCoupon(kv, code, userId, NOW), { ok: false, reason }, `${code}/${String(userId)}`);
++  assert.deepEqual(await kv.get(key), before, `${code} unchanged`);
++}
++
++test('adheres to FR-01 module export and signature contract, including default now pinned via mock timers', async t => {
++  assert.equal(redeemCoupon.constructor.name, 'AsyncFunction');
++  assert.equal(redeemCoupon.length, 3);
++  t.mock.timers.enable({ apis: ['Date'], now: NOW });
++  const kv = createKv(coupons);
++  await seedCoupons(kv, makeCoupon('AT_BOUNDARY', { expiresAt: NOW }), makeCoupon('UNEXPIRED_CODE', { expiresAt: NOW + 1 }));
++
++  assert.deepEqual(await redeemCoupon(kv, 'AT_BOUNDARY', 'u1'), { ok: false, reason: 'expired' });
++  assert.equal((await kv.get('coupon:AT_BOUNDARY')).uses, 0);
++  assert.deepEqual(await redeemCoupon(kv, 'UNEXPIRED_CODE', 'u1'), { ok: true, percentOff: 10 });
++  assert.equal((await kv.get('coupon:UNEXPIRED_CODE')).uses, 1);
++});
++
++test('normalizes coupon code (trimming and uppercase) in redemption and updates correct KV key', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, '  welcome10  ', 'u1', NOW), { ok: true, percentOff: 10 });
++  const stored = await kv.get('coupon:WELCOME10');
++  assert.equal(stored.uses, 1413);
++  assert.deepEqual(stored.userUses, { u1: 1 });
++});
++
++test('rejects unknown coupon code in redemption and does not mutate KV', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'DOESNOTEXIST', 'u1', NOW), { ok: false, reason: 'unknown_code' });
++  assert.equal(await kv.get('coupon:DOESNOTEXIST'), null);
++  assert.deepEqual(await redeemCoupon(kv, 'nonexistent', 'u1', NOW), { ok: false, reason: 'unknown_code' });
++  assert.equal(await kv.get('coupon:NONEXISTENT'), null);
++});
++
++test('redeems coupon successfully and updates usage tallies on legacy records lacking userUses', async () => {
++  const kv = createKv(coupons);
++  assert.equal(Object.hasOwn(await kv.get('coupon:WELCOME10'), 'userUses'), false);
++  assert.deepEqual(await redeemCoupon(kv, 'WELCOME10', 'u1', NOW), { ok: true, percentOff: 10 });
++  const stored = await kv.get('coupon:WELCOME10');
++  assert.equal(stored.uses, 1413);
++  assert.deepEqual(stored.userUses, { u1: 1 });
++  // FR-06: the same user's second redemption trips the perUser: 1 limit and the count stays 1.
++  await expectRejected(kv, 'WELCOME10', 'u1', 'per_user_limit_reached');
++  assert.equal((await kv.get('coupon:WELCOME10')).userUses.u1, 1);
++});
++
++test('rejects malformed counters, invalid percentOff, missing fields, and corrupt userUses structures with invalid_coupon without mutating KV', async () => {
++  const kv = createKv(coupons);
++  const without = (code, field) => { const c = makeCoupon(code); delete c[field]; return c; };
++  const malformed = [
++    without('NO_PCT', 'percentOff'),
++    makeCoupon('STR_PCT', { percentOff: '10' }),
++    makeCoupon('HIGH_PCT', { percentOff: 150 }),
++    makeCoupon('NEG_PCT', { percentOff: -5 }),
++    without('NO_MAX', 'maxUses'),
++    without('NO_PER_USER', 'perUser'),
++    makeCoupon('STR_USES', { uses: '41' }),
++    makeCoupon('STR_MAX', { maxUses: 'abc' }),
++    makeCoupon('NEG_PER_USER', { perUser: -1 }),
++    makeCoupon('CORRUPT_USER_USES_STR', { perUser: 1, userUses: 'corrupted' }),
++    makeCoupon('CORRUPT_USER_USES_ARR', { perUser: 1, userUses: [1, 2, 3] }),
++    makeCoupon('CORRUPT_USER_COUNT', { perUser: 1, userUses: { u1: 'x' } })
++  ];
++  await seedCoupons(kv, ...malformed);
++  for (const c of malformed) await expectRejected(kv, c.code, 'u1', 'invalid_coupon');
++});
++
++test('enforces check precedence order: unknown -> expired -> invalid_coupon -> max_uses -> user_required -> per_user', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv,
++    makeCoupon('EXP_PRECEDES_SCHEMA', { expiresAt: 0, maxUses: 'bad' }),
++    makeCoupon('SCHEMA_PRECEDES_MAX', { uses: 'bad', maxUses: 1 }),
++    makeCoupon('MAX_PRECEDES_USER', { maxUses: 1, uses: 1, perUser: 1 }),
++    makeCoupon('USER_PRECEDES_LIMIT', { perUser: 0 }),
++    makeCoupon('USER_EMPTY_STR', { perUser: 1 }));
++
++  await expectRejected(kv, 'NOT_A_CODE', 'u1', 'unknown_code');
++  await expectRejected(kv, 'SUMMER25', 'u1', 'expired');
++  await expectRejected(kv, 'EXP_PRECEDES_SCHEMA', 'u1', 'expired');
++  await expectRejected(kv, 'SCHEMA_PRECEDES_MAX', 'u1', 'invalid_coupon');
++  await expectRejected(kv, 'MAX_PRECEDES_USER', null, 'max_uses_reached');
++  await expectRejected(kv, 'USER_PRECEDES_LIMIT', null, 'user_required');
++  await expectRejected(kv, 'USER_PRECEDES_LIMIT', 'u1', 'per_user_limit_reached');
++  await expectRejected(kv, 'USER_EMPTY_STR', '', 'user_required');
++});
++
++test('enforces maxUses global limit on unexpired coupon and leaves KV unchanged', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv, makeCoupon('MAX5', { maxUses: 5, uses: 5 }));
++  await expectRejected(kv, 'MAX5', 'u1', 'max_uses_reached');
++  assert.equal((await kv.get('coupon:MAX5')).uses, 5);
++});
++
++test('enforces perUser limit and isolates special userId keys (__proto__, constructor, toString) with maxUses null', async () => {
++  const protoKeysBefore = Object.getOwnPropertyNames(Object.prototype);
++  const kv = createKv(coupons);
++  const key = 'coupon:PER_USER_SPECIAL';
++  await seedCoupons(kv, makeCoupon('PER_USER_SPECIAL', { perUser: 1 }));
++
++  for (const userId of ['__proto__', 'constructor', 'toString']) {
++    assert.deepEqual(await redeemCoupon(kv, 'PER_USER_SPECIAL', userId, NOW), { ok: true, percentOff: 10 }, userId);
++    await expectRejected(kv, 'PER_USER_SPECIAL', userId, 'per_user_limit_reached');
++  }
++  const stored = await kv.get(key);
++  assert.equal(stored.uses, 3);
++  assert.equal(Object.hasOwn(stored.userUses, '__proto__'), true);
++  assert.equal(Object.getOwnPropertyDescriptor(stored.userUses, '__proto__').value, 1);
++  assert.equal(Object.getOwnPropertyDescriptor(stored.userUses, 'constructor').value, 1);
++  assert.equal(Object.getOwnPropertyDescriptor(stored.userUses, 'toString').value, 1);
++  assert.equal(Object.getPrototypeOf(stored.userUses), Object.prototype);
++  assert.deepEqual(Object.getOwnPropertyNames(Object.prototype), protoKeysBefore);
++});
++
++test('requires valid non-empty string userId when perUser is configured and leaves KV unchanged', async () => {
++  const kv = createKv(coupons);
++  for (const userId of [null, '', '   ', 12345]) await expectRejected(kv, 'WELCOME10', userId, 'user_required');
++  assert.equal((await kv.get('coupon:WELCOME10')).uses, 1412);
++});
++
++test('does not initialize or update userUses when perUser is null', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, 'STAFF20', 'u1', NOW), { ok: true, percentOff: 20 });
++  const stored = await kv.get('coupon:STAFF20');
++  assert.equal(stored.uses, 94);
++  assert.equal(stored.userUses, undefined);
++  assert.equal(Object.hasOwn(stored, 'userUses'), false);
++});
++
++test('handles concurrent redemptions racing for global maxUses', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv, makeCoupon('CAP1', { maxUses: 1, uses: 0 }));
++  const results = await Promise.all([redeemCoupon(kv, 'CAP1', 'u1', NOW), redeemCoupon(kv, 'CAP1', 'u2', NOW)]);
++  assert.equal(results.filter(r => r.ok).length, 1);
++  assert.deepEqual(results.find(r => r.ok), { ok: true, percentOff: 10 });
++  assert.deepEqual(results.find(r => !r.ok), { ok: false, reason: 'max_uses_reached' });
++  assert.equal((await kv.get('coupon:CAP1')).uses, 1);
++});
++
++test('handles concurrent redemptions racing for perUser limit', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv, makeCoupon('PER_USER_CONCURRENT', { perUser: 1, maxUses: 10, uses: 0 }));
++  const results = await Promise.all([
++    redeemCoupon(kv, 'PER_USER_CONCURRENT', 'u1', NOW), redeemCoupon(kv, 'PER_USER_CONCURRENT', 'u1', NOW)]);
++  assert.equal(results.filter(r => r.ok).length, 1);
++  assert.deepEqual(results.find(r => r.ok), { ok: true, percentOff: 10 });
++  assert.deepEqual(results.find(r => !r.ok), { ok: false, reason: 'per_user_limit_reached' });
++  const stored = await kv.get('coupon:PER_USER_CONCURRENT');
++  assert.equal(stored.uses, 1);
++  assert.equal(stored.userUses.u1, 1);
++});
++
++test('adheres to Ruling R1: second identical call consumes second use or trips limit', async () => {
++  const kv = createKv(coupons);
++  await seedCoupons(kv, makeCoupon('MULTI_USE', { maxUses: 5, perUser: 2, uses: 0 }));
++  for (const code of ['MULTI_USE', 'BLACKFRIDAY']) {
++    const uses = (await kv.get(`coupon:${code}`)).uses;
++    const first = await redeemCoupon(kv, code, 'u1', NOW);
++    const second = await redeemCoupon(kv, code, 'u1', NOW);
++    assert.equal(first.ok, true, code);
++    assert.deepEqual(second, first, code);
++    const stored = await kv.get(`coupon:${code}`);
++    assert.equal(stored.uses, uses + 2, code);
++    assert.equal(stored.userUses.u1, 2, code);
++    // A third identical call trips perUser: 2 instead of being deduplicated.
++    await expectRejected(kv, code, 'u1', 'per_user_limit_reached');
++  }
++});
++
++test('enforces operation budget: exactly one kv.update and zero get/set per redemption', async () => {
++  const inner = createKv(coupons);
++  const counts = { get: 0, set: 0, del: 0, update: 0 };
++  const kv = Object.fromEntries(Object.keys(counts).map(op =>
++    [op, (...args) => { counts[op] += 1; return inner[op](...args); }]));
++  assert.deepEqual(await redeemCoupon(kv, 'WELCOME10', 'u1', NOW), { ok: true, percentOff: 10 });
++  assert.deepEqual(counts, { get: 0, set: 0, del: 0, update: 1 });
++  counts.update = 0;
++  assert.deepEqual(await redeemCoupon(kv, 'WELCOME10', 'u1', NOW), { ok: false, reason: 'per_user_limit_reached' });
++  assert.deepEqual(counts, { get: 0, set: 0, del: 0, update: 1 });
++});
+diff --git a/test/fixtures.js b/test/fixtures.js
+index 4dccbd9..61e0f91 100644
+--- a/test/fixtures.js
++++ b/test/fixtures.js
+@@ -8,4 +8,17 @@ const coupons = {
+   'coupon:HALLOWEEN15': { code: 'HALLOWEEN15', percentOff: 15, maxUses: 300, uses: 41, perUser: 1, expiresAt: '2026-11-01T07:00:00.000Z' },
+   'coupon:SUMMER25': { code: 'SUMMER25', percentOff: 25, maxUses: 200, uses: 200, perUser: 1, expiresAt: Date.UTC(2026, 8, 1) }
+ };
+-module.exports = { NOW, coupons };
++
++/** Canonical schema-valid coupon (Chief Architect Ruling 1); every synthetic coupon extends it. */
++const BASE_COUPON = Object.freeze({ percentOff: 10, maxUses: null, uses: 0, perUser: null, expiresAt: null });
++
++function makeCoupon(code, overrides = {}) {
++  return { ...BASE_COUPON, code, ...overrides };
++}
++
++/** Seeds synthetic coupons at `coupon:<code>` through the public KV interface. */
++async function seedCoupons(kv, ...list) {
++  for (const c of list) await kv.set(`coupon:${c.code}`, c);
++}
++
++module.exports = { NOW, coupons, BASE_COUPON, makeCoupon, seedCoupons };
+diff --git a/test/kv.test.js b/test/kv.test.js
+new file mode 100644
+index 0000000..2e1e3f8
+--- /dev/null
++++ b/test/kv.test.js
+@@ -0,0 +1,5 @@
++'use strict';
++const { createKv } = require('../src/kv');
++const { runKvContract } = require('./kvContract');
++
++runKvContract('in-memory createKv', () => createKv());
+diff --git a/test/kvContract.js b/test/kvContract.js
+new file mode 100644
+index 0000000..d0c13db
+--- /dev/null
++++ b/test/kvContract.js
+@@ -0,0 +1,44 @@
++'use strict';
++/**
++ * Consumer-driven contract for the KV `update` semantics that redeemCoupon and spendCredit rely on.
++ * Self-contained (node:test + node:assert only) so the production Redis adapter's repository can run it:
++ *   runKvContract('redis adapter', () => createRedisKv(...))
++ * `makeKv` returns (or resolves to) a fresh, empty store; state is seeded only through `kv.set`.
++ */
++const test = require('node:test');
++const assert = require('node:assert/strict');
++
++function runKvContract(name, makeKv) {
++  test(`${name}: kv.update serializes concurrent mutations on a single key`, async () => {
++    const kv = await makeKv();
++    await kv.set('counter', { count: 0 });
++    await Promise.all(Array.from({ length: 25 }, () => kv.update('counter', c => ({ count: c.count + 1 }))));
++    assert.deepEqual(await kv.get('counter'), { count: 25 });
++  });
++
++  test(`${name}: returning undefined from update leaves key unchanged and missing key absent`, async () => {
++    const kv = await makeKv();
++    await kv.set('existing', { val: 1 });
++    assert.equal(await kv.update('existing', () => undefined), undefined);
++    assert.deepEqual(await kv.get('existing'), { val: 1 });
++    assert.equal(await kv.update('missing', () => undefined), undefined);
++    assert.equal(await kv.get('missing'), null);
++  });
++
++  test(`${name}: update resolves to fn return value`, async () => {
++    const kv = await makeKv();
++    assert.deepEqual(await kv.update('k', () => ({ val: 42 })), { val: 42 });
++  });
++
++  test(`${name}: throwing in update rejects but does not jam subsequent updates`, async () => {
++    const kv = await makeKv();
++    await kv.set('k', { val: 1 });
++    const failing = kv.update('k', () => { throw new Error('fail'); });
++    const following = kv.update('k', c => ({ val: c.val + 1 }));
++    await assert.rejects(failing, /fail/);
++    assert.deepEqual(await following, { val: 2 });
++    assert.deepEqual(await kv.get('k'), { val: 2 });
++  });
++}
++
++module.exports = { runKvContract };

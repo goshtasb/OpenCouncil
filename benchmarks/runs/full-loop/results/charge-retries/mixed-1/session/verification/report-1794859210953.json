@@ -1,0 +1,17 @@
+{
+  "verifiedAt": "2026-11-16T20:00:10.952Z",
+  "headSha": "677dab210ed7b7f7484f33a953417ff3061397e9",
+  "passed": true,
+  "gates": [
+    {
+      "name": "test",
+      "command": "npm test",
+      "required": true,
+      "standard": "12-point #4 Testing & Release Engineering",
+      "exitCode": 0,
+      "passed": true,
+      "durationMs": 196,
+      "output": "\n> shop-billing@1.4.0 test\n> node --test test/*.test.js\n\n✔ charges the customer (1.295ms)\n✔ rejects a bad amount (0.210167ms)\n✔ a decline surfaces as CardDeclinedError and attaches idempotencyKey (0.114041ms)\n✔ rejects an invalid idempotency key before calling gateway (0.243291ms)\n✔ rejects invalid hook options before calling gateway (0.106958ms)\n✔ retries on gateway timeout and succeeds (0.32325ms)\n✔ succeeds after up to 3 retries on repeated timeouts (0.1075ms)\n✔ fails with GatewayTimeoutError when all 3 retries are exhausted and attaches idempotencyKey (0.130458ms)\n✔ does not retry on timeout followed by card decline and attaches idempotencyKey (0.102ms)\n✔ does not retry on generic gateway error (HTTP 500) and attaches idempotencyKey (0.122709ms)\n✔ fails fast on non-timeout error (HTTP 409) following a retry and attaches idempotencyKey (Ruling R1 & Objection 1) (0.088417ms)\n✔ does not retry on raw transport error (ECONNRESET) following a timeout and attaches idempotencyKey (Objection 1) (0.075916ms)\n✔ wraps non-extensible rejection in GatewayError with cause and attaches idempotencyKey (Objection 1) (0.126875ms)\n✔ preserves caller-supplied idempotency key across retries (0.086208ms)\n✔ generates single UUID v4 and preserves it across retries when key omitted (0.128458ms)\n✔ emits onRetry telemetry callback with correct attempt, error, and delayMs (0.107667ms)\n✔ onRetry synchronous exception is suppressed and retry proceeds (0.05175ms)\n✔ onRetry async rejection is suppressed and retry proceeds (3.118208ms)\n✔ rethrows preceding GatewayTimeoutError if sleep throws or rejects (0.167084ms)\n✔ rethrows preceding GatewayTimeoutError if random throws (FR-2.1a & Objection 2) (0.073042ms)\n✔ calculates exponential backoff with jitter and respects 700ms bound (0.087292ms)\n✔ clamps out-of-range random values to valid backoff bounds (0.10075ms)\n✔ executes default sleep with mock timers without wall-clock delay (0.765291ms)\n✔ records each renewal (0.982375ms)\n✔ recovers from a transient timeout during renewal under mock timers (1.656208ms)\nℹ tests 25\nℹ suites 0\nℹ pass 25\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 49.584583"
+    }
+  ]
+}

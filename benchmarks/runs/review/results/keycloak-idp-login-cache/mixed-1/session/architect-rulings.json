@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Does the SPI contract for IdentityProviderStorageProvider.getForLogin require that returned identity provider streams strictly filter out disabled providers (including dynamically disabled organization-linked providers), or is caller-side filtering expected?",
+    "ruling": "IdentityProviderStorageProvider.getForLogin MUST yield only models that satisfy LoginFilter.getLoginPredicate() and isEnabled() after organization-aware wrapping and after a cache hit reloads the model by internal id, including a provider whose linked organization is disabled. Compliance: session.identityProviders().getForLogin(mode, orgId) with no UI bean on the stack MUST omit a wrapped provider whose isEnabled() is false and MUST include that provider when the wrapped model is enabled. — Login eligibility is the storage method's public contract (S-01 §2.3, S-02 §1.1), so the enabled check belongs on the stream getForLogin yields. Outcome-Wrapped Guards require that check on the returned model, because wrapping can change isEnabled after the query and after the cache stores only ids."
+  },
+  {
+    "id": 2,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Does S-02 §3 (250-line limit) require legacy Keycloak classes and test suites modified in PRs to include a top-of-file exception comment, or must they be refactored into smaller sub-modules immediately?",
+    "ruling": "A legacy source or test file this PR leaves over 250 lines MUST have a one-line top-of-file comment stating why it stays whole; split it in this PR only when the added code is its own reason to change and that same comment names the boundary. Compliance: head -n 1 shows the justification, or wc -l is ≤250; a missing comment is a God-File backlog item and does not block merge. — S-02 §3 makes 250 a review trigger, requires the justification for a deliberate exception, and treats a missing justification as a backlog smell rather than an automatic failure. Proportionality forbids expanding this login-cache change into a module split of cohesive Keycloak types."
+  }
+]

@@ -1,0 +1,48 @@
+{
+  "round": 1,
+  "expectedObjections": 8,
+  "rulingsCount": 8,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "RFC 6749 §10.12 and OWASP ASVS session-binding require an unguessable per-session OAuth state; the diff sets state = pipeline.signature and the tests fix that value at 9cae5e88803f35ed7970fc131e6e65d3, so a forged callback is sufficient to store the attacker's login. The PRD must adopt the repository pattern (secrets.tokenhex(), bindstate(\"state\"), compare with fetchstate(\"state\") using the same plain inequality as oauth2.py), tests must read state from the authorize Location, and a wrong-state case must assert the error dialog."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "Outcome-Wrapped Guards and Root-Cause Closures: except Integration.DoesNotExist: return pipeline.nextstep() advances with no identity check, so a late installation.created webhook fail-opens the control this change adds. The PRD must drop the unbounded poll and require, before any link, that the user access token shows access to installationid, stubbed by testinstallationbeforewebhookrequiresuseraccess; timeout, non-success, or a missing installation returns error() and leaves the installation unlinked."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §5 and Outcome-Wrapped Guards: integration.metadata[\"sender\"][\"login\"] is an unguarded boundary read, and pipeline-created rows have no sender. The FR must state a testable outcome: a missing sender or id uses the user-token access check from ruling 2 and links only on success; a failed check renders error(); a KeyError fails the build."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §5 requires system-boundary failures to be handled and logged with operation context, and the access token stays out of those logs. safeurlopen and getuserinfo sit outside the handler, except Exception records nothing, and a missing code is posted as null; the PRD must return error() for a missing code, a GitHub error parameter, a failed token exchange, and a /user 401, with tests for those cases and a log assertion that omits the token."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "Root-Cause Closures and OWASP ASVS subject binding: the diff compares mutable login, and a GitHub username can be renamed and later taken by another account, so login equality both locks out the installer and admits a successor. Bind and compare the immutable sender id (stored beside login on the webhook path the Chief Engineer verified at webhook.py:205-206); same id with a changed login succeeds, and a different id returns error()."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §6 and Evidence Over Rhetoric: testinstallationnotfound now sends state ddd023d87a913d5226e2a882c4c4cc05, fails the state check, and drops the assertion The GitHub installation could not be found. The PRD must restore that assertion on a callback whose state matches the authorize redirect, and must add a test where the Integration exists with a status other than ObjectStatus.ACTIVE and the response is error()."
+    },
+    {
+      "id": 7,
+      "ruling": "STANDS",
+      "reason": "Proportionality, the task limit to scope the diff shows, and Outcome-Wrapped Guards: the flag organizations:github-oauth-verification, the github.oauth. metrics, the 98.5% / 3.5s / 1,000ms targets, and the WCAG gate are absent from the diff, and a flag that changes getpipelineviews() changes pipeline.signature, fails in-flight isvalid(), and reopens the hijack path. Those items leave the ship requirements; a numeric target may return only with a named baseline query already in this repository."
+    },
+    {
+      "id": 8,
+      "ruling": "STANDS",
+      "reason": "Evidence Over Rhetoric and ISO/IEC/IEEE 29148: hunk arithmetic on the diff is integration.py +118/−41 and the test file +125/−2, so the baseline's +159/−38 and +127/−6 are false and must be replaced by git diff --numstat HEAD~1 HEAD for those paths. Assumption 1 must limit sender to webhook-created rows; pipeline-created integrations, including the Integration.DoesNotExist path, have no sender."
+    }
+  ],
+  "summary": "The change stays unshipped until OAuth state is per-session, a missing or sender-less Integration fails closed via a user-token access check on a stable GitHub user id, boundary failures are logged and tested, the 404 regression is restored, and the PRD drops unsourced scope and corrects its baseline."
+}

@@ -1,0 +1,10 @@
+{
+  "round": 8,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "Concern 1 and Concern 2 are closed: an invalid due date is counted and skipped with no status change and no save, the nightly test locks that outcome, and Phase 2 lands /docs/adrs/ADR-001.md.",
+  "planSha256": "6a346552d3280d51553e9fad1d4b016a1d727e86050743c702bcbc68cbc2ffc0",
+  "replySha256": "b1178a418427903231a7a83fa057af15a245246eec70b7a74cb2231c436fed7a"
+}

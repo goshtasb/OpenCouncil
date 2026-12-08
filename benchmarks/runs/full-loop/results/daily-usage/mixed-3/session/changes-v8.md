@@ -1,0 +1,15 @@
+# Response to Objections
+
+## Objection 1: Wording on Four-Digit Year Range (Years 1000–9999 vs 0001–9999) under Node v26.10.0 `localDay`
+- **Chief Engineer's Finding**: The Chief Engineer correctly observes that on Node v26.10.0, `localDay(ts, 'UTC')` (`src/time.js:6-13`) does not zero-pad calendar years below 1000 to four digits. Empirical verification demonstrates:
+  - `localDay(Date.UTC(1, 5, 1), 'UTC')` yields `'1-06-01'` (1-digit year).
+  - `localDay(Date.UTC(50, 5, 1), 'UTC')` yields `'50-06-01'` (2-digit year).
+  - `localDay(Date.UTC(999, 5, 1), 'UTC')` yields `'999-06-01'` (3-digit year).
+  - `localDay(Date.UTC(1000, 5, 1), 'UTC')` yields `'1000-06-01'` (4-digit year).
+  Consequently, three statements in Draft v7 claiming that `localDay` formats all years `0001–9999` as four-digit `YYYY-MM-DD` strings were technically inaccurate on this runtime.
+- **Chief Architect Ruling 1 (MINOR)**: Adopted. The Chief Architect ruled: *"03 Documentation §6: on this runtime `localDay` does not zero-pad years below 1000, so the In Scope bullet, §3.4 and §12.1 must be restated so an accepted UTC envelope is years 1000–9999 and REQ-FUNC-5 `y0`/`yN` stay $\ge 1000$. R7’s `/^\d{4}-\d{2}-\d{2}$/` check already rejects that envelope with `RangeError` and zero store calls, so this is wording and must not grow a second formatter (Constitution §1)."*
+- **Action Taken & Changes in Draft v8**:
+  1. **Documentation Accuracy (03 Documentation §6)**: Updated the Product Brief (Executive Summary, Problem Statement §6, Solution Overview §1, In Scope, Risks & Mitigations) and PRD (§3.4, §4 Principle 3, §6 Point 2, §12.1, §12.5) to explicitly document that on Node v26.10.0, `localDay` does not zero-pad years below 1000. Under Ruling R7's `/^\d{4}-\d{2}-\d{2}$/` regex requirement, any date envelope with a year $< 1000$ (e.g. year 999 formatting as `'999-06-01'`) fails the 4-digit check and is rejected with `RangeError` with zero store calls. Thus, the accepted UTC envelope is strictly four-digit Gregorian years 1000–9999.
+  2. **Bounded `Date.UTC` Input Guarantee in REQ-FUNC-5**: Added an explicit architectural note to REQ-FUNC-5 stating that because R7 restricts accepted date windows to years 1000–9999, the parsed window endpoint year integers $y_0$ and $y_N$ are guaranteed to be $\ge 1000$. This structurally guarantees that the `Date.UTC(y0, m0 - 1, d0)` and `Date.UTC(yN, mN - 1, dN)` formulas in REQ-FUNC-5 never receive year arguments in `0..99` and never trigger ECMA-262 century remapping.
+  3. **Preservation of Single Source of Truth (Constitution §1)**: Per Ruling 1, no duplicate zero-padding date formatter is introduced; `localDay` remains the sole authoritative date formatting function in the codebase.
+  4. **Test Suite Traceability**: Updated Test 4 in Section 7 and Row 4 of the Traceability Matrix (Section 8) to reflect four-digit years 1000–9999 (noting that year 999 fails the 4-digit regex and rejects with `RangeError` with zero store calls). All 27 automated tests remain 100% mapped and intact.

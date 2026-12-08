@@ -1,0 +1,383 @@
+diff --git a/src/usage.js b/src/usage.js
+index 83644be..f51b981 100644
+--- a/src/usage.js
++++ b/src/usage.js
+@@ -1,10 +1,124 @@
+ 'use strict';
++const { localDay } = require('./time');
++const { accountTimeZone } = require('./accounts');
++const { BILLABLE_METRICS } = require('./billing');
+ 
+ /** Usage queries for the customer dashboard. */
+ 
++const HOUR_MS = 60 * 60 * 1000;
++const MAX_DAYS = 3650;
++const MIN_TS = Date.UTC(1970, 0, 1);
++// Keeps `today` at or before '9999-12-31' even in UTC+14, so rollup day strings compare lexicographically.
++const MAX_TS_EXCLUSIVE = Date.UTC(9999, 11, 31, 10);
++// Widest offsets of IANA zones; raw events for any local day lie within [day - 14h, day + 1 + 12h).
++const MAX_AHEAD_OF_UTC_MS = 14 * HOUR_MS;
++const MAX_BEHIND_UTC_MS = 12 * HOUR_MS;
++
++class AccountNotFoundError extends Error {
++  constructor(accountId) {
++    super(`Account not found: ${String(accountId)}`);
++    this.name = 'AccountNotFoundError';
++    this.accountId = accountId;
++  }
++}
++
++class InvalidAccountTimeZoneError extends Error {
++  constructor(accountId, timeZone) {
++    super(`Account ${String(accountId)} has an invalid time zone`);
++    this.name = 'InvalidAccountTimeZoneError';
++    this.accountId = accountId;
++    this.timeZone = timeZone;
++  }
++}
++
+ async function totalUsage(store, accountId, { from, to } = {}) {
+   const events = await store.usageEvents(accountId, { from, to });
+   return events.reduce((sum, e) => sum + e.units, 0);
+ }
+ 
+-module.exports = { totalUsage };
++function toTimestamp(now) {
++  let ts;
++  if (now === undefined) ts = Date.now();
++  else if (now instanceof Date) ts = now.getTime();
++  else if (typeof now === 'number') ts = now;
++  else throw new TypeError('now must be a Date, a number of ms since epoch, or undefined');
++  if (!Number.isFinite(ts) || ts < MIN_TS || ts >= MAX_TS_EXCLUSIVE) {
++    throw new TypeError('now must be a finite timestamp in [1970-01-01T00:00Z, 9999-12-31T10:00Z)');
++  }
++  return ts;
++}
++
++// Fails closed on every unusable stored value: non-strings, anything Intl rejects, and raw offsets
++// such as '+23:00' that Intl accepts but that fall outside the [-12h, +14h] window the queries assume.
++function isUsableTimeZone(timeZone) {
++  if (typeof timeZone !== 'string') return false;
++  try {
++    return !/^[+-]/.test(new Intl.DateTimeFormat('en-CA', { timeZone }).resolvedOptions().timeZone);
++  } catch {
++    return false;
++  }
++}
++
++const parseDay = day => day.split('-').map(Number);
++
++/** The `count` local days ending at `today`, oldest first. UTC calendar math, so DST cannot skip or repeat a day. */
++function dayRange(today, count) {
++  const [year, month, day] = parseDay(today);
++  const dayList = [];
++  for (let offset = count - 1; offset >= 0; offset--) {
++    dayList.push(localDay(Date.UTC(year, month - 1, day - offset), 'UTC'));
++  }
++  return dayList;
++}
++
++/** Sums billable units per day for the rows whose day is in `daySet`. */
++function billableTotalsByDay(rows, dayOf, daySet) {
++  const totals = new Map();
++  for (const row of rows) {
++    if (!BILLABLE_METRICS.has(row.metric)) continue;
++    const day = dayOf(row);
++    if (!daySet.has(day)) continue;
++    totals.set(day, (totals.get(day) || 0) + row.units);
++  }
++  return totals;
++}
++
++/**
++ * Billable usage per local day for the last `days` days ending today (in the account's time zone), oldest
++ * first, zero-filled. Per Chief Architect Ruling R1, a day with any billable rollup row uses the rollups and
++ * ignores raw events; otherwise it uses the raw events for that local day.
++ */
++async function dailyUsage(store, accountId, days, now) {
++  if (typeof days !== 'number' || !Number.isInteger(days) || days < 0 || days > MAX_DAYS) {
++    throw new RangeError(`days must be an integer between 0 and ${MAX_DAYS}`);
++  }
++  const ts = toTimestamp(now);
++  const account = await store.getAccount(accountId);
++  if (account === null || account === undefined) throw new AccountNotFoundError(accountId);
++  const timeZone = accountTimeZone(account);
++  if (!isUsableTimeZone(timeZone)) throw new InvalidAccountTimeZoneError(accountId, timeZone);
++  if (days === 0) return [];
++
++  const dayList = dayRange(localDay(ts, timeZone), days);
++  const fromDay = dayList[0];
++  const toDay = dayList[dayList.length - 1];
++  const [oldYear, oldMonth, oldDay] = parseDay(fromDay);
++  const [todayYear, todayMonth, todayDay] = parseDay(toDay);
++  const [rollups, events] = await Promise.all([
++    store.usageRollups(accountId, { fromDay, toDay }),
++    store.usageEvents(accountId, {
++      from: Date.UTC(oldYear, oldMonth - 1, oldDay) - MAX_AHEAD_OF_UTC_MS,
++      to: Date.UTC(todayYear, todayMonth - 1, todayDay + 1) + MAX_BEHIND_UTC_MS
++    })
++  ]);
++
++  const daySet = new Set(dayList);
++  const rollupBillableTotals = billableTotalsByDay(rollups, r => r.day, daySet);
++  const eventBillableTotals = billableTotalsByDay(events, e => localDay(e.at, timeZone), daySet);
++  return dayList.map(day => ({
++    day,
++    usage: rollupBillableTotals.has(day) ? rollupBillableTotals.get(day) : (eventBillableTotals.get(day) || 0)
++  }));
++}
++
++module.exports = { totalUsage, dailyUsage, AccountNotFoundError, InvalidAccountTimeZoneError };
+diff --git a/test/usage.test.js b/test/usage.test.js
+index 010708f..2c0e40e 100644
+--- a/test/usage.test.js
++++ b/test/usage.test.js
+@@ -2,7 +2,22 @@
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
+ const { createStore } = require('../src/store');
+-const { totalUsage } = require('../src/usage');
++const { totalUsage, dailyUsage, AccountNotFoundError, InvalidAccountTimeZoneError } = require('../src/usage');
++
++const HOUR_MS = 60 * 60 * 1000;
++const ev = (accountId, at, units, metric = 'api_calls') => ({ accountId, at, units, metric });
++const roll = (accountId, day, units, metric = 'api_calls') => ({ accountId, day, units, metric });
++const days = result => result.map(e => e.day);
++
++/** Wraps a store so every call and its arguments are recorded. */
++function spyStore(store) {
++  const calls = { getAccount: [], usageRollups: [], usageEvents: [] };
++  const spied = { ...store };
++  for (const name of Object.keys(calls)) {
++    spied[name] = (...args) => { calls[name].push(args); return store[name](...args); };
++  }
++  return { store: spied, calls };
++}
+ 
+ test('totals usage for an account', async () => {
+   const store = createStore({
+@@ -11,3 +26,224 @@ test('totals usage for an account', async () => {
+   });
+   assert.equal(await totalUsage(store, 'a1'), 3);
+ });
++
++test('returns contiguous daily usage oldest first with zero fills and exports function', async () => {
++  assert.equal(typeof dailyUsage, 'function');
++  assert.equal(AccountNotFoundError.prototype instanceof Error, true);
++  assert.equal(InvalidAccountTimeZoneError.prototype instanceof Error, true);
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }],
++    usage: [ev('a1', Date.UTC(2026, 0, 3, 12), 10), ev('a1', Date.UTC(2026, 0, 5, 12), 5)]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 3, Date.UTC(2026, 0, 5, 12)), [
++    { day: '2026-01-03', usage: 10 },
++    { day: '2026-01-04', usage: 0 },
++    { day: '2026-01-05', usage: 5 }
++  ]);
++});
++
++test('respects Chief Architect R1 store priority rule across 4 rollup/event combinations', async () => {
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }],
++    rollups: [
++      roll('a1', '2026-01-08', 100),
++      roll('a1', '2026-01-07', 50, 'synthetic_probe'),
++      roll('a1', '2026-01-09', 30)
++    ],
++    usage: [
++      ev('a1', Date.UTC(2026, 0, 8, 12), 999),
++      ev('a1', Date.UTC(2026, 0, 7, 12), 42),
++      ev('a1', Date.UTC(2026, 0, 1, 12), 15)
++    ]
++  });
++  const result = await dailyUsage(store, 'a1', 10, Date.UTC(2026, 0, 10, 12));
++  const usageOn = day => result.find(e => e.day === day).usage;
++  assert.equal(result.length, 10);
++  assert.equal(usageOn('2026-01-08'), 100, 'same-day billable rollup + billable event = rollup total only');
++  assert.equal(usageOn('2026-01-07'), 42, 'probe-only rollup + billable event = event total');
++  assert.equal(usageOn('2026-01-01'), 15, 'billable event older than 7 days with no rollup is included');
++  assert.equal(usageOn('2026-01-09'), 30, 'billable rollup inside 7 days with no event is included');
++});
++
++test('sums all billable metrics and excludes synthetic_probe from both rollups and events', async () => {
++  const at = Date.UTC(2026, 0, 5, 12);
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }],
++    usage: [ev('a1', at, 10), ev('a1', at, 2, 'storage_gb'), ev('a1', at, 3, 'build_minutes'), ev('a1', at, 60, 'synthetic_probe')],
++    rollups: [
++      roll('a1', '2026-01-06', 20), roll('a1', '2026-01-06', 4, 'storage_gb'),
++      roll('a1', '2026-01-06', 5, 'build_minutes'), roll('a1', '2026-01-06', 100, 'synthetic_probe')
++    ]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 2, Date.UTC(2026, 0, 6, 12)), [
++    { day: '2026-01-05', usage: 15 },
++    { day: '2026-01-06', usage: 29 }
++  ]);
++});
++
++test('sums billable raw events for a day and ignores probes (FR-5 example)', async () => {
++  const at = Date.UTC(2026, 0, 5, 10);
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }],
++    usage: [ev('a1', at, 10), ev('a1', at, 5, 'build_minutes'), ev('a1', at, 60, 'synthetic_probe')]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 1, Date.UTC(2026, 0, 5, 23, 0, 0)), [{ day: '2026-01-05', usage: 15 }]);
++});
++
++test('respects account time zone and falls back to region mapping or UTC', async () => {
++  const at = Date.UTC(2026, 0, 2, 3, 0, 0);
++  const now = Date.UTC(2026, 0, 2, 12);
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'America/Los_Angeles' }, { id: 'a2', region: 'us-east' }, { id: 'a3' }],
++    usage: [ev('a1', at, 4), ev('a2', at, 6), ev('a3', at, 8)]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 2, now), [{ day: '2026-01-01', usage: 4 }, { day: '2026-01-02', usage: 0 }]);
++  assert.deepEqual(await dailyUsage(store, 'a2', 2, now), [{ day: '2026-01-01', usage: 6 }, { day: '2026-01-02', usage: 0 }]);
++  assert.deepEqual(await dailyUsage(store, 'a3', 2, now), [{ day: '2026-01-01', usage: 0 }, { day: '2026-01-02', usage: 8 }]);
++});
++
++test('handles Daylight Saving Time transitions without duplicate or missing days', async () => {
++  const store = createStore({ accounts: [{ id: 'a1', timezone: 'America/Los_Angeles' }] });
++  assert.deepEqual(days(await dailyUsage(store, 'a1', 3, Date.parse('2026-03-09T07:30:00Z'))), ['2026-03-07', '2026-03-08', '2026-03-09']);
++  assert.deepEqual(days(await dailyUsage(store, 'a1', 3, Date.parse('2026-11-02T07:30:00Z'))), ['2026-10-30', '2026-10-31', '2026-11-01']);
++});
++
++test('throws AccountNotFoundError for unknown account', async () => {
++  const store = createStore();
++  await assert.rejects(dailyUsage(store, 'missing', 5, Date.UTC(2026, 0, 5, 12)), err => {
++    assert.ok(err instanceof Error);
++    assert.ok(err instanceof AccountNotFoundError);
++    assert.equal(err.name, 'AccountNotFoundError');
++    assert.equal(err.accountId, 'missing');
++    return true;
++  });
++});
++
++test('validates inputs, covers all now types, and handles default clock deterministically', async t => {
++  const fixedNow = Date.UTC(2026, 2, 9, 12, 0, 0);
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }, { id: 'k1', timezone: 'Pacific/Kiritimati' }],
++    usage: [ev('a1', Date.UTC(2026, 2, 8, 12), 3)]
++  });
++  for (const badDays of [-1, 1.5, 3651, 4000, '5', NaN, Infinity, undefined, null]) {
++    await assert.rejects(dailyUsage(store, 'a1', badDays, fixedNow), RangeError, `days=${String(badDays)}`);
++  }
++  assert.equal((await dailyUsage(store, 'a1', 3650, fixedNow)).length, 3650);
++  const badNows = [
++    null, 'invalid', '2026-01-01', true, NaN, new Date('invalid'), {}, [], 10n, 1e20, -8.64e15, Infinity,
++    Date.UTC(1969, 11, 31, 23, 59, 59, 999), Date.UTC(9999, 11, 31, 10)
++  ];
++  for (const badNow of badNows) {
++    await assert.rejects(dailyUsage(store, 'a1', 3, badNow), TypeError, `now=${typeof badNow}:${String(badNow)}`);
++  }
++  assert.deepEqual(await dailyUsage(store, 'a1', 3, new Date(fixedNow)), await dailyUsage(store, 'a1', 3, fixedNow));
++  assert.deepEqual(await dailyUsage(store, 'a1', 1, Date.UTC(1970, 0, 1)), [{ day: '1970-01-01', usage: 0 }]);
++
++  const upper = await dailyUsage(store, 'k1', 3, Date.UTC(9999, 11, 31, 9, 59, 59, 999));
++  assert.equal(upper[upper.length - 1].day, '9999-12-31');
++  assert.deepEqual(days(upper), ['9999-12-29', '9999-12-30', '9999-12-31']);
++
++  t.mock.timers.enable({ apis: ['Date'], now: fixedNow });
++  const viaDefault = await dailyUsage(store, 'a1', 3);
++  assert.equal(viaDefault[viaDefault.length - 1].day, '2026-03-09');
++  assert.deepEqual(viaDefault, await dailyUsage(store, 'a1', 3, fixedNow));
++  assert.deepEqual(viaDefault, [
++    { day: '2026-03-07', usage: 0 }, { day: '2026-03-08', usage: 3 }, { day: '2026-03-09', usage: 0 }
++  ]);
++});
++
++test('isolates usage by accountId', async () => {
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }, { id: 'a2', timezone: 'UTC' }],
++    rollups: [roll('a1', '2026-01-05', 10), roll('a2', '2026-01-05', 50)],
++    usage: [ev('a2', Date.UTC(2026, 0, 5, 12), 50)]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 1, Date.UTC(2026, 0, 5, 12)), [{ day: '2026-01-05', usage: 10 }]);
++});
++
++test('isolates raw events by accountId when no rollups exist', async () => {
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }, { id: 'a2', timezone: 'UTC' }],
++    usage: [ev('a1', Date.UTC(2026, 0, 5, 12), 2), ev('a2', Date.UTC(2026, 0, 5, 12), 50)]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 1, Date.UTC(2026, 0, 5, 12)), [{ day: '2026-01-05', usage: 2 }]);
++});
++
++test('queries store with bounded ranges structurally', async () => {
++  const { store, calls } = spyStore(createStore({ accounts: [{ id: 'a1', timezone: 'UTC' }] }));
++  await dailyUsage(store, 'a1', 3, Date.parse('2026-03-09T12:00:00Z'));
++  assert.deepEqual(calls.getAccount, [['a1']]);
++  assert.deepEqual(calls.usageRollups, [['a1', { fromDay: '2026-03-07', toDay: '2026-03-09' }]]);
++  assert.deepEqual(calls.usageEvents, [['a1', { from: Date.UTC(2026, 2, 7) - 14 * HOUR_MS, to: Date.UTC(2026, 2, 10) + 12 * HOUR_MS }]]);
++});
++
++test('drops raw events inside the widened query window that fall outside the local day range', async () => {
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }],
++    usage: [ev('a1', Date.UTC(2026, 2, 6, 23), 5), ev('a1', Date.UTC(2026, 2, 10, 1), 9), ev('a1', Date.UTC(2026, 2, 7, 0), 1)]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 3, Date.parse('2026-03-09T12:00:00Z')), [
++    { day: '2026-03-07', usage: 1 }, { day: '2026-03-08', usage: 0 }, { day: '2026-03-09', usage: 0 }
++  ]);
++});
++
++test('enforces validation order and zero-day execution semantics', async () => {
++  const now = Date.UTC(2026, 0, 5, 12);
++  await assert.rejects(dailyUsage(createStore(), 'missing', 0, now), AccountNotFoundError);
++  const utcStore = createStore({ accounts: [{ id: 'a1', timezone: 'UTC' }] });
++  await assert.rejects(dailyUsage(utcStore, 'a1', 0, NaN), TypeError);
++  await assert.rejects(dailyUsage(utcStore, 'a1', -1, NaN), RangeError);
++  const offsetStore = createStore({ accounts: [{ id: 'a1', timezone: '+23:00' }] });
++  await assert.rejects(dailyUsage(offsetStore, 'a1', 0, now), InvalidAccountTimeZoneError);
++
++  const { store, calls } = spyStore(utcStore);
++  assert.deepEqual(await dailyUsage(store, 'a1', 0, now), []);
++  assert.equal(calls.getAccount.length, 1);
++  assert.equal(calls.usageRollups.length, 0);
++  assert.equal(calls.usageEvents.length, 0);
++});
++
++test('rejects with InvalidAccountTimeZoneError for invalid account time zone, non-strings, and offset strings', async () => {
++  const badZone = Symbol('x');
++  const cases = [
++    { id: 'a1', timezone: 'Not/AZone' },
++    { id: 'a2', timezone: '+23:00' },
++    { id: 'a3', timezone: '-23:59' },
++    { id: 'a4', timezone: badZone },
++    { id: 'a5', timezone: { toString() { throw new Error('boom'); } } },
++    { id: 'a6', timezone: 42 }
++  ];
++  const { store, calls } = spyStore(createStore({ accounts: cases }));
++  for (const account of cases) {
++    await assert.rejects(dailyUsage(store, account.id, 3, Date.UTC(2026, 0, 5, 12)), err => {
++      assert.ok(err instanceof Error);
++      assert.ok(err instanceof InvalidAccountTimeZoneError);
++      assert.equal(err.name, 'InvalidAccountTimeZoneError');
++      assert.equal(err.accountId, account.id);
++      assert.equal(err.timeZone, account.timezone);
++      return true;
++    });
++  }
++  assert.equal(calls.usageRollups.length + calls.usageEvents.length, 0);
++  const symbolError = await dailyUsage(store, 'a4', 3, Date.UTC(2026, 0, 5, 12)).catch(e => e);
++  assert.equal(symbolError.timeZone === badZone, true);
++});
++
++test('includes raw events occurring later on today local day after now', async () => {
++  const store = createStore({ accounts: [{ id: 'a1', timezone: 'UTC' }], usage: [ev('a1', Date.UTC(2026, 0, 5, 13), 7)] });
++  assert.deepEqual(await dailyUsage(store, 'a1', 1, Date.UTC(2026, 0, 5, 12)), [{ day: '2026-01-05', usage: 7 }]);
++});
++
++test('includes late-day raw events in a positive-offset zone at the window edge', async () => {
++  const store = createStore({
++    accounts: [{ id: 'k1', timezone: 'Pacific/Kiritimati' }, { id: 'b1', timezone: 'Etc/GMT+12' }],
++    usage: [ev('k1', Date.UTC(2026, 0, 4, 10), 3), ev('b1', Date.UTC(2026, 0, 6, 11, 59), 4)]
++  });
++  assert.deepEqual(await dailyUsage(store, 'k1', 1, Date.UTC(2026, 0, 4, 12)), [{ day: '2026-01-05', usage: 3 }]);
++  assert.deepEqual(await dailyUsage(store, 'b1', 1, Date.UTC(2026, 0, 5, 12, 30)), [{ day: '2026-01-05', usage: 4 }]);
++});
++
++test('src/usage.js does not reference RAW_RETENTION_DAYS (Ruling R1)', () => {
++  const source = require('node:fs').readFileSync(require.resolve('../src/usage'), 'utf8');
++  assert.doesNotMatch(source, /RAW_?RETENTION/);
++});

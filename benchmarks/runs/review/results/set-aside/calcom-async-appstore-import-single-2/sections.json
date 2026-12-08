@@ -1,0 +1,58 @@
+[
+  {
+    "id": "S1",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 960
+  },
+  {
+    "id": "S2",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 950
+  },
+  {
+    "id": "S3",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 727
+  },
+  {
+    "id": "S4",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 719
+  },
+  {
+    "id": "S5",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 439
+  },
+  {
+    "id": "S6",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 271
+  },
+  {
+    "id": "S7",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 201
+  }
+]

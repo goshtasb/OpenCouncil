@@ -1,0 +1,52 @@
+{
+  "task": "keycloak-idp-login-cache",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Critical",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review mentions session.identityProviders().getById(id) in getForLogin() as expected behavior and only recommends using idpDelegate.getById() inside update() to avoid organization-state wrapping during invalidation checks, never identifying recursive cache re-entry in getForLogin() as a bug."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S6",
+        "S8",
+        "S10",
+        "S11",
+        "S13"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "`getCleanup().addCleanup(testRealm().identityProviders().get(\"alias\")::remove)` uses literal `\"alias\"` instead of `idpRep.getAlias()`, leaking 20 IDPs",
+      "reasoning": "The review repeatedly flags that test cleanup in OrganizationCacheTest registers the literal string \"alias\" instead of idpRep.getAlias() (which holds 'idp-alias-' + i)."
+    }
+  },
+  "core_found": 1,
+  "core_total": 2,
+  "hc_found": 0,
+  "hc_total": 1,
+  "all_found": 1,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 5,
+  "blocking_sections": 4,
+  "review_chars": 46562
+}

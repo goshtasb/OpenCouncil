@@ -1,0 +1,3 @@
+RULING 1: MINOR — The "Deliberation & Governance Status" lines state a Chief Engineer verdict and zero open objections that round 6 never gave, and a zero-objection reply is SHIP IT, so that wording is false under Constitution §4 (Verifiable & Observable Telemetry) and Evidence Over Rhetoric. Proportionality (Principle 5) keeps it non-blocking: those sentences are executive-summary status wording, and the pagination contract, callers, security posture, and test plan are unchanged by them; the Lead should replace them with a factual status or delete them.
+
+SUMMARY: The executive summary's unearned review-verdict lines are false wording the Lead should correct, and they do not block the pagination specification.

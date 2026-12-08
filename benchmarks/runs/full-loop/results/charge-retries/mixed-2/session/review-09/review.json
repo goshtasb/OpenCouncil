@@ -1,0 +1,23 @@
+{
+  "round": 9,
+  "verdict": "RETHINK",
+  "requiredConcerns": 2,
+  "advisoryConcerns": 0,
+  "concerns": [
+    {
+      "id": 1,
+      "type": "REQUIRED",
+      "principle": "★4 Testing & Release Engineering (ISO/IEC 25010), Constitution Law 5",
+      "description": "Test 24 scripts four 'timeout' results and then awaits two renewDue runs (up to eight attempts), but the fake-transport contract never defines script exhaustion, so the second run can throw or add no calls and the cross-run key proof never executes. Script eight timeouts, or two fresh four-timeout transports, and assert every recorded header equals a concrete renewal:${sub.id}:${sub.currentPeriodEnd} taken from the pre-charge period."
+    },
+    {
+      "id": 2,
+      "type": "REQUIRED",
+      "principle": "★4 Testing & Release Engineering (ISO/IEC 25010), ★6 ISO/IEC/IEEE 29148, 02 Coding Practices §6",
+      "description": "FR-4 is only rejected for 0 and -100, both integers, so amountCents  0 alone passes npm test while fractional cents reach the gateway. FR-5 is only sampled at retries 1 and 2, where 100k and 1002^(k-1) match. Add 1.5 expecting RangeError and zero calls, and a three-timeout success expecting [50,100,200] for randomFn () = 0.5 and [100,200,400] for () = 5 and () = NaN."
+    }
+  ],
+  "summary": "Retry, key reuse, and assign-and-readback wrapping match the binding rulings, but the proving tests do not lock a second same-period renewal run, fractional amount rejection, or the third backoff step.",
+  "planSha256": "0d3246230ac31f74d21ca0052e119020793fd4e18c32b9a9e4c1fd9db3b718f6",
+  "replySha256": "c2e6cdff65aa4fba64407658da034a3ed87598a6c917c55fd0815b81c78fe4a0"
+}

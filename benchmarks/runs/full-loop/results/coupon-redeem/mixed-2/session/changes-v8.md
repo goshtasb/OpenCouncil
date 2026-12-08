@@ -1,0 +1,8 @@
+# Response to Objections
+
+### Objection 1: Two Success Metrics baselines are not true at HEAD (S-03 Documentation §6; Constitution Law 4)
+- **Status**: Adopted in full per Chief Architect Ruling 1.
+- **Evidence & Action**:
+  - In the active codebase at commit `4603b426`, coupon key derivation is implemented in exactly one place at `src/coupons.js:10` (`kv.get(\`coupon:${String(code).trim().toUpperCase()}\`)`). No duplicate key derivation exists at HEAD (`grep -rn "coupon:" src test` identifies only line 10, the JSDoc at line 4, and fixture seeds). The baseline in the Success Metrics table for **Key Derivation Parity Rate** has been updated from `"Ununified / Duplicate string template"` to `"N/A — no redemption path at HEAD (single derivation at src/coupons.js:10; at risk of duplication once redeemCoupon is added)"`.
+  - In the active codebase at HEAD, coupon redemption does not exist (`grep -rn "userUses\|redeem" src test` returns zero matches); therefore, no runtime exception on uninitialized fixture maps is occurring at HEAD. The baseline in the Success Metrics table for **Nullish Map Error Defense Rate** has been updated from `"100% exception on uninitialized fixture maps"` to `"N/A — no redemption path at HEAD"`.
+  - These updates eliminate internal contradictions within the metrics table, ensuring documentation truthfulness in strict compliance with S-03 §6 ("never left to mislead") and Constitution Law 4 (Verifiable & Observable Telemetry).

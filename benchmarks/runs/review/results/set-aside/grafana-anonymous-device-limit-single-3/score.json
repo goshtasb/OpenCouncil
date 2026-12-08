@@ -1,0 +1,90 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "single",
+  "run": "single-3",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S4"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "Several new devices arriving together can all read `count < limit` and all insert.",
+      "reasoning": "The review identifies the check-then-insert race that lets concurrent requests exceed the device limit."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S6"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "device tagging is now synchronous and has no safeguards",
+      "reasoning": "The review flags that tagging moved from the async goroutine into the blocking auth path, which is the same change that lets tagging errors stop anonymous authentication."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "The code then returns `ErrDeviceLimitReached` for a device that is already registered.",
+      "reasoning": "The review flags that treating rowsAffected == 0 in updateDevice as a limit error is wrong, which is the same flawed logic in the same code."
+    },
+    "g4": {
+      "found": false,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review only notes that time.Now() is called twice; it does not raise the UpdatedAt versus current-time window inconsistency."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S2"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`tagDeviceUI` writes the device to `localCache` before calling `CreateOrUpdateDevice`.",
+      "reasoning": "The review identifies the cache being set before the store call, which bypasses the limit for 29 minutes."
+    }
+  },
+  "core_found": 4,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 4,
+  "all_total": 5,
+  "core_found_blocking": 4,
+  "distinct_problems_raised": 14,
+  "blocking_sections": 7,
+  "review_chars": 6017
+}

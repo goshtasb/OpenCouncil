@@ -1,0 +1,526 @@
+diff --git a/docs/adrs/ADR-001-charge-timeout-retries.md b/docs/adrs/ADR-001-charge-timeout-retries.md
+new file mode 100644
+index 0000000..b4d696f
+--- /dev/null
++++ b/docs/adrs/ADR-001-charge-timeout-retries.md
+@@ -0,0 +1,84 @@
++# ADR-001: Bounded Gateway Timeout Retries with Idempotency Key Preservation, Jittered Backoff, and Universal Error Attribution
++
++## Status
++
++Accepted
++
++## Context
++
++During the gateway's peak hours, `GatewayClient.charge` times out (`src/gateway.js:22-23`) and
++`chargeCustomer` surfaced the `GatewayTimeoutError` after a single attempt, so checkout failed and
++customers retried by hand. A manual retry mints a new idempotency key (`src/gateway.js:17`), and
++`docs/gateway.md` states that a timed-out charge may already exist, so manual retries risk a second
++charge. Renewals (`src/renewals.js:14`) failed for the day on the same timeouts.
++
++Further constraints:
++
++- Resubmitting declined cards raises the merchant's risk score (`docs/gateway.md`, Declines).
++- Immediate retries add load to a gateway that is already slow.
++- Retrying non-timeout errors, or losing the key when a retry fails, leaves callers unable to
++  reconcile with the gateway.
++- In strict mode, assigning `idempotencyKey` to a frozen object or a primitive throws `TypeError`,
++  which would hide the real failure.
++
++## Decision
++
++1. `chargeCustomer` wraps `gateway.charge` in a bounded loop: at most 3 retries (4 attempts).
++2. It takes `options = {}` with `{ idempotencyKey, sleep, random, onRetry }`. A supplied key must be
++   a non-empty string and supplied hooks must be functions, otherwise it throws `TypeError` before
++   any gateway call. Without a key it generates one UUID v4 with `randomUUID()` and reuses it for
++   every attempt.
++3. Only `err instanceof GatewayTimeoutError` is retried. The delay for retry `n` is full jitter
++   `floor(random() * base)` with `base = 100 * 2^(n-1)` ms, clamped to `[0, base - 1]` (NaN and
++   negatives become 0). `onRetry({ attempt, error, delayMs })` is called before the wait without
++   being awaited; its return value goes through `Promise.resolve(ret).catch(() => {})` and synchronous
++   throws are swallowed. Then `sleep(delayMs)` is awaited.
++4. Per Chief Architect Ruling R1, every other error (`CardDeclinedError`, any other `GatewayError`
++   such as 409 or 500, raw transport errors such as `ECONNRESET`) is terminal and rethrown on the
++   attempt that produced it.
++5. Every rejection that follows a gateway call carries `err.idempotencyKey`: on exhaustion, on any
++   non-timeout error, and when `random` or `sleep` fails (in which case the preceding timeout is
++   rethrown). A rejection that is not an extensible object is wrapped in
++   `GatewayError('gateway call failed')` with `cause` set to the original.
++
++## Consequences
++
++Positive:
++
++- Transient timeouts are recovered without the customer or the renewal job doing anything.
++- One `Idempotency-Key` is reused across every attempt of a call. Avoiding a second charge depends
++  on the unverified gateway deduplication claim at `docs/gateway.md:16-18` (UC-01). Tests pin only
++  what this repository sends: the same key on every attempt.
++- Declines are never resubmitted; backoff with jitter spreads retry load.
++- The signature change is additive; three-argument callers keep working and gain retries.
++- `sleep` and `random` are injectable, so the tests are deterministic and need no wall-clock waits.
++- Callers always get `err.idempotencyKey` for reconciliation, with no strict-mode assignment crash.
++
++Harder or worse:
++
++- A single call can now take up to 4 × the transport timeout + 700 ms, and `renewDue` runs
++  subscriptions sequentially, so a degraded gateway lengthens batch runs proportionally.
++
++Residual risk (Ruling R2, UC-01, UC-03, UC-05):
++
++- "No second charge" depends entirely on the unverified gateway deduplication claim at
++  `docs/gateway.md:16-18`. If that claim is false, automatic retries can create duplicate debits.
++  No in-repo test can prove gateway behaviour; per Ruling R2, no named owner or gateway
++  confirmation is a ship gate.
++- When all 4 attempts time out, or a non-timeout error follows a timeout, the charge state at the
++  gateway is unknown (`docs/gateway.md:15-16`). Callers must reconcile using `err.idempotencyKey`.
++- An upstream caller with a request timeout shorter than 4 × the transport timeout + 700 ms may show
++  an error while retries are still in flight and invite a manual retry with a new key. This is
++  documented in `docs/gateway.md` (Caller requirements); no checkout handler exists in this
++  repository to change.
++
++## Alternatives Considered
++
++- **Immediate retries without backoff**: rejected; multiplies load on an overloaded gateway.
++- **Retrying all errors**: rejected; resubmitting declines breaks the gateway's risk guidance, and
++  an undocumented status such as 409 must fail closed (Ruling R1).
++- **Attaching `idempotencyKey` only on timeout exhaustion**: rejected; a 409 or `ECONNRESET` after a
++  timeout would leave the caller without the key needed to reconcile.
++- **Assigning the key without checking extensibility**: rejected; strict mode throws `TypeError` on
++  frozen objects and primitives and masks the original error. Wrapping in `GatewayError` with
++  `cause` preserves it.
+diff --git a/docs/gateway.md b/docs/gateway.md
+index 0331895..34069eb 100644
+--- a/docs/gateway.md
++++ b/docs/gateway.md
+@@ -21,3 +21,39 @@ with a new key is a new charge.
+ 
+ A decline is final for that card. The gateway's risk team asked us not to resubmit declined cards
+ automatically: repeated attempts on a declined card raise the merchant's risk score.
++
++## Retries in `chargeCustomer`
++
++`chargeCustomer(gateway, customer, amountCents, options = {})` in `src/billing.js` retries a charge
++only when `GatewayClient.charge` throws `GatewayTimeoutError`: up to 3 retries, 4 attempts in total.
++Each retry waits a full-jitter delay below a base of 100, 200 then 400 ms (at most 697 ms in total).
++Every attempt sends the same `Idempotency-Key`. That a retry does not create a second charge rests on
++the deduplication described under Timeouts, which this repository cannot verify (see
++[ADR-001](adrs/ADR-001-charge-timeout-retries.md)).
++
++Any other error is final and is rethrown on the attempt that produced it: declines, any other
++`GatewayError` (including 409 for a request still in flight) and raw transport errors such as
++`ECONNRESET`.
++
++| Option | Default | Notes |
++| --- | --- | --- |
++| `idempotencyKey` | one `randomUUID()` per call | Must be a non-empty string, else `TypeError` before any call. |
++| `sleep(ms)` | `setTimeout` promise | If it throws or rejects, retrying stops and the last timeout is rethrown. |
++| `random()` | `Math.random` | If it throws, retrying stops and the last timeout is rethrown. Out-of-range values are clamped. |
++| `onRetry({ attempt, error, delayMs })` | none | Called before each wait, never awaited; its errors are swallowed. |
++
++## Reconciling a failed charge
++
++Every error that follows a gateway call carries `err.idempotencyKey`, the key the gateway saw. A
++rejection that cannot hold a property (a primitive, `null`, a frozen object) is wrapped in
++`GatewayError('gateway call failed')` with the original in `cause`. After an exhausted timeout or an
++error that follows a timeout the charge state is unknown: reconcile with the gateway using
++`err.idempotencyKey` before charging again with a new key.
++
++## Caller requirements
++
++- One call can take up to 4 × the transport timeout + 700 ms. Callers such as the checkout handler
++  should allow at least that long before giving up, and batch jobs such as `renewDue` should size
++  their job timeout for that per due subscription.
++- Pass a stable per-order `options.idempotencyKey` so a repeated checkout for the same order reuses
++  the key instead of creating a new charge.
+diff --git a/src/billing.js b/src/billing.js
+index 54d3c0e..0628cf8 100644
+--- a/src/billing.js
++++ b/src/billing.js
+@@ -1,12 +1,91 @@
+ 'use strict';
++const { randomUUID } = require('node:crypto');
++const { GatewayError, GatewayTimeoutError } = require('./errors');
++
++const MAX_RETRIES = 3;
++const BASE_DELAY_MS = 100;
++
++const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++
++/** Full-jitter exponential backoff for 1-based retry `attempt`, clamped to [0, baseDelay - 1]. */
++function computeBackoffDelay(attempt, random) {
++  const baseDelay = BASE_DELAY_MS * 2 ** (attempt - 1);
++  let rawDelay = Math.floor(random() * baseDelay);
++  if (Number.isNaN(rawDelay) || rawDelay < 0) rawDelay = 0;
++  return Math.min(rawDelay, baseDelay - 1);
++}
++
++/**
++ * Returns an error carrying `idempotencyKey` so the caller can reconcile with the gateway.
++ * Rejections that cannot take a property (primitives, null, frozen objects) are wrapped, because
++ * assigning to them in strict mode would throw a TypeError that hides the real failure.
++ */
++function attachKeyOrWrap(err, idempotencyKey) {
++  if (err !== null && typeof err === 'object' && Object.isExtensible(err)) {
++    err.idempotencyKey = idempotencyKey;
++    return err;
++  }
++  const wrapped = new GatewayError('gateway call failed');
++  wrapped.cause = err;
++  wrapped.idempotencyKey = idempotencyKey;
++  return wrapped;
++}
++
++/** Telemetry must never delay or abort a payment, so failures (sync or async) are swallowed. */
++function notifyRetry(onRetry, event) {
++  if (!onRetry) return;
++  try {
++    Promise.resolve(onRetry(event)).catch(() => {});
++  } catch {
++    // Suppressed: a telemetry bug must not change the payment outcome.
++  }
++}
++
++function validateOptions(options) {
++  const { idempotencyKey, sleep, random, onRetry } = options;
++  if (idempotencyKey !== undefined && !(typeof idempotencyKey === 'string' && idempotencyKey.trim().length > 0)) {
++    throw new TypeError('idempotencyKey must be a non-empty string');
++  }
++  if (sleep !== undefined && typeof sleep !== 'function') throw new TypeError('sleep must be a function');
++  if (random !== undefined && typeof random !== 'function') throw new TypeError('random must be a function');
++  if (onRetry !== undefined && typeof onRetry !== 'function') throw new TypeError('onRetry must be a function');
++}
+ 
+ /**
+  * Charges a customer for one purchase and returns the charge.
+  * Called from the checkout handler and from the subscription renewal job.
++ *
++ * Retries only GatewayTimeoutError, up to 3 times (4 attempts), with full-jitter backoff
++ * (100/200/400ms bases, at most 697ms in total), reusing one Idempotency-Key for every attempt.
++ * Whether a retry avoids a second charge depends on the gateway deduplicating on that key
++ * (docs/gateway.md, unverified in this repository; see docs/adrs/ADR-001-charge-timeout-retries.md).
++ * Any other error is terminal. Every rejection that follows a gateway call carries `err.idempotencyKey`.
++ *
++ * @param {{ idempotencyKey?: string, sleep?: (ms: number) => Promise<void>, random?: () => number,
++ *   onRetry?: (event: { attempt: number, error: GatewayTimeoutError, delayMs: number }) => void }} [options]
+  */
+-async function chargeCustomer(gateway, customer, amountCents) {
++async function chargeCustomer(gateway, customer, amountCents, options = {}) {
+   if (!Number.isInteger(amountCents) || amountCents <= 0) throw new RangeError('amountCents must be a positive integer');
+-  return gateway.charge({ customerId: customer.id, amountCents });
++  validateOptions(options);
++  const idempotencyKey = options.idempotencyKey === undefined ? randomUUID() : options.idempotencyKey;
++  const sleep = options.sleep || defaultSleep;
++  const random = options.random || Math.random;
++
++  for (let attempt = 1; ; attempt++) {
++    try {
++      return await gateway.charge({ customerId: customer.id, amountCents, idempotencyKey });
++    } catch (err) {
++      if (!(err instanceof GatewayTimeoutError) || attempt > MAX_RETRIES) throw attachKeyOrWrap(err, idempotencyKey);
++      try {
++        const delayMs = computeBackoffDelay(attempt, random);
++        notifyRetry(options.onRetry, { attempt, error: err, delayMs });
++        await sleep(delayMs);
++      } catch {
++        // A broken random/sleep hook stops retrying; surface the timeout that triggered the retry.
++        throw attachKeyOrWrap(err, idempotencyKey);
++      }
++    }
++  }
+ }
+ 
+ module.exports = { chargeCustomer };
+diff --git a/test/billing.test.js b/test/billing.test.js
+index ae341c0..7e60cd5 100644
+--- a/test/billing.test.js
++++ b/test/billing.test.js
+@@ -3,20 +3,235 @@ const test = require('node:test');
+ const assert = require('node:assert/strict');
+ const { GatewayClient } = require('../src/gateway');
+ const { chargeCustomer } = require('../src/billing');
+-const { CardDeclinedError } = require('../src/errors');
++const { GatewayError, GatewayTimeoutError, CardDeclinedError } = require('../src/errors');
+ const { fakeTransport } = require('./fake-transport');
+ 
++const CUSTOMER = { id: 'cus_1' };
++const noSleep = () => Promise.resolve();
++const keyOf = (call) => call.headers['Idempotency-Key'];
++const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
++
++function setup(script) {
++  const t = fakeTransport(script);
++  return { t, gateway: new GatewayClient(t) };
++}
++
+ test('charges the customer', async () => {
+   const t = fakeTransport();
+-  const charge = await chargeCustomer(new GatewayClient(t), { id: 'cus_1' }, 1999);
++  const charge = await chargeCustomer(new GatewayClient(t), CUSTOMER, 1999);
+   assert.equal(charge.amountCents, 1999);
+   assert.equal(t.calls.length, 1);
+ });
+ 
+ test('rejects a bad amount', async () => {
+-  await assert.rejects(chargeCustomer(new GatewayClient(fakeTransport()), { id: 'cus_1' }, 0), RangeError);
++  const { t, gateway } = setup();
++  await assert.rejects(chargeCustomer(gateway, CUSTOMER, 0), RangeError);
++  assert.equal(t.calls.length, 0);
++});
++
++test('a decline surfaces as CardDeclinedError and attaches idempotencyKey', async () => {
++  const { t, gateway } = setup(['decline']);
++  await assert.rejects(chargeCustomer(gateway, CUSTOMER, 500, { sleep: noSleep }),
++    (err) => err instanceof CardDeclinedError && err.idempotencyKey === keyOf(t.calls[0]));
++  assert.equal(t.calls.length, 1);
++});
++
++test('rejects an invalid idempotency key before calling gateway', async () => {
++  const { t, gateway } = setup();
++  for (const idempotencyKey of ['', null, '   ', 42, { key: 'k' }]) {
++    await assert.rejects(chargeCustomer(gateway, CUSTOMER, 500, { idempotencyKey }),
++      { name: 'TypeError', message: 'idempotencyKey must be a non-empty string' });
++  }
++  assert.equal(t.calls.length, 0);
++});
++
++test('rejects invalid hook options before calling gateway', async () => {
++  const { t, gateway } = setup();
++  const cases = [[{ sleep: 123 }, 'sleep'], [{ random: 'bad' }, 'random'], [{ onRetry: {} }, 'onRetry']];
++  for (const [options, name] of cases) {
++    await assert.rejects(chargeCustomer(gateway, CUSTOMER, 500, options),
++      { name: 'TypeError', message: `${name} must be a function` });
++  }
++  assert.equal(t.calls.length, 0);
++});
++
++test('retries on gateway timeout and succeeds', async () => {
++  const { t, gateway } = setup(['timeout', 'ok']);
++  const charge = await chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep });
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 2);
++  assert.equal(keyOf(t.calls[0]), keyOf(t.calls[1]));
++  assert.deepEqual(t.calls[1].body, t.calls[0].body);
++});
++
++test('succeeds after up to 3 retries on repeated timeouts', async () => {
++  const { t, gateway } = setup(['timeout', 'timeout', 'timeout', 'ok']);
++  const charge = await chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep });
++  assert.equal(charge.customerId, 'cus_1');
++  assert.equal(t.calls.length, 4);
++  assert.equal(new Set(t.calls.map(keyOf)).size, 1);
++});
++
++test('fails with GatewayTimeoutError when all 3 retries are exhausted and attaches idempotencyKey', async () => {
++  const { t, gateway } = setup(['timeout', 'timeout', 'timeout', 'timeout', 'ok']);
++  await assert.rejects(chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep }),
++    (err) => err instanceof GatewayTimeoutError && err.idempotencyKey === keyOf(t.calls[0]));
++  assert.equal(t.calls.length, 4);
++  assert.equal(new Set(t.calls.map(keyOf)).size, 1);
++});
++
++test('does not retry on timeout followed by card decline and attaches idempotencyKey', async () => {
++  const { t, gateway } = setup(['timeout', 'decline', 'ok']);
++  await assert.rejects(chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep }),
++    (err) => err instanceof CardDeclinedError && err.idempotencyKey === keyOf(t.calls[0]));
++  assert.equal(t.calls.length, 2);
++});
++
++test('does not retry on generic gateway error (HTTP 500) and attaches idempotencyKey', async () => {
++  const { t, gateway } = setup(['error500', 'ok']);
++  await assert.rejects(chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep }), (err) =>
++    err instanceof GatewayError && err.status === 500 && !(err instanceof GatewayTimeoutError) &&
++    err.idempotencyKey === keyOf(t.calls[0]));
++  assert.equal(t.calls.length, 1);
++});
++
++test('fails fast on non-timeout error (HTTP 409) following a retry and attaches idempotencyKey (Ruling R1 & Objection 1)', async () => {
++  const { t, gateway } = setup(['timeout', 'error409', 'ok']);
++  await assert.rejects(chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep }), (err) =>
++    err instanceof GatewayError && err.status === 409 && !(err instanceof GatewayTimeoutError) &&
++    err.idempotencyKey === keyOf(t.calls[0]));
++  assert.equal(t.calls.length, 2);
++});
++
++test('does not retry on raw transport error (ECONNRESET) following a timeout and attaches idempotencyKey (Objection 1)', async () => {
++  const { t, gateway } = setup(['timeout', 'reset', 'ok']);
++  await assert.rejects(chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep }),
++    (err) => err.code === 'ECONNRESET' && err.idempotencyKey === keyOf(t.calls[0]));
++  assert.equal(t.calls.length, 2);
+ });
+ 
+-test('a decline surfaces as CardDeclinedError', async () => {
+-  await assert.rejects(chargeCustomer(new GatewayClient(fakeTransport(['decline'])), { id: 'cus_1' }, 500), CardDeclinedError);
++test('wraps non-extensible rejection in GatewayError with cause and attaches idempotencyKey (Objection 1)', async () => {
++  const frozen = Object.freeze(new Error('frozen error'));
++  for (const rejection of [frozen, 'primitive failure', null]) {
++    const calls = [];
++    const transport = { calls, async send(...args) { calls.push(args); throw rejection; } };
++    await assert.rejects(chargeCustomer(new GatewayClient(transport), CUSTOMER, 1999, { sleep: noSleep }), (err) =>
++      err instanceof GatewayError && err.message === 'gateway call failed' && err.cause === rejection &&
++      typeof err.idempotencyKey === 'string' && err.idempotencyKey === calls[0][3]['Idempotency-Key']);
++    assert.equal(calls.length, 1);
++  }
++  assert.equal(frozen.idempotencyKey, undefined);
++});
++
++test('preserves caller-supplied idempotency key across retries', async () => {
++  const { t, gateway } = setup(['timeout', 'ok']);
++  await chargeCustomer(gateway, CUSTOMER, 1999, { idempotencyKey: 'custom-key-123', sleep: noSleep });
++  assert.equal(t.calls.length, 2);
++  assert.ok(t.calls.every((c) => keyOf(c) === 'custom-key-123'));
++});
++
++test('generates single UUID v4 and preserves it across retries when key omitted', async () => {
++  const { t, gateway } = setup(['timeout', 'ok']);
++  await chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep });
++  assert.equal(t.calls.length, 2);
++  assert.equal(keyOf(t.calls[0]), keyOf(t.calls[1]));
++  assert.match(keyOf(t.calls[0]), UUID_V4);
++});
++
++test('emits onRetry telemetry callback with correct attempt, error, and delayMs', async () => {
++  const { t, gateway } = setup(['timeout', 'timeout', 'ok']);
++  const events = [];
++  await chargeCustomer(gateway, CUSTOMER, 1999,
++    { random: () => 0.5, sleep: noSleep, onRetry: (e) => { events.push(e); } });
++  assert.equal(t.calls.length, 3);
++  assert.equal(events.length, 2);
++  assert.deepEqual(events.map(({ attempt, delayMs }) => ({ attempt, delayMs })),
++    [{ attempt: 1, delayMs: 50 }, { attempt: 2, delayMs: 100 }]);
++  assert.ok(events.every((e) => e.error instanceof GatewayTimeoutError));
++  assert.deepEqual(Object.keys(events[0]).sort(), ['attempt', 'delayMs', 'error']);
++});
++
++test('onRetry synchronous exception is suppressed and retry proceeds', async () => {
++  const { t, gateway } = setup(['timeout', 'ok']);
++  const onRetry = () => { throw new Error('sync telemetry failed'); };
++  const charge = await chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep, onRetry });
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 2);
++});
++
++test('onRetry async rejection is suppressed and retry proceeds', async () => {
++  const unhandled = [];
++  const onUnhandled = (reason) => unhandled.push(reason);
++  process.on('unhandledRejection', onUnhandled);
++  try {
++    // The never-settling hook proves onRetry is not awaited: awaiting it would hang the charge.
++    const hooks = [async () => { throw new Error('async telemetry failed'); }, () => new Promise(() => {})];
++    for (const onRetry of hooks) {
++      const { t, gateway } = setup(['timeout', 'ok']);
++      const charge = await chargeCustomer(gateway, CUSTOMER, 1999, { sleep: noSleep, onRetry });
++      await new Promise((resolve) => setImmediate(resolve));
++      assert.equal(charge.amountCents, 1999);
++      assert.equal(t.calls.length, 2);
++    }
++    assert.deepEqual(unhandled, []);
++  } finally {
++    process.off('unhandledRejection', onUnhandled);
++  }
++});
++
++test('rethrows preceding GatewayTimeoutError if sleep throws or rejects', async () => {
++  const sleeps = [() => { throw new Error('sync throw'); }, () => Promise.reject(new Error('async reject'))];
++  for (const sleep of sleeps) {
++    const { t, gateway } = setup(['timeout', 'ok']);
++    await assert.rejects(chargeCustomer(gateway, CUSTOMER, 1999, { sleep }), (err) =>
++      err instanceof GatewayTimeoutError && typeof err.idempotencyKey === 'string' &&
++      err.idempotencyKey === keyOf(t.calls[0]));
++    assert.equal(t.calls.length, 1);
++  }
++});
++
++test('rethrows preceding GatewayTimeoutError if random throws (FR-2.1a & Objection 2)', async () => {
++  const { t, gateway } = setup(['timeout', 'ok']);
++  const random = () => { throw new Error('rng failed'); };
++  await assert.rejects(chargeCustomer(gateway, CUSTOMER, 1999, { random, sleep: noSleep }), (err) =>
++    err instanceof GatewayTimeoutError && typeof err.idempotencyKey === 'string' &&
++    err.idempotencyKey === keyOf(t.calls[0]));
++  assert.equal(t.calls.length, 1);
++});
++
++test('calculates exponential backoff with jitter and respects 700ms bound', async () => {
++  const { t, gateway } = setup(['timeout', 'timeout', 'timeout', 'ok']);
++  const delays = [];
++  const sleep = (ms) => { delays.push(ms); return Promise.resolve(); };
++  await chargeCustomer(gateway, CUSTOMER, 1999, { random: () => 0.999, sleep });
++  assert.equal(t.calls.length, 4);
++  assert.deepEqual(delays, [99, 199, 399]);
++  assert.ok(delays.reduce((a, b) => a + b, 0) <= 700);
++});
++
++test('clamps out-of-range random values to valid backoff bounds', async () => {
++  const cases = [[5, [99]], [-1, [0]], [NaN, [0]]];
++  for (const [value, expected] of cases) {
++    const { t, gateway } = setup(['timeout', 'ok']);
++    const delays = [];
++    const sleep = (ms) => { delays.push(ms); return Promise.resolve(); };
++    await chargeCustomer(gateway, CUSTOMER, 1999, { random: () => value, sleep });
++    assert.deepEqual(delays, expected);
++    assert.equal(t.calls.length, 2);
++  }
++});
++
++test('executes default sleep with mock timers without wall-clock delay', async (ctx) => {
++  ctx.mock.timers.enable({ apis: ['setTimeout'] });
++  const { t, gateway } = setup(['timeout', 'ok']);
++  const pending = chargeCustomer(gateway, CUSTOMER, 1999, { random: () => 0.999 });
++  await new Promise((resolve) => setImmediate(resolve));
++  assert.equal(t.calls.length, 1);
++  ctx.mock.timers.tick(98);
++  await new Promise((resolve) => setImmediate(resolve));
++  assert.equal(t.calls.length, 1);
++  setImmediate(() => ctx.mock.timers.tick(1));
++  const charge = await pending;
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 2);
+ });
+diff --git a/test/fake-transport.js b/test/fake-transport.js
+index 71b0058..2489b59 100644
+--- a/test/fake-transport.js
++++ b/test/fake-transport.js
+@@ -1,6 +1,9 @@
+ 'use strict';
+ let next = 1;
+-/** In-memory gateway for tests. `script` is a list of 'ok' | 'timeout' | 'decline' outcomes, one per call. */
++/**
++ * In-memory gateway for tests. `script` is a list of outcomes, one per call:
++ * 'ok' | 'timeout' | 'decline' | 'reset' (ECONNRESET) | 'error500' | 'error409'.
++ */
+ function fakeTransport(script = []) {
+   const calls = [];
+   return {
+@@ -9,7 +12,10 @@ function fakeTransport(script = []) {
+       calls.push({ method, path, body, headers });
+       const outcome = script.length ? script.shift() : 'ok';
+       if (outcome === 'timeout') { const e = new Error('timed out'); e.code = 'ETIMEDOUT'; throw e; }
++      if (outcome === 'reset') { const e = new Error('connection reset'); e.code = 'ECONNRESET'; throw e; }
+       if (outcome === 'decline') return { status: 402, body: { message: 'Your card was declined.', code: 'insufficient_funds' } };
++      if (outcome === 'error500') return { status: 500, body: { message: 'Internal Server Error' } };
++      if (outcome === 'error409') return { status: 409, body: { message: 'Conflict: request in flight' } };
+       return { status: 201, body: { id: `ch_${next++}`, amount: body.amount, customer: body.customer } };
+     }
+   };
+diff --git a/test/renewals.test.js b/test/renewals.test.js
+index b70fbc0..22584b6 100644
+--- a/test/renewals.test.js
++++ b/test/renewals.test.js
+@@ -17,3 +17,18 @@ test('records each renewal', async () => {
+   assert.equal(subs[0].currentPeriodEnd, NOW - 1000 + MONTH);
+   assert.equal(subs[1].currentPeriodEnd, NOW - 1000);
+ });
++
++test('recovers from a transient timeout during renewal under mock timers', async (ctx) => {
++  ctx.mock.timers.enable({ apis: ['setTimeout'] });
++  const MONTH = 30 * 24 * 3600 * 1000, NOW = Date.UTC(2026, 3, 1);
++  const subs = [{ id: 's1', customer: { id: 'c1' }, priceCents: 900, periodMs: MONTH, currentPeriodEnd: NOW - 1000 }];
++  const t = fakeTransport(['timeout', 'ok']);
++  const pending = renewDue(new GatewayClient(t), subs, NOW);
++  // Advancing 1000ms exceeds the 99ms maximum first-retry delay, so unseeded Math.random cannot change the outcome.
++  setImmediate(() => ctx.mock.timers.tick(1000));
++  const out = await pending;
++  assert.equal(out[0].ok, true);
++  assert.equal(subs[0].currentPeriodEnd, NOW - 1000 + MONTH);
++  assert.equal(t.calls.length, 2);
++  assert.equal(t.calls[0].headers['Idempotency-Key'], t.calls[1].headers['Idempotency-Key']);
++});

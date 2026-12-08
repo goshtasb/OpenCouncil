@@ -1,0 +1,75 @@
+{
+  "task": "sentry-audit-log-pagination",
+  "arm": "single",
+  "run": "single-3",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S3"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "Django `QuerySet` slicing rejects negative indexes (\"Negative indexing is not supported.\").",
+      "reasoning": "The review flags that the negative-offset slicing in OptimizedCursorPaginator raises an error on Django querysets."
+    },
+    "g2": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "A caller who passes permission without being a member, and is not `is_superuser`, raises `AttributeError` when `optimized_pagination=true` is sent.",
+      "reasoning": "The review identifies the unguarded organization_context.member dereference at line 71 that crashes when member is None."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "The endpoint passes `order_by=\"-datetime\"`, so the value is a `datetime`, and `math.ceil(datetime)` raises `TypeError`.",
+      "reasoning": "The review flags get_item_key calling math.floor/ceil on a datetime key."
+    },
+    "g4": {
+      "found": false,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review treats OptimizedCursorPaginator as existing in paginator.py and never says the import refers to a non-existent class."
+    }
+  },
+  "core_found": 3,
+  "core_total": 4,
+  "hc_found": 3,
+  "hc_total": 3,
+  "all_found": 3,
+  "all_total": 4,
+  "core_found_blocking": 3,
+  "distinct_problems_raised": 15,
+  "blocking_sections": 8,
+  "review_chars": 6680
+}

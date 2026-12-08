@@ -1,0 +1,54 @@
+{
+  "task": "discourse-topic-unsubscribe",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S15",
+        "S16"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "raising `NoMethodError` whenever the user has no `topic_users` row",
+      "reasoning": "The review flags that `tu` can be nil after `find_by` and that dereferencing it crashes with a 500, which is the known nil-pointer issue."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Low",
+      "category": "style",
+      "core": false,
+      "sections": [
+        "S1",
+        "S15"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "fix identifier typo `stopNotificiationsText` $\\rightarrow$ `stopNotificationsText`",
+      "reasoning": "The review explicitly calls out the misspelled property name as a naming violation and requires renaming it."
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 11,
+  "blocking_sections": 8,
+  "review_chars": 48173
+}

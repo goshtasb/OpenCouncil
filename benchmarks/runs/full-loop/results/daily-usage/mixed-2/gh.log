@@ -1,0 +1,8 @@
+gh pr view council/daily-usage --json url --jq .url
+gh pr create --base main --head council/daily-usage --title [Council] daily-usage --body Automated PR generated from Open Council session 20261117003109-daily-usage.
+
+Approved PRD sha256: bcf25a5abcfd48513b570209a8ba32286f2bf2030ba4024876f5f744d602b98c
+Signed off by: chief_engineer, chief_architect, lead_pm
+
+## Harness verification
+- PASS `test` — `npm test` (0.2s) — 12-point #4 Testing & Release Engineering

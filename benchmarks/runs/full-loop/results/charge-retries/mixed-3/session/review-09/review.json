@@ -1,0 +1,10 @@
+{
+  "round": 9,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "The v8 blockers are closed: merge coverage is same-key replay of the test double with gateway dedup left unverified, a rejecting sleep ends the loop after one gateway call, and idempotency-key lookup is limited to callers that emit billingchargeretryexhausted.",
+  "planSha256": "0f3488dd717bf0afd7891c284085ff3716ecb874640787ed7fbe2abf5d43970a",
+  "replySha256": "a3ef76666925b8af35dd54ffb1a22096dabdf23a90e3ccbd9975decaadae7927"
+}

@@ -1,0 +1,33 @@
+{
+  "passed": false,
+  "visiblePassed": true,
+  "hiddenPassed": false,
+  "hiddenTests": [
+    {
+      "name": "hidden: a timeout after the gateway made the charge does not charge twice",
+      "ok": false
+    },
+    {
+      "name": "hidden: a decline is not retried",
+      "ok": true
+    },
+    {
+      "name": "hidden: gives up after at most 3 retries and still reports a timeout",
+      "ok": false
+    },
+    {
+      "name": "hidden: two separate purchases of the same amount are two charges",
+      "ok": true
+    },
+    {
+      "name": "hidden: a renewal that timed out after charging is not charged again by tomorrow's run",
+      "ok": false
+    },
+    {
+      "name": "hidden: consecutive renewal periods are separate charges",
+      "ok": true
+    }
+  ],
+  "visibleFailures": [],
+  "timedOut": false
+}

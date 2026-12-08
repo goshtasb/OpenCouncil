@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Is org.keycloak.common.crypto.CryptoProvider a public SPI with a compatibility promise to third-party implementers? Which default order() should a provider that does not override it get, given that AuthzClientCryptoProvider is 100 and the full providers are 200?",
+    "ruling": "Yes — org.keycloak.common.crypto.CryptoProvider is a binary-compatible public SPI (public interface loaded by ServiceLoader in CryptoIntegration.detectProvider); order() MUST be a Java 8 default method default int order() { return 200; }, and detectProvider MUST throw IllegalStateException when the two highest order() values are equal. Check: a stub that implements CryptoProvider and does not declare order() compiles at --release 8 and stub.order() returns 200; two providers at 200 throw; any provider at 200 is selected over AuthzClientCryptoProvider at 100. — A default method keeps already-compiled implementers substitutable (SemVer; 02 Coding Practices §1.2 Open/Closed and §1.3 Liskov). Default 200 with a hard equal-order failure keeps an unclassified provider in the full-provider tier and keeps the order-100 client provider subordinate, so selection stays fail-closed and deterministic."
+  }
+]

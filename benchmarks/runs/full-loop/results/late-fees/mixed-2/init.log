@@ -1,0 +1,8 @@
+✔ Initialized .council/ with configuration, constitution, personas, contracts, and engineering standards.
+ℹ Seats (full mode):
+  lead_pm          antigravity (gemini-4-argon-high)
+  chief_engineer   claude-code (opus)
+  chief_architect  grok-cli (grok-4.6)
+ℹ Full three-CLI config requested: Antigravity, Claude Code and Grok.
+ℹ Harness state (backlog, sessions, worktrees) is stored in /var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.BBsu7V/h/projects/app-1d92b963
+ℹ Next: council doctor

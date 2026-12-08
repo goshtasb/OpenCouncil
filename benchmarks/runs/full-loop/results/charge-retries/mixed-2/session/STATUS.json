@@ -1,0 +1,8 @@
+{
+  "status": "STALLED",
+  "updatedAt": "2026-11-16T23:05:52.008Z",
+  "details": {
+    "reason": "No unanimous zero-concern sign-off after 10 rounds (max_rounds 10, sign-off revisions 2); nothing was presented to the Operator.",
+    "partialReport": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.SAIGmC/h/projects/app-1ffc8d61/sessions/20261116215252-charge-retries/stalled-draft-and-objections.md"
+  }
+}

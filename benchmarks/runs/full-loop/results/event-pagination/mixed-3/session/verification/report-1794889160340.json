@@ -1,0 +1,17 @@
+{
+  "verifiedAt": "2026-11-17T04:19:20.340Z",
+  "headSha": "7c4b26d3c7b10da412dc731336abdfdd873da16d",
+  "passed": true,
+  "gates": [
+    {
+      "name": "test",
+      "command": "npm test",
+      "required": true,
+      "standard": "12-point #4 Testing & Release Engineering",
+      "exitCode": 0,
+      "passed": true,
+      "durationMs": 165,
+      "output": "\n> audit-api@0.10.0 test\n> node --test test/*.test.js\n\n✔ createDb determines nextEventId from largest seeded numeric id suffix and preserves length for mixed seeds and non-evt seeds (0.437917ms)\n✔ routes forward query and round-trips cursor (1.250625ms)\n✔ routes return full array when query omitted with page-boundary ties (0.631ms)\n✔ preserves baseline golden order for tied events created via importHistory (0.177541ms)\n✔ no-query route preserves count on db seeded with unique string createDb events (0.090583ms)\n✔ pages cleanly through seeded events with non-evt IDs (1.1465ms)\n✔ handles single non-numeric timestamp among finite timestamps without duplication or omission (0.398458ms)\n✔ fails closed with status 400 when walking more than 200 seeded events with non-string IDs (0.146625ms)\n✔ exports valid unpaginated route sunset date constant (0.882792ms)\n✔ records an event (0.44425ms)\n✔ listEvents returns paginated envelope (0.546ms)\n✔ pages through events newest first (0.171083ms)\n✔ handles identical timestamps deterministically with compareEventIds (0.106667ms)\n✔ handles id width overflow beyond 8 digits without reversing order (0.082417ms)\n✔ orders finite timestamps before non-finite ones (0.056875ms)\n✔ enforces limit clamping (0.327292ms)\n✔ fails closed on malformed cursors with status 400 (0.327542ms)\n✔ accepts a server-minted null-sentinel cursor and resumes inside the non-finite group (0.133625ms)\n✔ handles 205 events with non-numeric createdAt returning every event across pages (0.700667ms)\n✔ isolates events by organization (0.108875ms)\n✔ exports the audit trail as CSV (0.508458ms)\n✔ exports the audit trail as CSV across page boundaries (1.235375ms)\n✔ pages through users (0.7685ms)\n✔ users module re-exports pagination constants (0.124416ms)\n✔ listUsers enforces MAX_LIMIT clamp (0.729208ms)\nℹ tests 25\nℹ suites 0\nℹ pass 25\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 49.464084"
+    }
+  ]
+}

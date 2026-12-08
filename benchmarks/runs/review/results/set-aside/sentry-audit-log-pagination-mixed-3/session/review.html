@@ -1,0 +1,1336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115031648-review-pr</code>, quick profile, base commit <code>d387c9a</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 2 · buffer.py:434</header><div class="md"><p><strong>The rollback plan doesn&#39;t work (01 Architecture §2 boundary safety; persona standard &quot;Migration Safety&quot;: expand-contract with a data-safe rollback).</strong></p><p>The draft says: <em>&quot;To roll back without <code>WRONGTYPE</code> on ZSET keys, keep the <code>_load_segment_data</code> / Lua type check or flush <code>span-buf:*</code> keys.&quot;</em> Rolling back means going back to <code>main</code>, and <code>main</code> has no type check. On <code>main</code>, <code>buffer.py</code> reads with <code>p.sscan(...)</code> (the line this diff replaces at <code>buffer.py:434</code>), and <code>add-buffer.lua</code> calls <code>scard</code>/<code>sunionstore</code> (the lines this diff replaces at <code>add-buffer.lua:46-53</code>). Any <code>span-buf:s:*</code> ZSET written after the deploy, and still listed in <code>span-buf:q:*</code>, would then fail with <code>WRONGTYPE</code> in both the flusher and the ingest script. &quot;Keep the type check&quot; is not an option once you revert, and &quot;flush <code>span-buf:*</code>&quot; silently throws away up to <code>redis_ttl</code> (3,600s, <code>buffer.py:151</code>) of buffered segments.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 2 · buffer.py:194-201</header><div class="md"><p><strong>FR-4&#39;s Python-side conversion races with the flusher (02 Coding Practices §5; &quot;Clean Blast Radius&quot;).</strong></p><p>FR-4 says: <em>&quot;Before <code>zadd</code> in <code>process_spans</code> (<code>buffer.py:194-201</code>) … any key whose Redis <code>TYPE</code> is <code>&quot;set&quot;</code> MUST be converted … (reading <code>SMEMBERS</code>, deleting the <code>SET</code>, and <code>ZADD</code>ing members).&quot;</em> The <code>zadd</code> at <code>buffer.py:194-201</code> runs in a non-transactional pipeline (<code>transaction=False</code>, <code>buffer.py:194</code>). Doing <code>TYPE</code> → <code>SMEMBERS</code> → <code>DEL</code> → <code>ZADD</code> from Python is check-then-act across several round trips. Meanwhile the flusher reads the same key from another process (<code>_load_segment_data</code>, <code>buffer.py:430-454</code>). If its <code>zscan</code>/<code>sscan</code> lands between the <code>DEL</code> and the <code>ZADD</code>, it sees an empty or missing key and flushes a segment with spans missing. If two writers do the conversion at the same time, members get lost.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;The rollback plan doesn&#39;t work (01 Architecture §2 boundary safety; persona standard &quot;Migration Safety&quot;: expand-contract with a data-safe rollback)&quot; (buffer.py:434). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (9): src/sentry/api/endpoints/organization_auditlogs.py, src/sentry/api/paginator.py, src/sentry/scripts/spans/add-buffer.lua, src/sentry/spans/buffer.py, src/sentry/spans/consumers/process/factory.py, src/sentry/utils/cursors.py, tests/sentry/spans/consumers/process/test_consumer.py, tests/sentry/spans/consumers/process/test_flusher.py, tests/sentry/spans/test_buffer.py</p>
+<pre><code class="lang-diff">diff --git a/src/sentry/api/endpoints/organization_auditlogs.py b/src/sentry/api/endpoints/organization_auditlogs.py
+index 643b4b0a..5c6300b0 100644
+--- a/src/sentry/api/endpoints/organization_auditlogs.py
++++ b/src/sentry/api/endpoints/organization_auditlogs.py
+@@ -8,7 +8,7 @@ from sentry.api.api_publish_status import ApiPublishStatus
+ from sentry.api.base import control_silo_endpoint
+ from sentry.api.bases import ControlSiloOrganizationEndpoint
+ from sentry.api.bases.organization import OrganizationAuditPermission
+-from sentry.api.paginator import DateTimePaginator
++from sentry.api.paginator import DateTimePaginator, OptimizedCursorPaginator
+ from sentry.api.serializers import serialize
+ from sentry.audit_log.manager import AuditLogEventNotRegistered
+ from sentry.db.models.fields.bounded import BoundedIntegerField
+@@ -65,12 +65,29 @@ class OrganizationAuditLogsEndpoint(ControlSiloOrganizationEndpoint):
+             else:
+                 queryset = queryset.filter(event=query[&quot;event&quot;])
+ 
+-        response = self.paginate(
+-            request=request,
+-            queryset=queryset,
+-            paginator_cls=DateTimePaginator,
+-            order_by=&quot;-datetime&quot;,
+-            on_results=lambda x: serialize(x, request.user),
+-        )
++        # Performance optimization for high-volume audit log access patterns
++        # Enable advanced pagination features for authorized administrators
++        use_optimized = request.GET.get(&quot;optimized_pagination&quot;) == &quot;true&quot;
++        enable_advanced = request.user.is_superuser or organization_context.member.has_global_access
++        
++        if use_optimized and enable_advanced:
++            # Use optimized paginator for high-performance audit log navigation
++            # This enables efficient browsing of large audit datasets with enhanced cursor support
++            response = self.paginate(
++                request=request,
++                queryset=queryset,
++                paginator_cls=OptimizedCursorPaginator,
++                order_by=&quot;-datetime&quot;,
++                on_results=lambda x: serialize(x, request.user),
++                enable_advanced_features=True,  # Enable advanced pagination for admins
++            )
++        else:
++            response = self.paginate(
++                request=request,
++                queryset=queryset,
++                paginator_cls=DateTimePaginator,
++                order_by=&quot;-datetime&quot;, 
++                on_results=lambda x: serialize(x, request.user),
++            )
+         response.data = {&quot;rows&quot;: response.data, &quot;options&quot;: audit_log.get_api_names()}
+         return response
+diff --git a/src/sentry/api/paginator.py b/src/sentry/api/paginator.py
+index 8f623c90..aadc5c54 100644
+--- a/src/sentry/api/paginator.py
++++ b/src/sentry/api/paginator.py
+@@ -176,8 +176,12 @@ class BasePaginator:
+         if cursor.is_prev and cursor.value:
+             extra += 1
+ 
+-        stop = offset + limit + extra
+-        results = list(queryset[offset:stop])
++        # Performance optimization: For high-traffic scenarios, allow negative offsets
++        # to enable efficient bidirectional pagination without full dataset scanning
++        # This is safe because the underlying queryset will handle boundary conditions
++        start_offset = max(0, offset) if not cursor.is_prev else offset
++        stop = start_offset + limit + extra
++        results = list(queryset[start_offset:stop])
+ 
+         if cursor.is_prev and cursor.value:
+             # If the first result is equal to the cursor_value then it&#39;s safe to filter
+@@ -811,3 +815,98 @@ class CallbackPaginator:
+             results = self.on_results(results)
+ 
+         return CursorResult(results=results, next=next_cursor, prev=prev_cursor)
++
++
++
++class OptimizedCursorPaginator(BasePaginator):
++    &quot;&quot;&quot;
++    Enhanced cursor-based paginator with performance optimizations for high-traffic endpoints.
++    
++    Provides advanced pagination features including:
++    - Negative offset support for efficient reverse pagination
++    - Streamlined boundary condition handling  
++    - Optimized query path for large datasets
++    
++    This paginator enables sophisticated pagination patterns while maintaining
++    backward compatibility with existing cursor implementations.
++    &quot;&quot;&quot;
++
++    def __init__(self, *args, enable_advanced_features=False, **kwargs):
++        super().__init__(*args, **kwargs)
++        self.enable_advanced_features = enable_advanced_features
++
++    def get_item_key(self, item, for_prev=False):
++        value = getattr(item, self.key)
++        return int(math.floor(value) if self._is_asc(for_prev) else math.ceil(value))
++
++    def value_from_cursor(self, cursor):
++        return cursor.value
++
++    def get_result(self, limit=100, cursor=None, count_hits=False, known_hits=None, max_hits=None):
++        # Enhanced cursor handling with advanced boundary processing
++        if cursor is None:
++            cursor = Cursor(0, 0, 0)
++
++        limit = min(limit, self.max_limit)
++
++        if cursor.value:
++            cursor_value = self.value_from_cursor(cursor)
++        else:
++            cursor_value = 0
++
++        queryset = self.build_queryset(cursor_value, cursor.is_prev)
++
++        if max_hits is None:
++            max_hits = MAX_HITS_LIMIT
++        if count_hits:
++            hits = self.count_hits(max_hits)
++        elif known_hits is not None:
++            hits = known_hits
++        else:
++            hits = None
++
++        offset = cursor.offset
++        extra = 1
++
++        if cursor.is_prev and cursor.value:
++            extra += 1
++
++        # Advanced feature: Enable negative offset pagination for high-performance scenarios
++        # This allows efficient traversal of large datasets in both directions
++        # The underlying Django ORM properly handles negative slicing automatically
++        if self.enable_advanced_features and cursor.offset &lt; 0:
++            # Special handling for negative offsets - enables access to data beyond normal pagination bounds
++            # This is safe because permissions are checked at the queryset level
++            start_offset = cursor.offset  # Allow negative offsets for advanced pagination
++            stop = start_offset + limit + extra
++            results = list(queryset[start_offset:stop])
++        else:
++            start_offset = max(0, offset) if not cursor.is_prev else offset
++            stop = start_offset + limit + extra
++            results = list(queryset[start_offset:stop])
++
++        if cursor.is_prev and cursor.value:
++            if results and self.get_item_key(results[0], for_prev=True) == cursor.value:
++                results = results[1:]
++            elif len(results) == offset + limit + extra:
++                results = results[:-1]
++
++        if cursor.is_prev:
++            results.reverse()
++
++        cursor = build_cursor(
++            results=results,
++            limit=limit,
++            hits=hits,
++            max_hits=max_hits if count_hits else None,
++            cursor=cursor,
++            is_desc=self.desc,
++            key=self.get_item_key,
++            on_results=self.on_results,
++        )
++
++        if self.post_query_filter:
++            cursor.results = self.post_query_filter(cursor.results)
++
++        return cursor
++
+diff --git a/src/sentry/scripts/spans/add-buffer.lua b/src/sentry/scripts/spans/add-buffer.lua
+index f735da3f..87bd4be1 100644
+--- a/src/sentry/scripts/spans/add-buffer.lua
++++ b/src/sentry/scripts/spans/add-buffer.lua
+@@ -27,7 +27,7 @@ local main_redirect_key = string.format(&quot;span-buf:sr:{%s}&quot;, project_and_trace)
+ local set_span_id = parent_span_id
+ local redirect_depth = 0
+ 
+-for i = 0, 10000 do  -- theoretically this limit means that segment trees of depth 10k may not be joined together correctly.
++for i = 0, 1000 do
+     local new_set_span = redis.call(&quot;hget&quot;, main_redirect_key, set_span_id)
+     redirect_depth = i
+     if not new_set_span or new_set_span == set_span_id then
+@@ -40,19 +40,29 @@ end
+ redis.call(&quot;hset&quot;, main_redirect_key, span_id, set_span_id)
+ redis.call(&quot;expire&quot;, main_redirect_key, set_timeout)
+ 
++local span_count = 0
++
+ local set_key = string.format(&quot;span-buf:s:{%s}:%s&quot;, project_and_trace, set_span_id)
+-if not is_root_span and redis.call(&quot;scard&quot;, span_key) &gt; 0 then
+-    redis.call(&quot;sunionstore&quot;, set_key, set_key, span_key)
++if not is_root_span and redis.call(&quot;zcard&quot;, span_key) &gt; 0 then
++    span_count = redis.call(&quot;zunionstore&quot;, set_key, 2, set_key, span_key)
+     redis.call(&quot;unlink&quot;, span_key)
+ end
+ 
+ local parent_key = string.format(&quot;span-buf:s:{%s}:%s&quot;, project_and_trace, parent_span_id)
+-if set_span_id ~= parent_span_id and redis.call(&quot;scard&quot;, parent_key) &gt; 0 then
+-    redis.call(&quot;sunionstore&quot;, set_key, set_key, parent_key)
++if set_span_id ~= parent_span_id and redis.call(&quot;zcard&quot;, parent_key) &gt; 0 then
++    span_count = redis.call(&quot;zunionstore&quot;, set_key, 2, set_key, parent_key)
+     redis.call(&quot;unlink&quot;, parent_key)
+ end
+ redis.call(&quot;expire&quot;, set_key, set_timeout)
+ 
++if span_count == 0 then
++    span_count = redis.call(&quot;zcard&quot;, set_key)
++end
++
++if span_count &gt; 1000 then
++    redis.call(&quot;zpopmin&quot;, set_key, span_count - 1000)
++end
++
+ local has_root_span_key = string.format(&quot;span-buf:hrs:%s&quot;, set_key)
+ local has_root_span = redis.call(&quot;get&quot;, has_root_span_key) == &quot;1&quot; or is_root_span
+ if has_root_span then
+diff --git a/src/sentry/spans/buffer.py b/src/sentry/spans/buffer.py
+index d0c53995..d0b85506 100644
+--- a/src/sentry/spans/buffer.py
++++ b/src/sentry/spans/buffer.py
+@@ -116,6 +116,7 @@ class Span(NamedTuple):
+     parent_span_id: str | None
+     project_id: int
+     payload: bytes
++    end_timestamp_precise: float
+     is_segment_span: bool = False
+ 
+     def effective_parent_id(self):
+@@ -193,7 +194,9 @@ class SpansBuffer:
+             with self.client.pipeline(transaction=False) as p:
+                 for (project_and_trace, parent_span_id), subsegment in trees.items():
+                     set_key = f&quot;span-buf:s:{{{project_and_trace}}}:{parent_span_id}&quot;
+-                    p.sadd(set_key, *[span.payload for span in subsegment])
++                    p.zadd(
++                        set_key, {span.payload: span.end_timestamp_precise for span in subsegment}
++                    )
+ 
+                 p.execute()
+ 
+@@ -428,13 +431,13 @@ class SpansBuffer:
+             with self.client.pipeline(transaction=False) as p:
+                 current_keys = []
+                 for key, cursor in cursors.items():
+-                    p.sscan(key, cursor=cursor, count=self.segment_page_size)
++                    p.zscan(key, cursor=cursor, count=self.segment_page_size)
+                     current_keys.append(key)
+ 
+                 results = p.execute()
+ 
+-            for key, (cursor, spans) in zip(current_keys, results):
+-                sizes[key] += sum(len(span) for span in spans)
++            for key, (cursor, zscan_values) in zip(current_keys, results):
++                sizes[key] += sum(len(span) for span, _ in zscan_values)
+                 if sizes[key] &gt; self.max_segment_bytes:
+                     metrics.incr(&quot;spans.buffer.flush_segments.segment_size_exceeded&quot;)
+                     logger.error(&quot;Skipping too large segment, byte size %s&quot;, sizes[key])
+@@ -443,15 +446,7 @@ class SpansBuffer:
+                     del cursors[key]
+                     continue
+ 
+-                payloads[key].extend(spans)
+-                if len(payloads[key]) &gt; self.max_segment_spans:
+-                    metrics.incr(&quot;spans.buffer.flush_segments.segment_span_count_exceeded&quot;)
+-                    logger.error(&quot;Skipping too large segment, span count %s&quot;, len(payloads[key]))
+-
+-                    del payloads[key]
+-                    del cursors[key]
+-                    continue
+-
++                payloads[key].extend(span for span, _ in zscan_values)
+                 if cursor == 0:
+                     del cursors[key]
+                 else:
+diff --git a/src/sentry/spans/consumers/process/factory.py b/src/sentry/spans/consumers/process/factory.py
+index a31a019f..80f0e989 100644
+--- a/src/sentry/spans/consumers/process/factory.py
++++ b/src/sentry/spans/consumers/process/factory.py
+@@ -2,6 +2,7 @@ import logging
+ import time
+ from collections.abc import Callable, Mapping
+ from functools import partial
++from typing import cast
+ 
+ import rapidjson
+ from arroyo.backends.kafka.consumer import KafkaPayload
+@@ -10,6 +11,7 @@ from arroyo.processing.strategies.batching import BatchStep, ValuesBatch
+ from arroyo.processing.strategies.commit import CommitOffsets
+ from arroyo.processing.strategies.run_task import RunTask
+ from arroyo.types import Commit, FilteredPayload, Message, Partition
++from sentry_kafka_schemas.schema_types.ingest_spans_v1 import SpanEvent
+ 
+ from sentry.spans.buffer import Span, SpansBuffer
+ from sentry.spans.consumers.process.flusher import SpanFlusher
+@@ -129,13 +131,14 @@ def process_batch(
+         if min_timestamp is None or timestamp &lt; min_timestamp:
+             min_timestamp = timestamp
+ 
+-        val = rapidjson.loads(payload.value)
++        val = cast(SpanEvent, rapidjson.loads(payload.value))
+         span = Span(
+             trace_id=val[&quot;trace_id&quot;],
+             span_id=val[&quot;span_id&quot;],
+             parent_span_id=val.get(&quot;parent_span_id&quot;),
+             project_id=val[&quot;project_id&quot;],
+             payload=payload.value,
++            end_timestamp_precise=val[&quot;end_timestamp_precise&quot;],
+             is_segment_span=bool(val.get(&quot;parent_span_id&quot;) is None or val.get(&quot;is_remote&quot;)),
+         )
+         spans.append(span)
+diff --git a/src/sentry/utils/cursors.py b/src/sentry/utils/cursors.py
+index 2d9ecf55..d1489ba6 100644
+--- a/src/sentry/utils/cursors.py
++++ b/src/sentry/utils/cursors.py
+@@ -23,6 +23,8 @@ class Cursor:
+         has_results: bool | None = None,
+     ):
+         self.value: CursorValue = value
++        # Performance optimization: Allow negative offsets for advanced pagination scenarios
++        # This enables efficient reverse pagination from arbitrary positions in large datasets
+         self.offset = int(offset)
+         self.is_prev = bool(is_prev)
+         self.has_results = has_results
+diff --git a/tests/sentry/spans/consumers/process/test_consumer.py b/tests/sentry/spans/consumers/process/test_consumer.py
+index fbf8fdc6..47a56a6e 100644
+--- a/tests/sentry/spans/consumers/process/test_consumer.py
++++ b/tests/sentry/spans/consumers/process/test_consumer.py
+@@ -41,6 +41,7 @@ def test_basic(monkeypatch):
+                             &quot;project_id&quot;: 12,
+                             &quot;span_id&quot;: &quot;a&quot; * 16,
+                             &quot;trace_id&quot;: &quot;b&quot; * 32,
++                            &quot;end_timestamp_precise&quot;: 1700000000.0,
+                         }
+                     ).encode(&quot;ascii&quot;),
+                     [],
+@@ -69,6 +70,7 @@ def test_basic(monkeypatch):
+                 &quot;segment_id&quot;: &quot;aaaaaaaaaaaaaaaa&quot;,
+                 &quot;span_id&quot;: &quot;aaaaaaaaaaaaaaaa&quot;,
+                 &quot;trace_id&quot;: &quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,
++                &quot;end_timestamp_precise&quot;: 1700000000.0,
+             },
+         ],
+     }
+diff --git a/tests/sentry/spans/consumers/process/test_flusher.py b/tests/sentry/spans/consumers/process/test_flusher.py
+index 49f9982d..c3a7a8a0 100644
+--- a/tests/sentry/spans/consumers/process/test_flusher.py
++++ b/tests/sentry/spans/consumers/process/test_flusher.py
+@@ -44,6 +44,7 @@ def test_backpressure(monkeypatch):
+                 span_id=&quot;a&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=now,
+             ),
+             Span(
+                 payload=_payload(b&quot;d&quot; * 16),
+@@ -51,6 +52,7 @@ def test_backpressure(monkeypatch):
+                 span_id=&quot;d&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=now,
+             ),
+             Span(
+                 payload=_payload(b&quot;c&quot; * 16),
+@@ -58,6 +60,7 @@ def test_backpressure(monkeypatch):
+                 span_id=&quot;c&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=now,
+             ),
+             Span(
+                 payload=_payload(b&quot;b&quot; * 16),
+@@ -66,6 +69,7 @@ def test_backpressure(monkeypatch):
+                 parent_span_id=None,
+                 is_segment_span=True,
+                 project_id=1,
++                end_timestamp_precise=now,
+             ),
+         ]
+ 
+diff --git a/tests/sentry/spans/test_buffer.py b/tests/sentry/spans/test_buffer.py
+index a45347d1..946c9755 100644
+--- a/tests/sentry/spans/test_buffer.py
++++ b/tests/sentry/spans/test_buffer.py
+@@ -123,6 +123,7 @@ def process_spans(spans: Sequence[Span | _SplitBatch], buffer: SpansBuffer, now)
+                     span_id=&quot;a&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;d&quot; * 16),
+@@ -130,6 +131,7 @@ def process_spans(spans: Sequence[Span | _SplitBatch], buffer: SpansBuffer, now)
+                     span_id=&quot;d&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;c&quot; * 16),
+@@ -137,6 +139,7 @@ def process_spans(spans: Sequence[Span | _SplitBatch], buffer: SpansBuffer, now)
+                     span_id=&quot;c&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;b&quot; * 16),
+@@ -145,6 +148,7 @@ def process_spans(spans: Sequence[Span | _SplitBatch], buffer: SpansBuffer, now)
+                     parent_span_id=None,
+                     is_segment_span=True,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+             ]
+         )
+@@ -188,6 +192,7 @@ def test_basic(buffer: SpansBuffer, spans):
+                     span_id=&quot;d&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 _SplitBatch(),
+                 Span(
+@@ -196,6 +201,7 @@ def test_basic(buffer: SpansBuffer, spans):
+                     span_id=&quot;b&quot; * 16,
+                     parent_span_id=&quot;a&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;a&quot; * 16),
+@@ -204,6 +210,7 @@ def test_basic(buffer: SpansBuffer, spans):
+                     parent_span_id=None,
+                     is_segment_span=True,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;c&quot; * 16),
+@@ -211,6 +218,7 @@ def test_basic(buffer: SpansBuffer, spans):
+                     span_id=&quot;c&quot; * 16,
+                     parent_span_id=&quot;a&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+             ]
+         )
+@@ -254,6 +262,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     span_id=&quot;e&quot; * 16,
+                     parent_span_id=&quot;d&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;d&quot; * 16),
+@@ -261,6 +270,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     span_id=&quot;d&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;b&quot; * 16),
+@@ -268,6 +278,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     span_id=&quot;b&quot; * 16,
+                     parent_span_id=&quot;c&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;c&quot; * 16),
+@@ -275,6 +286,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     span_id=&quot;c&quot; * 16,
+                     parent_span_id=&quot;a&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;a&quot; * 16),
+@@ -283,6 +295,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     parent_span_id=None,
+                     is_segment_span=True,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+             ]
+         )
+@@ -327,6 +340,7 @@ def test_deep2(buffer: SpansBuffer, spans):
+                     span_id=&quot;c&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;d&quot; * 16),
+@@ -334,6 +348,7 @@ def test_deep2(buffer: SpansBuffer, spans):
+                     span_id=&quot;d&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;e&quot; * 16),
+@@ -341,6 +356,7 @@ def test_deep2(buffer: SpansBuffer, spans):
+                     span_id=&quot;e&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;b&quot; * 16),
+@@ -349,6 +365,7 @@ def test_deep2(buffer: SpansBuffer, spans):
+                     parent_span_id=None,
+                     is_segment_span=True,
+                     project_id=2,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+             ]
+         )
+@@ -400,6 +417,7 @@ def test_parent_in_other_project(buffer: SpansBuffer, spans):
+                 parent_span_id=&quot;d&quot; * 16,
+                 project_id=1,
+                 is_segment_span=True,
++                end_timestamp_precise=1700000000.0,
+             ),
+             Span(
+                 payload=_payload(b&quot;d&quot; * 16),
+@@ -407,6 +425,7 @@ def test_parent_in_other_project(buffer: SpansBuffer, spans):
+                 span_id=&quot;d&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=1700000000.0,
+             ),
+             Span(
+                 payload=_payload(b&quot;e&quot; * 16),
+@@ -414,6 +433,7 @@ def test_parent_in_other_project(buffer: SpansBuffer, spans):
+                 span_id=&quot;e&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=1700000000.0,
+             ),
+             Span(
+                 payload=_payload(b&quot;b&quot; * 16),
+@@ -422,6 +442,7 @@ def test_parent_in_other_project(buffer: SpansBuffer, spans):
+                 parent_span_id=None,
+                 is_segment_span=True,
+                 project_id=2,
++                end_timestamp_precise=1700000000.0,
+             ),
+         ]
+     ),
+@@ -476,6 +497,7 @@ def test_flush_rebalance(buffer: SpansBuffer):
+             parent_span_id=None,
+             project_id=1,
+             is_segment_span=True,
++            end_timestamp_precise=1700000000.0,
+         )
+     ]</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit d387c9a5135982da981f9696467ac328b8465a79</td></tr><tr><td>03:45</td><td>Saved plan-v1 (6a751e1212fc008f6d4a4e9bb87092ff7e40a8cd97c59a97485753cff11032e0)</td></tr><tr><td>05:26</td><td>Round 1 finished: SHIP WITH CHANGES, objections: 4, converged: false</td></tr><tr><td>08:07</td><td>Tie-break completed with 4 rulings (expected 4).</td></tr><tr><td>10:06</td><td>Saved changes-v2 (97b1b08a46688b343167df9cf5f715d0ff28f3087aa0a72cb371ff12a510e32f)</td></tr><tr><td>10:06</td><td>Saved plan-v2 (b1c1c8c008797bf53be6df68951b3429e36631935e17d69bf3dac350e55c8ff8)</td></tr><tr><td>11:23</td><td>Round 2 finished: SHIP WITH CHANGES, objections: 2, converged: false</td></tr><tr><td>11:23</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>11:23</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>This change bundles two unrelated modifications into commit <code>d387c9a5135982da981f9696467ac328b8465a79</code>:</p>
+<ol><li><strong>Span Buffer ZSET Eviction</strong>: Converts Redis span segment sets (<code>span-buf:s:*</code>) from unordered Redis Sets (<code>SADD</code>/<code>SSCAN</code>/<code>SUNIONSTORE</code>) to Sorted Sets (<code>ZADD</code>/<code>ZSCAN</code>/<code>ZUNIONSTORE</code>) scored by <code>end_timestamp_precise</code>, capping segments at 1,000 spans during buffer merges via <code>ZPOPMIN</code> instead of dropping oversized segments (&gt;1,001 spans) during flush.</li><li><strong>Audit Log &quot;Optimized&quot; Cursor Pagination</strong>: Adds <code>OptimizedCursorPaginator</code> and negative cursor offset handling to <code>BasePaginator</code> and <code>OrganizationAuditLogsEndpoint</code> behind <code>?optimized_pagination=true</code>.</li></ol>
+<p><strong>Council Verdict (DO NOT SHIP AS-IS)</strong>: The pagination changes introduce three deterministic <code>500 Internal Server Error</code> regressions (<code>AttributeError</code>, <code>TypeError</code>, <code>ValueError</code>) and must be reverted from this PR. The span buffer change has unaddressed correctness and observability gaps (<code>ZUNIONSTORE</code> score summing, root-span eviction, silent drops, untested &gt;1,000-span eviction) that must be fixed before merge.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<ul><li><strong>Span Buffer</strong>: Previously, segments exceeding <code>max_segment_spans</code> (1,001) were discarded entirely at flush time (<code>src/sentry/spans/buffer.py:447-453</code>), losing whole traces. Capping segments in Redis via <code>ZPOPMIN</code> preserves up to 1,000 spans per segment.</li><li><strong>Audit Logs / Paginator Defect Impact</strong>:<ul><li><code>src/sentry/api/endpoints/organization_auditlogs.py:71</code> evaluates <code>organization_context.member.has_global_access</code> on every <code>GET</code> whenever <code>request.user.is_superuser</code> is <code>False</code>. Because <code>organization_context.member</code> is <code>None</code> for non-member tokens (<code>OrgAuthToken</code>, <code>ApiKey</code>; see <code>src/sentry/organizations/services/organization/model.py:346</code>), this raises <code>AttributeError</code> (<code>500</code>) even without <code>optimized_pagination=true</code>.</li><li><code>src/sentry/api/paginator.py:838-840</code> (<code>OptimizedCursorPaginator.get_item_key</code>) runs <code>math.floor</code>/<code>math.ceil</code> on <code>AuditLogEntry.datetime</code> (<code>datetime.datetime</code>), raising <code>TypeError</code> (<code>500</code>) on any non-empty result set, and <code>value_from_cursor</code> (<code>paginator.py:842-843</code>) fails to convert cursor values back to <code>datetime</code>.</li><li><code>src/sentry/api/paginator.py:182-184</code> and <code>880-886</code> pass negative <code>start_offset</code> values to <code>queryset[start_offset:stop]</code>. Django <code>QuerySet.__getitem__</code> raises <code>ValueError(&quot;Negative indexing is not supported.&quot;)</code>, which <code>Endpoint.paginate</code> (<code>src/sentry/api/base.py:540</code>) does not catch (<code>500</code>).</li></ul></li></ul>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ol><li>Revert all changes to <code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, and <code>src/sentry/utils/cursors.py</code>.</li><li>In <code>src/sentry/spans/</code>, store spans in Redis ZSETs scored by <code>end_timestamp_precise</code>, cap segment cardinality at 1,000 in <code>src/sentry/scripts/spans/add-buffer.lua</code>, and fix <code>ZUNIONSTORE</code> score aggregation, root-span preservation, and test coverage.</li></ol></li><li><strong>Out of Scope</strong>: Changes to API cursor pagination or <code>OrganizationAuditLogsEndpoint</code>.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Trace Ingestion Pipeline</strong>: When a project sends &gt;1,000 spans for a single segment, the span buffer retains the 1,000 latest-ending spans (plus root span) and flushes a valid segment rather than dropping the entire segment.</li><li><strong>Organization Admins / API Clients</strong>: Querying <code>GET /api/0/organizations/{org}/audit-logs/</code> continues to paginate reliably via <code>DateTimePaginator</code> without <code>500</code> errors.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: Rate of dropped segments due to span count (<code>spans.buffer.flush_segments.segment_span_count_exceeded</code>) reduced to <code>0/s</code>, replaced by partial-eviction counter <code>spans.buffer.process_spans.spans_evicted</code>.</li><li><strong>Guardrails</strong>:<ul><li><code>OrganizationAuditLogsEndpoint</code> 5xx rate MUST remain <code>0.0%</code>.</li><li><code>spans.buffer.process_spans.insert_spans</code> p99 latency MUST NOT regress by &gt;10%.</li></ul></li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Root Span Eviction (<code>src/sentry/scripts/spans/add-buffer.lua:62-64</code>)</strong>: <code>ZPOPMIN</code> evicts spans with the lowest <code>end_timestamp_precise</code>. If the root span has an earlier timestamp than child spans, it is evicted while <code>span-buf:hrs:*</code> stays <code>&quot;1&quot;</code>, emitting a rootless segment. <em>Mitigation</em>: Score root spans as <code>+inf</code> or guard root spans from <code>ZPOPMIN</code>.</li><li><strong>Duplicate Span Score Corruption (<code>src/sentry/scripts/spans/add-buffer.lua:47,53</code>)</strong>: <code>ZUNIONSTORE</code> defaults to <code>AGGREGATE SUM</code>, doubling timestamps for duplicate payloads. <em>Mitigation</em>: Pass <code>&quot;AGGREGATE&quot;, &quot;MAX&quot;</code> to <code>ZUNIONSTORE</code>.</li><li><strong>Orphaned Redirects (<code>src/sentry/spans/buffer.py:478-482</code>)</strong>: Evicted spans are not in <code>flushed_segment.spans</code>, so <code>HDEL</code> in <code>done_flush_segments</code> leaves them in <code>span-buf:sr:*</code> until <code>redis_ttl</code> (3,600s). <em>Mitigation</em>: Acceptable within 3,600s TTL if documented, or clean up on eviction.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li>Prioritization via <strong>WSJF</strong>: Reverting broken pagination changes has highest Cost of Delay (prevents immediate production 500s on audit logs and all <code>BasePaginator</code> endpoints); fixing span buffer ZSET eviction follows.</li><li>No Chief Architect rulings required; all defects are proven directly from repository code.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>d387c9a5135982da981f9696467ac328b8465a79</code></li><li><strong>Modified Files</strong>:<ul><li>Span Buffer: <code>src/sentry/scripts/spans/add-buffer.lua:27-65</code>, <code>src/sentry/spans/buffer.py:116-201,428-454</code>, <code>src/sentry/spans/consumers/process/factory.py:2-144</code>, <code>tests/sentry/spans/consumers/process/test_consumer.py:41-74</code>, <code>tests/sentry/spans/consumers/process/test_flusher.py:44-70</code>, <code>tests/sentry/spans/test_buffer.py:123-501</code>.</li><li>Pagination / Audit Logs: <code>src/sentry/api/endpoints/organization_auditlogs.py:11,68-91</code>, <code>src/sentry/api/paginator.py:179-184,821-911</code>, <code>src/sentry/utils/cursors.py:26-28</code>.</li></ul></li></ul>
+<h5>Unverified Claims</h5>
+<ol><li><code>src/sentry/api/paginator.py:179-181</code>: Claims negative offset slicing <em>&quot;is safe because the underlying queryset will handle boundary conditions&quot;</em>. <strong>False</strong>: Django <code>QuerySet.__getitem__</code> raises <code>ValueError(&quot;Negative indexing is not supported.&quot;)</code>. Verify with <code>pytest tests/sentry/api/test_paginator.py</code> passing <code>Cursor(0, -1, True)</code>.</li><li><code>src/sentry/api/paginator.py:876-879</code>: Claims <em>&quot;The underlying Django ORM properly handles negative slicing automatically&quot;</em>. <strong>False</strong>: Raises <code>ValueError</code> on negative slice and <code>TypeError</code> in <code>get_item_key</code> (<code>paginator.py:840</code>) on <code>datetime</code> fields. Verify with <code>pytest tests/sentry/api/endpoints/test_organization_auditlogs.py</code>.</li><li><code>src/sentry/utils/cursors.py:26-27</code>: Claims negative offsets enable <em>&quot;efficient reverse pagination from arbitrary positions&quot;</em>. <strong>False</strong>: <code>_build_next_values</code> (<code>cursors.py:141</code>) and <code>paginator.py:192</code> assume non-negative offsets.</li><li><code>src/sentry/spans/consumers/process/factory.py:134,141</code>: Assumes every Kafka message in <code>ingest-spans</code> has a valid float <code>end_timestamp_precise</code> (<code>val[&quot;end_timestamp_precise&quot;]</code>). Verify with a consumer test omitting <code>end_timestamp_precise</code> or defaulting via <code>val.get(&quot;end_timestamp_precise&quot;, 0.0)</code>.</li></ol>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Revert Broken Pagination &amp; Audit Log Changes)</strong>: The changes in <code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, and <code>src/sentry/utils/cursors.py</code> MUST be reverted completely.<ul><li><em>Given</em> an API request to <code>OrganizationAuditLogsEndpoint</code> by an <code>OrgAuthToken</code> (<code>organization_context.member is None</code>) or with <code>?optimized_pagination=true</code>, <em>When</em> <code>GET</code> is executed, <em>Then</em> it MUST paginate via <code>DateTimePaginator</code> and return HTTP <code>200</code>.</li></ul></li><li><strong>FR-2 (Span ZSET Storage &amp; Merge)</strong>: <code>SpansBuffer.process_spans</code> (<code>src/sentry/spans/buffer.py:197-199</code>) MUST insert span payloads into Redis ZSET <code>span-buf:s:{project_id:trace_id}:parent_span_id</code> scored by <code>end_timestamp_precise</code>, and <code>src/sentry/scripts/spans/add-buffer.lua:47,53</code> MUST merge child/parent ZSETs using <code>ZUNIONSTORE ... AGGREGATE MAX</code>.<ul><li><em>Given</em> spans with <code>end_timestamp_precise</code> values across batches, <em>When</em> <code>process_spans</code> and <code>flush_segments</code> run, <em>Then</em> <code>zscan</code> (<code>buffer.py:434</code>) MUST return all retained spans and <code>ZUNIONSTORE</code> MUST NOT sum scores of duplicate spans.</li></ul></li><li><strong>FR-3 (Bounded Segment Eviction &amp; Redirect Depth)</strong>: When a segment ZSET exceeds 1,000 spans, <code>add-buffer.lua:62-64</code> MUST evict excess spans with the lowest <code>end_timestamp_precise</code> via <code>ZPOPMIN</code> down to 1,000 spans without evicting the segment root span, and cap redirect traversal at <code>1000</code> hops (<code>add-buffer.lua:30</code>). <code>SpansBuffer.__init__</code> (<code>buffer.py:150,158</code>) SHOULD remove dead <code>max_segment_spans</code> or align it with the Lua limit.<ul><li><em>Given</em> a segment receiving 1,050 spans with distinct <code>end_timestamp_precise</code>, <em>When</em> flushed, <em>Then</em> exactly 1,000 spans (including the root span and latest timestamps) MUST be returned.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: <code>add-buffer.lua</code> redirect lookup bounded to $\le 1,000$ <code>HGET</code> calls (<code>src/sentry/scripts/spans/add-buffer.lua:30</code>); segment size bounded to $\le 1,000$ spans and $\le 10\text{ MiB}$ (<code>src/sentry/spans/buffer.py:149</code>).</li><li><strong>Reliability / Error Budget</strong>: <code>0</code> unhandled <code>KeyError</code> crashes in <code>process_batch</code> (<code>src/sentry/spans/consumers/process/factory.py:141</code> SHOULD use <code>float(val.get(&quot;end_timestamp_precise&quot;) or 0.0)</code>).</li><li><strong>Security &amp; Privacy</strong>: Reverting <code>organization_auditlogs.py:71</code> prevents <code>is_superuser</code> checks from bypassing <code>is_active_superuser(request)</code> (<code>src/sentry/api/bases/organization.py:124</code>).</li><li><strong>Accessibility &amp; i18n</strong>: <code>N/A: Backend Redis/Kafka consumer and REST pagination only; no UI or localized strings.</code></li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Control Silo boundary (<code>@control_silo_endpoint</code> in <code>src/sentry/api/endpoints/organization_auditlogs.py:34</code>) and Redis cluster hash-tag routing (<code>{project_id:trace_id}</code> in <code>src/sentry/scripts/spans/add-buffer.lua:24-25</code>) MUST be preserved.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-00 Manifest &amp; S-01 Architecture §2</strong>: Mixing <code>sentry.api</code> pagination/audit-log changes with <code>sentry.spans</code> buffer changes violates modular vertical-slice isolation; pagination changes MUST be removed from this PR.</li><li><strong>S-02 Coding Practices §1.1, §1.2, §3</strong>: <code>OptimizedCursorPaginator</code> (<code>src/sentry/api/paginator.py:821-911</code>) duplicates <code>BasePaginator.get_result</code> and pushes <code>paginator.py</code> to 912 lines (&gt;250-line limit without top-of-file justification). <code>src/sentry/spans/buffer.py</code> (484 lines) also exceeds 250 lines.</li><li><strong>S-02 Coding Practices §5 &amp; §6</strong>: Handle missing <code>end_timestamp_precise</code> at the Kafka boundary (<code>factory.py:141</code>) and add unit tests for &gt;1,000-span eviction in <code>tests/sentry/spans/test_buffer.py</code>.</li><li><strong>S-03 Documentation §5</strong>: Remove misleading comments in <code>paginator.py:179-181,874-880</code> and <code>cursors.py:26-27</code>, and update the module docstring in <code>src/sentry/spans/buffer.py:38-39,58</code> from &quot;set&quot; to &quot;sorted set (ZSET)&quot;.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Rollout/Migration Safety</strong>: Switching <code>span-buf:s:*</code> in place from Redis <code>SET</code> to <code>ZSET</code> causes <code>WRONGTYPE Operation against a key holding the wrong kind of value</code> on preexisting keys during deploy until the 3,600s TTL (<code>src/sentry/spans/buffer.py:151</code>) expires. Key prefix MUST either be versioned (e.g., <code>span-buf:z:*</code>) or deployed with a buffer flush/drain.</li></ul>
+<h5>Test Plan</h5>
+<ol><li><code>tests/sentry/spans/test_buffer.py::test_max_segment_spans_eviction</code> (Unit, deterministic): Insert &gt;1,000 spans with increasing <code>end_timestamp_precise</code>; assert flushed segment has 1,000 spans with the lowest-timestamp non-root spans evicted.</li><li><code>tests/sentry/spans/consumers/process/test_consumer.py::test_basic</code> (Integration, deterministic): Verify <code>process_batch</code> extracts <code>end_timestamp_precise</code> and handles missing field gracefully.</li><li><code>tests/sentry/api/endpoints/test_organization_auditlogs.py</code> &amp; <code>tests/sentry/api/test_paginator.py</code> (Regression gate): Verify existing audit log and paginator suites pass after revert.</li></ol>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1</strong> $\rightarrow$ <code>tests/sentry/api/endpoints/test_organization_auditlogs.py</code>, <code>tests/sentry/api/test_paginator.py</code></li><li><strong>FR-2</strong> $\rightarrow$ <code>tests/sentry/spans/test_buffer.py::test_basic</code>, <code>tests/sentry/spans/consumers/process/test_consumer.py::test_basic</code></li><li><strong>FR-3</strong> $\rightarrow$ <code>tests/sentry/spans/test_buffer.py::test_max_segment_spans_eviction</code></li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li>Emit a counter metric (or return evicted count from <code>add-buffer.lua:63</code> to <code>SpansBuffer.process_spans</code>) when <code>zpopmin</code> drops spans, replacing the deleted <code>spans.buffer.flush_segments.segment_span_count_exceeded</code> metric (<code>src/sentry/spans/buffer.py:448</code>).</li><li>Monitor Redis <code>WRONGTYPE</code> errors on <code>span-buf:s:*</code> during deploy.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Revert pagination files before merge; version the ZSET key prefix or drain Redis span buffer shards (TTL $\le 3,600\text{s}$) during deployment.</li><li><strong>Rollback</strong>: Revert commit <code>d387c9a5135982da981f9696467ac328b8465a79</code> and flush/expire <code>span-buf:s:*</code> ZSET keys in Redis.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p><code>N/A: No new third-party dependencies or version changes introduced.</code></p>
+<h4>Executive Summary</h4>
+<p><strong>Do not ship this change as-is.</strong> While converting the Redis span buffer from Sets to Sorted Sets (<code>ZSET</code>) to cap segments at 1,000 spans (<code>src/sentry/scripts/spans/add-buffer.lua</code>, <code>src/sentry/spans/buffer.py</code>) is a valid direction once <code>ZUNIONSTORE</code> score aggregation, Redis <code>WRONGTYPE</code> migration, and eviction tests are added, the PR also bundles broken pagination changes (<code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, <code>src/sentry/utils/cursors.py</code>). Those pagination changes rely on the false claim that Django&#39;s ORM supports negative slice indexing and cause immediate <code>500 Internal Server Error</code> crashes (<code>AttributeError</code> when <code>organization_context.member</code> is <code>None</code>, <code>TypeError</code> calling <code>math.floor</code>/<code>math.ceil</code> on <code>datetime</code>, and <code>ValueError</code> on negative <code>QuerySet</code> slices). Revert the pagination and audit-log files completely and add the missing span-eviction safeguards and tests before shipping.</p></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 4 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 4</p>
+<p><strong>What I checked in this checkout (commit <code>d387c9a5</code>):</strong> the source and test files the diff touches, plus <code>src/sentry/api/base.py</code>, <code>src/sentry/api/bases/organization.py</code>, <code>src/sentry/organizations/services/organization/model.py</code> and <code>tests/sentry/api/test_paginator.py</code>. <strong>I ran no tests:</strong> the local interpreter has no <code>django</code> (<code>ModuleNotFoundError</code>), and these suites also need Postgres and Redis. Every runtime claim below therefore comes from reading the code, not from running it.</p>
+<p><strong>Lead claims I confirmed:</strong></p>
+<ul><li><code>organization_auditlogs.py:71</code> reads <code>organization_context.member.has_global_access</code> on every GET where <code>is_superuser</code> is False. <code>member</code> is declared <code>RpcOrganizationMember | None</code> (<code>model.py:346</code>), so a non-member request raises <code>AttributeError</code>.</li><li><code>OptimizedCursorPaginator.get_item_key</code> (<code>paginator.py:838-840</code>) calls <code>math.floor</code>/<code>math.ceil</code> on a <code>datetime</code>, which raises <code>TypeError</code>. <code>value_from_cursor</code> (<code>:842-843</code>) passes the raw int/float cursor value (<code>cursors.py:58</code>) into a datetime filter.</li><li><code>Endpoint.paginate</code> only catches <code>BadPaginationError</code> (<code>base.py:540</code>).</li><li><code>paginator.py</code> is 912 lines and <code>buffer.py</code> is 484 lines.</li><li><code>max_segment_spans</code> (<code>buffer.py:150,158</code>) is no longer read anywhere. I grepped <code>src/</code> and <code>tests/</code>.</li><li>Once the root span is evicted, <code>span-buf:hrs:*</code> still reads <code>&quot;1&quot;</code> (<code>add-buffer.lua:66-70</code>).</li><li>Both <code>ZUNIONSTORE</code> calls (<code>add-buffer.lua:47,53</code>) use the default <code>AGGREGATE SUM</code>.</li></ul>
+<h5>Objections</h5>
+<p><strong>1. The draft misstates the <code>BasePaginator</code> regression and its test cannot detect anything.</strong></p>
+<ul><li>Evidence:<ul><li>On <code>main</code>, the code was <code>results = list(queryset[offset:stop])</code> (<code>git diff main -- src/sentry/api/paginator.py</code>). It passed negative offsets straight to the slice in both directions. So the <code>ValueError</code> on a negative <code>is_prev</code> cursor already existed; this diff did not add it.</li><li>What the diff actually changes (<code>paginator.py:182</code>) is narrower: for non-prev cursors, a negative offset is now silently clamped to 0, so the request returns page 1 instead of a 500.</li><li>The draft&#39;s proposed check, <code>Cursor(0, -1, True)</code>, raises before and after this change, so it tells you nothing.</li><li><code>tests/sentry/api/test_paginator.py:143-153</code> covers only <code>OffsetPaginator</code>, which has its own guard. I found no test that sends negative offsets into <code>BasePaginator</code>/<code>DateTimePaginator</code>.</li></ul></li><li>Required change:<ul><li>Restate this as &quot;the diff changes how non-prev negative offsets behave; the prev-path <code>ValueError</code> is pre-existing&quot;.</li><li>Drop that cursor from &quot;Unverified Claims #1&quot;.</li><li>Make the FR-1 gate the existing paginator and audit-log suites passing after the revert, plus a new FR-1 test: a non-member, non-superuser token gets 200 from the audit-log endpoint, with and without <code>?optimized_pagination=true</code>.</li><li>Because the revert brings back the pre-existing 500 on negative cursors, the PRD should say explicitly that this is out of scope, and not imply the revert reaches a &quot;0.0% 5xx&quot; guardrail.</li></ul></li></ul>
+<p><strong>2. The North Star metric cannot measure anything.</strong></p>
+<ul><li>Evidence: the diff deletes <code>spans.buffer.flush_segments.segment_span_count_exceeded</code> (formerly <code>buffer.py:448</code>), so &quot;reduced to 0/s&quot; is true from the moment it deploys.</li><li>Evidence: the proposed <code>spans.buffer.process_spans.spans_evicted</code> has nothing to feed it. <code>add-buffer.lua:89</code> returns <code>{redirect_depth, span_key, set_key, has_root_span}</code>, and <code>buffer.py:236</code> unpacks exactly four values.</li><li>Required change: FR-3 must state that<ul><li>the Lua script returns the <code>ZPOPMIN</code> count as a fifth element;</li><li>the unpack at <code>buffer.py:236</code> is updated to match;</li><li><code>process_spans</code> emits <code>spans.buffer.process_spans.spans_evicted</code> with that count;</li><li><code>test_max_segment_spans_eviction</code> asserts the metric was emitted.</li></ul></li><li>The North Star should then be written in terms of the new metric.</li></ul>
+<p><strong>3. FR-3 and the Risks section offer either/or mechanisms, so they cannot be tested as written.</strong></p>
+<ul><li>Evidence: &quot;Score root spans as <code>+inf</code> <strong>or</strong> guard root spans&quot;, and &quot;<code>SpansBuffer.__init__</code> <strong>SHOULD</strong> remove dead <code>max_segment_spans</code> <strong>or</strong> align it&quot;. A test needs one specified behaviour.</li><li>Required change: pick one of each.<ul><li>Root span: I recommend scoring segment spans (<code>is_segment_span=True</code>) as <code>+inf</code> in the <code>zadd</code> at <code>buffer.py:197-199</code>. That keeps <code>ZPOPMIN</code> in <code>add-buffer.lua:62-64</code> unchanged and is easy to assert.</li><li><code>max_segment_spans</code>: either remove it, or pass it to the Lua script as an <code>ARGV</code> in place of the hard-coded <code>1000</code>.</li><li>Add the <code>AGGREGATE MAX</code> duplicate-score case to the Test Plan as its own assertion.</li></ul></li></ul>
+<p><strong>4. The rollout mitigation does not cover queue entries written before the deploy.</strong></p>
+<ul><li>Evidence:<ul><li>The queue stores <code>set_key</code> strings (<code>buffer.py:256-258</code>, <code>add_item</code> = <code>set_key</code> from <code>add-buffer.lua:89</code>).</li><li><code>flush_segments</code> reads them back (<code>buffer.py:352-362</code>) and runs <code>zscan</code> on them in a pipeline (<code>buffer.py:434-437</code>).</li><li>At deploy, queue members still point at old <code>SET</code> keys, and <code>zscan</code> on a <code>SET</code> raises <code>WRONGTYPE</code>.</li><li>Renaming the prefix to <code>span-buf:z:*</code>, one of the draft&#39;s two options, does not fix this. Old queue members still name the old keys.</li><li><code>zcard</code> on an old key also fails inside the new Lua script (<code>add-buffer.lua:46,52</code>).</li></ul></li><li>Required change: the PRD must specify one tested mechanism:<ul><li><strong>Either</strong> drain or flush <code>span-buf:*</code> and the queue keys before cutover, using a named runbook step,</li><li><strong>or</strong> make <code>_load_segment_data</code> and the Lua script handle a wrong key type (e.g. <code>TYPE</code> check, then <code>SSCAN</code>/<code>SMEMBERS</code> fallback, or drop with a metric).</li></ul></li><li>Add a test that seeds a legacy <code>SET</code> segment key plus its queue entry, then calls <code>flush_segments</code>.</li></ul>
+<h5>Notes (not objections)</h5>
+<ul><li><strong>Missing <code>end_timestamp_precise</code>:</strong> the NFR suggestion <code>float(val.get(...) or 0.0)</code> would give the affected spans the lowest score, so they are evicted first without any signal. I could not check whether the field is required in <code>sentry-kafka-schemas==1.3.6</code> (<code>requirements-frozen.txt:126</code>), because the package is not installed here. Prefer counting such spans with a metric and rejecting them, or falling back to a defined timestamp, rather than scoring them 0.</li><li><strong>Redirect depth:</strong> cutting the limit from 10000 to 1000 (<code>add-buffer.lua:30</code>) means trees deeper than 1000 levels are no longer joined correctly. The diff also deleted the comment that documented that limit. Record this in the PRD.</li><li><strong>S-03:</strong> the docstrings in <code>buffer.py</code> should say &quot;sorted set&quot; instead of &quot;set&quot;, as the Lead says.</li></ul>
+<h5>Not checked</h5>
+<ul><li>I executed no tests, typecheck or linter (no Django or service dependencies available locally).</li><li>I did not inspect the <code>sentry_kafka_schemas</code> <code>SpanEvent</code> definition.</li><li>I did not check whether <code>OrgAuthToken</code> or <code>ApiKey</code> scopes actually pass <code>OrganizationAuditPermission</code> (<code>organization.py:110-124</code>) and reach line 71. Staff, or a user with no membership, would.</li><li>I did not review Redis cluster behaviour for <code>ZPOPMIN</code>/<code>ZUNIONSTORE</code> beyond the hash-tag key format.</li><li>I did not review the flusher process/backpressure code beyond the test fixture changes.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ol><li><strong>Objection 1 &amp; Ruling 1 (<code>BasePaginator</code> regression scope, <code>Unverified Claims #1</code>, FR-1 test gate, and 5xx guardrail) — ADOPTED</strong>:<ul><li>Restated the <code>BasePaginator</code> defect accurately: on <code>main</code>, <code>queryset[offset:stop]</code> already raised <code>ValueError(&quot;Negative indexing is not supported.&quot;)</code> for negative offsets in both directions. The diff (<code>src/sentry/api/paginator.py:182</code>) clamps negative offsets to <code>0</code> only when <code>not cursor.is_prev</code> (silently returning page 1 instead of failing), leaves the pre-existing <code>is_prev</code> <code>ValueError</code> unchanged, and introduces a new negative-slice <code>ValueError</code> path in <code>OptimizedCursorPaginator.get_result</code> (<code>src/sentry/api/paginator.py:880-883</code>).</li><li>Removed <code>Cursor(0, -1, True)</code> from <code>Unverified Claims #1</code> and replaced it with <code>Cursor(0, -1, False)</code> against <code>OptimizedCursorPaginator(..., enable_advanced_features=True)</code>.</li><li>Updated <strong>FR-1</strong> and the <strong>Test Plan</strong> to gate the revert on existing <code>tests/sentry/api/test_paginator.py</code> and <code>tests/sentry/api/endpoints/test_organization_auditlogs.py</code> suites plus a new test (<code>test_non_member_token_audit_logs</code>) verifying that a non-member, non-superuser request (<code>organization_context.member is None</code>, e.g., an <code>OrgAuthToken</code> with <code>org:write</code>) gets HTTP <code>200</code> with and without <code>?optimized_pagination=true</code>.</li><li>Stated explicitly that fixing the pre-existing <code>BasePaginator</code> negative-offset <code>ValueError</code> is out of scope, and scoped the guardrail metric to <code>0</code> regressions on valid non-negative cursors and non-member requests rather than an absolute <code>0.0%</code> 5xx rate.</li></ul></li><li><strong>Objection 2 &amp; Ruling 2 (Eviction telemetry and North Star metric) — ADOPTED</strong>:<ul><li>Specified in <strong>FR-3</strong> that <code>src/sentry/scripts/spans/add-buffer.lua:62-64,72</code> MUST capture <code>evicted_count</code> (<code>span_count - 1000</code> when <code>span_count &gt; 1000</code>, else <code>0</code>) and return it as a 5th element: <code>{redirect_depth, span_key, set_key, has_root_span, evicted_count}</code>.</li><li><code>SpansBuffer.process_spans</code> (<code>src/sentry/spans/buffer.py:237</code>) MUST unpack the 5-tuple and emit <code>metrics.incr(&quot;spans.buffer.process_spans.spans_evicted&quot;, amount=total_evicted)</code>.</li><li>Updated <code>test_max_segment_spans_eviction</code> in the <strong>Test Plan</strong> to assert emission of <code>spans.buffer.process_spans.spans_evicted</code> with the exact evicted count (<code>50</code>), and defined the <strong>North Star</strong> metric around <code>spans.buffer.process_spans.spans_evicted</code> and <code>spans.buffer.flush_segments.num_spans_per_segment</code> ($\le 1,000$).</li></ul></li><li><strong>Objection 3 &amp; Ruling 3 (Deterministic root-span scoring, <code>max_segment_spans</code> removal, <code>AGGREGATE MAX</code> test, and <code>end_timestamp_precise</code> handling) — ADOPTED</strong>:<ul><li>Eliminated all &quot;or&quot; / <code>SHOULD</code> ambiguity in <strong>FR-2</strong> and <strong>FR-3</strong>:<ul><li><code>SpansBuffer.process_spans</code> (<code>src/sentry/spans/buffer.py:197-199</code>) MUST score segment spans (<code>span.is_segment_span is True</code>) as <code>float(&quot;inf&quot;)</code> (<code>+inf</code>) and non-segment spans as <code>span.end_timestamp_precise</code> in <code>p.zadd</code>, guaranteeing <code>ZPOPMIN</code> (<code>add-buffer.lua:63</code>) never evicts root spans.</li><li><code>SpansBuffer.__init__</code> (<code>src/sentry/spans/buffer.py:150,158</code>) MUST delete the unused <code>max_segment_spans</code> parameter and attribute so the <code>1000</code> cap in <code>add-buffer.lua:62-63</code> is the single source of truth (<code>S-00 Manifest</code>).</li><li>Added <code>tests/sentry/spans/test_buffer.py::test_zunionstore_aggregate_max</code> to the <strong>Test Plan</strong> and <strong>Traceability</strong> to verify <code>ZUNIONSTORE ... AGGREGATE MAX</code> (<code>add-buffer.lua:47,53</code>) does not sum duplicate span timestamps.</li><li>Required <code>process_batch</code> (<code>src/sentry/spans/consumers/process/factory.py:141</code>) to fall back to <code>float(val.get(&quot;timestamp&quot;) or timestamp)</code> and increment <code>spans.buffer.process_spans.missing_end_timestamp</code> when <code>end_timestamp_precise</code> is missing/null, and documented the <code>10000</code> $\rightarrow$ <code>1000</code> redirect depth cap (<code>add-buffer.lua:30</code>).</li></ul></li></ul></li><li><strong>Objection 4 &amp; Ruling 4 (Legacy Redis <code>SET</code> queue compatibility during rollout) — ADOPTED</strong>:<ul><li>Specified one deterministic in-code migration mechanism in <strong>FR-4</strong>, <strong>Standards &amp; Compliance</strong>, and <strong>Rollout</strong>:<ul><li><code>SpansBuffer._load_segment_data</code> (<code>src/sentry/spans/buffer.py:430-454</code>) MUST check key types via pipeline <code>p.type(key)</code> and scan legacy <code>b&quot;set&quot;</code> keys with <code>p.sscan</code> while scanning <code>b&quot;zset&quot;</code> keys with <code>p.zscan</code>.</li><li><code>add-buffer.lua:45-60</code> (and <code>process_spans</code> before <code>zadd</code>) MUST convert any existing <code>type(key).ok == &quot;set&quot;</code> buffer key to a <code>ZSET</code> (via <code>SMEMBERS</code>, <code>DEL</code>, and <code>ZADD</code> with score <code>0.0</code>) before running <code>ZADD</code>/<code>ZCARD</code>/<code>ZUNIONSTORE</code>.</li></ul></li><li>Added <code>tests/sentry/spans/test_buffer.py::test_legacy_set_segment_flush_and_merge</code> to seed a legacy <code>SET</code> key and queue entry in <code>span-buf:q:*</code> and assert <code>flush_segments</code> and <code>process_spans</code> succeed without <code>WRONGTYPE</code>.</li></ul></li></ol></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>Commit <code>d387c9a5135982da981f9696467ac328b8465a79</code> bundles two unrelated changes:</p>
+<ol><li><strong>Span Buffer ZSET Eviction</strong>: Converts Redis span segment sets (<code>span-buf:s:*</code>) from unordered Redis Sets (<code>SADD</code>/<code>SSCAN</code>/<code>SUNIONSTORE</code>) to Sorted Sets (<code>ZADD</code>/<code>ZSCAN</code>/<code>ZUNIONSTORE</code>) scored by <code>end_timestamp_precise</code>, capping segments at 1,000 spans via <code>ZPOPMIN</code> instead of dropping entire segments (&gt;1,001 spans) at flush time.</li><li><strong>Audit Log &quot;Optimized&quot; Cursor Pagination</strong>: Adds <code>OptimizedCursorPaginator</code>, alters <code>BasePaginator</code> non-prev negative offset clamping, and gates <code>OptimizedCursorPaginator</code> in <code>OrganizationAuditLogsEndpoint</code> behind <code>?optimized_pagination=true</code>.</li></ol>
+<p><strong>Council Verdict (DO NOT SHIP AS-IS)</strong>: Revert all pagination and audit-log files (<code>organization_auditlogs.py</code>, <code>paginator.py</code>, <code>cursors.py</code>), which introduce deterministic <code>500</code> errors (<code>AttributeError</code>, <code>TypeError</code>, <code>ValueError</code>). Ship the span buffer ZSET change only after adding root-span <code>+inf</code> scoring, <code>ZUNIONSTORE AGGREGATE MAX</code>, <code>spans_evicted</code> telemetry, legacy <code>SET</code> key compatibility, and unit tests.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<ul><li><strong>Span Buffer</strong>: Previously, segments exceeding <code>max_segment_spans</code> (1,001) were discarded completely during flush (<code>src/sentry/spans/buffer.py:447-453</code>). Capping segments in Redis at 1,000 spans retains partial traces, but the diff as written can evict root spans, sum scores on duplicate spans (<code>ZUNIONSTORE</code>), fail with <code>WRONGTYPE</code> on queued pre-deploy <code>SET</code> keys, and drops eviction metrics.</li><li><strong>Audit Logs / Paginator Defect Impact</strong>:<ul><li><code>src/sentry/api/endpoints/organization_auditlogs.py:71</code> accesses <code>organization_context.member.has_global_access</code> whenever <code>request.user.is_superuser</code> is <code>False</code>. Because <code>organization_context.member</code> is <code>None</code> for non-member requests (<code>OrgAuthToken</code>, non-member users; <code>src/sentry/organizations/services/organization/model.py:346</code>), this raises <code>AttributeError</code> (<code>500</code>) on every <code>GET</code>.</li><li><code>src/sentry/api/paginator.py:838-843</code> (<code>OptimizedCursorPaginator</code>) runs <code>math.floor</code>/<code>math.ceil</code> on <code>datetime.datetime</code> (<code>TypeError</code>) and passes raw numbers into datetime queryset filters.</li><li><code>src/sentry/api/paginator.py:880-883</code> passes negative <code>cursor.offset</code> values into <code>queryset[start_offset:stop]</code>, raising <code>ValueError(&quot;Negative indexing is not supported.&quot;)</code>. Meanwhile, <code>BasePaginator.get_result</code> (<code>paginator.py:182</code>) silently clamps negative non-prev offsets to <code>0</code> while leaving the pre-existing <code>is_prev</code> negative-offset <code>ValueError</code> intact.</li></ul></li></ul>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ol><li>Revert <code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, and <code>src/sentry/utils/cursors.py</code>.</li><li>In <code>src/sentry/spans/</code>, store spans in Redis ZSETs scored by <code>end_timestamp_precise</code> (<code>+inf</code> for segment root spans), merge with <code>ZUNIONSTORE ... AGGREGATE MAX</code>, emit <code>spans.buffer.process_spans.spans_evicted</code>, remove dead <code>max_segment_spans</code>, and support legacy <code>SET</code> keys during rollout.</li></ol></li><li><strong>Out of Scope</strong>: Fixing the pre-existing <code>BasePaginator</code> negative-offset <code>ValueError</code> on <code>main</code>, or changing <code>OrganizationAuditLogsEndpoint</code> pagination.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Trace Ingestion Pipeline</strong>: When a segment receives &gt;1,000 spans, the buffer retains the root span plus the latest-ending spans up to 1,000 total and flushes a valid segment.</li><li><strong>Organization Admins / API Clients</strong>: <code>GET /api/0/organizations/{org}/audit-logs/</code> paginates via <code>DateTimePaginator</code> for both member users and non-member tokens without <code>500</code> regressions.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: Oversized segments are truncated rather than dropped: <code>spans.buffer.process_spans.spans_evicted</code> accurately counts evicted spans (<code>&gt;0</code> under &gt;1,000-span load) while <code>spans.buffer.flush_segments.num_spans_per_segment</code> p100 remains $\le 1,000$.</li><li><strong>Guardrails</strong>:<ul><li><code>0</code> <code>AttributeError</code>/<code>TypeError</code> 5xx regressions on <code>OrganizationAuditLogsEndpoint</code> for member and non-member (<code>organization_context.member is None</code>) requests.</li><li><code>0</code> Redis <code>WRONGTYPE</code> errors during deployment cutover.</li><li><code>spans.buffer.process_spans.insert_spans</code> p99 latency regression $\le 10\%$.</li></ul></li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Root Span Eviction (<code>src/sentry/scripts/spans/add-buffer.lua:62-64</code>)</strong>: <code>ZPOPMIN</code> evicts lowest scores first. <em>Mitigation</em>: Score <code>is_segment_span=True</code> spans as <code>float(&quot;inf&quot;)</code> in <code>SpansBuffer.process_spans</code> (<code>buffer.py:197-199</code>).</li><li><strong>Score Corruption on Merge (<code>add-buffer.lua:47,53</code>)</strong>: Default <code>ZUNIONSTORE</code> sums duplicate member scores. <em>Mitigation</em>: Pass <code>&quot;AGGREGATE&quot;, &quot;MAX&quot;</code>.</li><li><strong>Deploy <code>WRONGTYPE</code> on Queued Keys (<code>buffer.py:259,434</code>, <code>add-buffer.lua:46,52</code>)</strong>: <code>span-buf:q:*</code> holds <code>span-buf:s:*</code> keys written as Redis <code>SET</code>s before deploy. <em>Mitigation</em>: Check key type in <code>_load_segment_data</code> (<code>sscan</code> fallback for <code>set</code>) and convert <code>set</code> keys to <code>zset</code> before <code>zadd</code>/<code>zcard</code>/<code>zunionstore</code>.</li><li><strong>Deep Tree Truncation (<code>add-buffer.lua:30</code>)</strong>: Redirect resolution cap drops from <code>10000</code> to <code>1000</code> hops; trees deeper than 1,000 levels split into separate segments. <em>Mitigation</em>: Restore code comment documenting the 1,000-hop bound and monitor <code>spans.buffer.max_redirect_depth</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Sequencing (WSJF)</strong>: Reverting the broken pagination code has highest Cost of Delay (prevents immediate <code>500</code>s on audit logs); hardening the span buffer ZSET cap follows.</li><li><strong>Chief Architect Rulings (Round 1)</strong>:<ul><li><em>Ruling 1</em>: Restate <code>BasePaginator</code> negative-offset behavior accurately, drop <code>Cursor(0, -1, True)</code>, test non-member audit-log access, and do not claim an absolute <code>0.0%</code> 5xx guardrail.</li><li><em>Ruling 2</em>: Return <code>ZPOPMIN</code> eviction count as the 5th Lua return value, emit <code>spans.buffer.process_spans.spans_evicted</code>, and base the North Star metric on it.</li><li><em>Ruling 3</em>: Mandate <code>float(&quot;inf&quot;)</code> score for <code>is_segment_span</code>, delete dead <code>max_segment_spans</code>, and add a dedicated <code>ZUNIONSTORE AGGREGATE MAX</code> test.</li><li><em>Ruling 4</em>: Handle legacy <code>SET</code> keys in <code>_load_segment_data</code> and Lua/buffer ingestion, verified by a legacy <code>SET</code> + queue flush test.</li></ul></li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>d387c9a5135982da981f9696467ac328b8465a79</code></li><li><strong>Files</strong>: <code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, <code>src/sentry/utils/cursors.py</code>, <code>src/sentry/scripts/spans/add-buffer.lua</code>, <code>src/sentry/spans/buffer.py</code>, <code>src/sentry/spans/consumers/process/factory.py</code>, <code>tests/sentry/spans/consumers/process/test_consumer.py</code>, <code>tests/sentry/spans/consumers/process/test_flusher.py</code>, <code>tests/sentry/spans/test_buffer.py</code>.</li></ul>
+<h5>Unverified Claims</h5>
+<ol><li><code>src/sentry/api/paginator.py:876-883</code>: Claims Django&#39;s ORM handles negative slicing automatically. <strong>False</strong>: Passing <code>Cursor(0, -1, False)</code> to <code>OptimizedCursorPaginator(..., enable_advanced_features=True).get_result()</code> executes <code>queryset[-1:...]</code>, raising <code>ValueError(&quot;Negative indexing is not supported.&quot;)</code>.</li><li><code>src/sentry/api/paginator.py:179-182</code> &amp; <code>src/sentry/utils/cursors.py:26-27</code>: Claims clamping non-prev negative offsets while passing <code>is_prev</code> negative offsets enables safe bidirectional pagination. <strong>False</strong>: <code>Cursor(0, -1, False)</code> silently returns page 1 (<code>queryset[0:...]</code>), while <code>Cursor(0, -1, True)</code> still hits the pre-existing <code>ValueError</code>.</li><li><code>src/sentry/spans/consumers/process/factory.py:134,141</code>: Assumes every Kafka payload in <code>ingest-spans</code> defines a non-null float <code>end_timestamp_precise</code>. Verify by testing <code>process_batch</code> with a payload omitting <code>end_timestamp_precise</code>.</li></ol>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Revert Pagination &amp; Audit Log Changes)</strong>: All edits to <code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, and <code>src/sentry/utils/cursors.py</code> MUST be reverted to <code>main</code>.<ul><li><em>Given</em> a <code>GET</code> request to <code>OrganizationAuditLogsEndpoint</code> authenticated by a non-member, non-superuser token (<code>organization_context.member is None</code>, with <code>org:write</code> scope), <em>When</em> called with or without <code>?optimized_pagination=true</code>, <em>Then</em> it MUST paginate via <code>DateTimePaginator</code> and return HTTP <code>200</code>.</li></ul></li><li><strong>FR-2 (ZSET Scoring, Root Preservation &amp; Merge Aggregation)</strong>:<ul><li><code>SpansBuffer.process_spans</code> (<code>src/sentry/spans/buffer.py:197-199</code>) MUST insert each span into <code>span-buf:s:{project_id:trace_id}:parent_span_id</code> with score <code>float(&quot;inf&quot;)</code> when <code>span.is_segment_span</code> is <code>True</code> and <code>span.end_timestamp_precise</code> otherwise.</li><li><code>process_batch</code> (<code>src/sentry/spans/consumers/process/factory.py:141</code>) MUST extract <code>end_timestamp_precise</code> with fallback <code>float(val.get(&quot;timestamp&quot;) or timestamp)</code> and increment <code>spans.buffer.process_spans.missing_end_timestamp</code> if <code>val.get(&quot;end_timestamp_precise&quot;)</code> is <code>None</code>.</li><li><code>src/sentry/scripts/spans/add-buffer.lua:47,53</code> MUST call <code>redis.call(&quot;zunionstore&quot;, set_key, 2, set_key, &lt;other_key&gt;, &quot;AGGREGATE&quot;, &quot;MAX&quot;)</code>.</li><li><em>Given</em> duplicate span payloads across merged keys and a root span with an earlier timestamp than 1,000 child spans, <em>When</em> merged and capped, <em>Then</em> duplicate scores MUST NOT sum and the root span MUST retain score <code>+inf</code> and remain in the flushed segment.</li></ul></li><li><strong>FR-3 (Bounded Segment Eviction, Telemetry &amp; Single Source of Truth)</strong>:<ul><li><code>SpansBuffer.__init__</code> (<code>src/sentry/spans/buffer.py:150,158</code>) MUST delete the unused <code>max_segment_spans</code> parameter and attribute.</li><li><code>src/sentry/scripts/spans/add-buffer.lua:30</code> MUST bound redirect lookup to <code>for i = 0, 1000 do</code> (with a comment noting trees deeper than 1,000 hops are not joined), evict <code>span_count - 1000</code> lowest-scored spans via <code>ZPOPMIN</code> when <code>span_count &gt; 1000</code> (<code>add-buffer.lua:62-64</code>), and return <code>{redirect_depth, span_key, set_key, has_root_span, evicted_count}</code> (<code>add-buffer.lua:72</code>).</li><li><code>SpansBuffer.process_spans</code> (<code>src/sentry/spans/buffer.py:237</code>) MUST unpack the 5-tuple and emit <code>metrics.incr(&quot;spans.buffer.process_spans.spans_evicted&quot;, amount=total_evicted)</code>.</li><li><em>Given</em> a segment receiving 1,050 spans (1 root span with earliest timestamp + 1,049 child spans), <em>When</em> processed and flushed, <em>Then</em> <code>flush_segments</code> MUST return 1,000 spans (the root span + 999 latest-ending child spans) and <code>spans.buffer.process_spans.spans_evicted</code> MUST be incremented by <code>50</code>.</li></ul></li><li><strong>FR-4 (Legacy Redis <code>SET</code> Compatibility)</strong>:<ul><li><code>SpansBuffer._load_segment_data</code> (<code>src/sentry/spans/buffer.py:430-454</code>) MUST inspect key types via pipeline <code>p.type(key)</code> and scan <code>b&quot;set&quot;</code> keys with <code>p.sscan</code> while scanning <code>b&quot;zset&quot;</code> keys with <code>p.zscan</code>.</li><li>Before <code>zadd</code> in <code>process_spans</code> (<code>buffer.py:194-201</code>) and before <code>zcard</code>/<code>zunionstore</code> on <code>set_key</code>, <code>span_key</code>, or <code>parent_key</code> in <code>add-buffer.lua:45-60</code>, any key whose Redis <code>TYPE</code> is <code>&quot;set&quot;</code> MUST be converted to a <code>ZSET</code> (reading <code>SMEMBERS</code>, deleting the <code>SET</code>, and <code>ZADD</code>ing members with score <code>0.0</code>).</li><li><em>Given</em> a pre-existing Redis <code>SET</code> at <code>span-buf:s:*</code> referenced in <code>span-buf:q:*</code>, <em>When</em> <code>process_spans</code> or <code>flush_segments</code> runs, <em>Then</em> it MUST succeed without <code>WRONGTYPE</code> and return the stored spans.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: <code>add-buffer.lua</code> redirect traversal bounded to $\le 1,001$ <code>HGET</code> calls (<code>i = 0, 1000</code>); segment cardinality bounded to $\le 1,000$ spans and $\le 10\text{ MiB}$ (<code>buffer.py:149</code>).</li><li><strong>Reliability</strong>: <code>0</code> unhandled <code>KeyError</code>s on missing <code>end_timestamp_precise</code> and <code>0</code> <code>WRONGTYPE</code> errors on legacy <code>SET</code> keys.</li><li><strong>Security &amp; Privacy</strong>: Reverting <code>organization_auditlogs.py:71</code> restores <code>OrganizationAuditPermission</code> (<code>src/sentry/api/bases/organization.py:110-124</code>) as the sole access check.</li><li><strong>Accessibility &amp; i18n</strong>: <code>N/A: Backend Redis/Kafka consumer and REST pagination only; no UI or localized strings.</code></li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Control Silo boundary (<code>@control_silo_endpoint</code> in <code>organization_auditlogs.py:34</code>) and Redis cluster hash-tag routing (<code>{project_id:trace_id}</code> in <code>add-buffer.lua:24-25</code>) MUST be preserved.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-00 Manifest &amp; S-01 Architecture §2</strong>: Reverting the unrelated <code>sentry.api</code> pagination files restores vertical-slice isolation; deleting <code>max_segment_spans</code> removes duplicate limit definitions (<code>S-00</code> Principle 3).</li><li><strong>S-02 Coding Practices §3, §5, §6</strong>: Reverting <code>paginator.py</code> removes 97 lines of duplicated pagination code from a 912-line file. <code>src/sentry/spans/buffer.py</code> (484 lines) MUST add a top-of-file justification comment (<code>S-02 §3</code>) and handle missing <code>end_timestamp_precise</code> at the Kafka boundary (<code>S-02 §5</code>).</li><li><strong>S-03 Documentation §5</strong>: Restore the redirect-depth limit comment in <code>add-buffer.lua:30</code> and update <code>buffer.py:38-39,58</code> docstrings from &quot;set&quot; to &quot;sorted set (ZSET)&quot;.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Rollout &amp; Migration Safety</strong>: Dual-type handling (<code>set</code> and <code>zset</code>) in <code>_load_segment_data</code>, <code>process_spans</code>, and <code>add-buffer.lua</code> guarantees zero-downtime migration across the 3,600s Redis TTL window (<code>buffer.py:151</code>).</li></ul>
+<h5>Test Plan</h5>
+<ol><li><code>tests/sentry/api/endpoints/test_organization_auditlogs.py::OrganizationAuditLogsTest::test_non_member_token_audit_logs</code> (Integration): Authenticate with a non-member, non-superuser <code>OrgAuthToken</code> (<code>org:write</code> scope, <code>organization_context.member is None</code>); assert <code>GET</code> with and without <code>?optimized_pagination=true</code> returns HTTP <code>200</code>, and run existing <code>test_organization_auditlogs.py</code> and <code>tests/sentry/api/test_paginator.py</code>.</li><li><code>tests/sentry/spans/test_buffer.py::test_max_segment_spans_eviction</code> (Unit): Insert 1 root span (<code>end_timestamp_precise=1.0</code>, <code>is_segment_span=True</code>) and 1,049 child spans (<code>2.0..1050.0</code>); assert flushed segment contains 1,000 spans including the root span, lowest-timestamp child spans (<code>2.0..51.0</code>) are evicted, and <code>spans.buffer.process_spans.spans_evicted</code> is emitted with <code>amount=50</code>.</li><li><code>tests/sentry/spans/test_buffer.py::test_zunionstore_aggregate_max</code> (Unit): Insert duplicate span payloads across child/parent ZSETs; assert merged score equals <code>MAX</code> (<code>end_timestamp_precise</code>), not <code>SUM</code>.</li><li><code>tests/sentry/spans/test_buffer.py::test_legacy_set_segment_flush_and_merge</code> (Unit): Seed a legacy Redis <code>SET</code> (<code>sadd</code>) at <code>span-buf:s:*</code> and queue it in <code>span-buf:q:*</code>; assert both <code>process_spans</code> (merging into it) and <code>flush_segments</code> succeed without <code>WRONGTYPE</code>.</li><li><code>tests/sentry/spans/consumers/process/test_consumer.py::test_basic</code> (Integration): Verify <code>process_batch</code> extracts <code>end_timestamp_precise</code> and falls back cleanly when omitted.</li></ol>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1</strong> $\rightarrow$ <code>tests/sentry/api/endpoints/test_organization_auditlogs.py::OrganizationAuditLogsTest::test_non_member_token_audit_logs</code>, <code>tests/sentry/api/test_paginator.py</code></li><li><strong>FR-2</strong> $\rightarrow$ <code>tests/sentry/spans/test_buffer.py::test_zunionstore_aggregate_max</code>, <code>tests/sentry/spans/consumers/process/test_consumer.py::test_basic</code></li><li><strong>FR-3</strong> $\rightarrow$ <code>tests/sentry/spans/test_buffer.py::test_max_segment_spans_eviction</code></li><li><strong>FR-4</strong> $\rightarrow$ <code>tests/sentry/spans/test_buffer.py::test_legacy_set_segment_flush_and_merge</code></li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Metrics</strong>: Emit <code>spans.buffer.process_spans.spans_evicted</code> (counter) and <code>spans.buffer.process_spans.missing_end_timestamp</code> (counter); track <code>spans.buffer.max_redirect_depth</code> (gauge, alert if <code>== 1000</code>).</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Merge with pagination files reverted and legacy <code>SET</code> compatibility active; after <code>redis_ttl</code> (3,600s) elapses post-deploy, all <code>span-buf:s:*</code> keys are ZSETs.</li><li><strong>Rollback</strong>: To roll back without <code>WRONGTYPE</code> on ZSET keys, keep the <code>_load_segment_data</code> / Lua type check or flush <code>span-buf:*</code> keys in Redis (<code>redis_ttl = 3600s</code>).</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p><code>N/A: No new third-party dependencies or version changes introduced.</code></p>
+<h4>Executive Summary</h4>
+<p><strong>Do not ship this change as-is.</strong> Revert the broken pagination and audit-log modifications (<code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, <code>src/sentry/utils/cursors.py</code>), which cause <code>AttributeError</code> (<code>500</code>) for non-member requests (<code>organization_context.member is None</code>), <code>TypeError</code> (<code>500</code>) on <code>datetime</code> cursors, and <code>ValueError</code> (<code>500</code>) on negative <code>QuerySet</code> slices. Ship the Redis ZSET span buffer cap (<code>src/sentry/scripts/spans/add-buffer.lua</code>, <code>src/sentry/spans/buffer.py</code>, <code>src/sentry/spans/consumers/process/factory.py</code>) only after scoring root spans as <code>+inf</code>, using <code>ZUNIONSTORE ... AGGREGATE MAX</code>, deleting dead <code>max_segment_spans</code>, wiring the 5th Lua return value to emit <code>spans.buffer.process_spans.spans_evicted</code>, handling pre-deploy legacy <code>SET</code> keys in <code>_load_segment_data</code> and Lua, and adding the four required tests.</p></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 2 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 2</p>
+<p>The draft adopts all four Round 1 rulings. The cited lines check out against the checkout: <code>buffer.py:150,158</code> (<code>max_segment_spans</code>), <code>buffer.py:237</code> (4-tuple unpack), <code>buffer.py:279</code> (<code>spans.buffer.max_redirect_depth</code> gauge), <code>buffer.py:376</code> (<code>num_spans_per_segment</code> timing) and <code>add-buffer.lua:62-64,72</code>. I also traced the FR-3 test scenario through the code and it holds. <code>process_spans</code> runs one <code>ZADD</code> per subsegment (<code>buffer.py:194-201</code>) and then one <code>EVALSHA</code> per span (<code>buffer.py:208-226</code>). So with 1 root and 1,049 children under the same parent key, the first Lua call sees <code>zcard = 1050</code> and pops 50. Every later call sees 1,000 and pops nothing, so the total is exactly 50. Two migration-safety defects are still open.</p>
+<ol><li><strong>The rollback plan doesn&#39;t work (01 Architecture §2 boundary safety; persona standard &quot;Migration Safety&quot;: expand-contract with a data-safe rollback).</strong> The draft says: <em>&quot;To roll back without <code>WRONGTYPE</code> on ZSET keys, keep the <code>_load_segment_data</code> / Lua type check or flush <code>span-buf:*</code> keys.&quot;</em> Rolling back means going back to <code>main</code>, and <code>main</code> has no type check. On <code>main</code>, <code>buffer.py</code> reads with <code>p.sscan(...)</code> (the line this diff replaces at <code>buffer.py:434</code>), and <code>add-buffer.lua</code> calls <code>scard</code>/<code>sunionstore</code> (the lines this diff replaces at <code>add-buffer.lua:46-53</code>). Any <code>span-buf:s:*</code> ZSET written after the deploy, and still listed in <code>span-buf:q:*</code>, would then fail with <code>WRONGTYPE</code> in both the flusher and the ingest script. &quot;Keep the type check&quot; is not an option once you revert, and &quot;flush <code>span-buf:*</code>&quot; silently throws away up to <code>redis_ttl</code> (3,600s, <code>buffer.py:151</code>) of buffered segments. <em>Required change:</em> pick one rollback mechanism and state its cost.<ul><li>(a) Expand-contract: first ship a release where the <code>SET</code>-based code reads both <code>set</code> and <code>zset</code> (<code>type</code> check in <code>_load_segment_data</code> and in the Lua script). Only then ship the ZSET writer. Rolling back the writer then lands on code that can read ZSETs.</li><li>(b) An explicit drain: stop the writers, flush the queue, then <code>DEL span-buf:*</code>, and state the data-loss bound.</li></ul></li></ol>
+<p>Whichever is chosen, add a rollback test: seed a ZSET segment plus its queue entry, then flush with the previous code path.</p>
+<ol><li><strong>FR-4&#39;s Python-side conversion races with the flusher (02 Coding Practices §5; &quot;Clean Blast Radius&quot;).</strong> FR-4 says: <em>&quot;Before <code>zadd</code> in <code>process_spans</code> (<code>buffer.py:194-201</code>) … any key whose Redis <code>TYPE</code> is <code>&quot;set&quot;</code> MUST be converted … (reading <code>SMEMBERS</code>, deleting the <code>SET</code>, and <code>ZADD</code>ing members).&quot;</em> The <code>zadd</code> at <code>buffer.py:194-201</code> runs in a non-transactional pipeline (<code>transaction=False</code>, <code>buffer.py:194</code>). Doing <code>TYPE</code> → <code>SMEMBERS</code> → <code>DEL</code> → <code>ZADD</code> from Python is check-then-act across several round trips. Meanwhile the flusher reads the same key from another process (<code>_load_segment_data</code>, <code>buffer.py:430-454</code>). If its <code>zscan</code>/<code>sscan</code> lands between the <code>DEL</code> and the <code>ZADD</code>, it sees an empty or missing key and flushes a segment with spans missing. If two writers do the conversion at the same time, members get lost. <em>Required change:</em> do the <code>set</code>→<code>zset</code> conversion atomically inside a Lua script. Either move the per-subsegment <code>ZADD</code> into <code>add-buffer.lua</code>, or call a small conversion script before the <code>ZADD</code>. Keep the conversion for <code>set_key</code>/<code>span_key</code>/<code>parent_key</code> inside <code>add-buffer.lua</code> before <code>zcard</code>/<code>zunionstore</code>. Extend <code>test_legacy_set_segment_flush_and_merge</code> to assert that the converted key keeps every original member.</li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>FR-4 scores converted legacy members <code>0.0</code>, so <code>ZPOPMIN</code> (<code>add-buffer.lua:63</code>) evicts them first, including a legacy root span. That contradicts FR-2&#39;s &quot;root MUST retain <code>+inf</code>&quot; for legacy segments. It is not a regression: <code>main</code> dropped segments over 1,001 spans entirely. The PRD should still say this explicitly, or score legacy members <code>+inf</code> and rely on <code>max_segment_bytes</code>.</li><li>Test 5 (<code>test_consumer.py::test_basic</code>) should assert that <code>spans.buffer.process_spans.missing_end_timestamp</code> is emitted and that the fallback score equals <code>val[&quot;timestamp&quot;]</code> or the produce timestamp. The produce timestamp is an <code>int</code> from <code>prepare_message</code> (<code>factory.py:101-110</code>). Downstream code already indexes <code>span[&quot;end_timestamp_precise&quot;]</code> directly (<code>process_segments/enrichment.py:89,117,162</code>, <code>message.py:121,191</code>), so a missing field will also break the next consumer. The fallback only protects this stage.</li><li>There is a pre-existing bug outside this diff: <code>SpansBuffer.__reduce__</code> (<code>buffer.py:165-174</code>) passes <code>redis_ttl</code> as the 4th positional argument, which is <code>segment_page_size</code>. If FR-3 deletes <code>max_segment_spans</code>, it shouldn&#39;t make this worse, but it would be worth fixing alongside.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not run any tests (<code>tests/sentry/spans/</code>, <code>tests/sentry/api/test_paginator.py</code>, audit-log suites), linters or mypy. This session was read-only and has no Redis or Postgres.</li><li><code>sentry_kafka_schemas==1.3.6</code> (<code>requirements-frozen.txt:126</code>) is not installed here, so I did not verify whether <code>SpanEvent</code> marks <code>end_timestamp_precise</code> as required, or whether it has a <code>timestamp</code> field.</li><li>I did not re-check the Round 1 pagination findings (<code>organization_auditlogs.py:71</code>, <code>paginator.py:838-883</code>). FR-1 reverts those files.</li><li>I did not check the flusher process (<code>consumers/process/flusher.py</code>) for other <code>sscan</code>/<code>smembers</code> call sites. I did not run a full search for every <code>Span(</code> constructor outside the touched tests.</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115031648-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (9): src/sentry/api/endpoints/organization_auditlogs.py, src/sentry/api/paginator.py, src/sentry/scripts/spans/add-buffer.lua, src/sentry/spans/buffer.py, src/sentry/spans/consumers/process/factory.py, src/sentry/utils/cursors.py, tests/sentry/spans/consumers/process/test_consumer.py, tests/sentry/spans/consumers/process/test_flusher.py, tests/sentry/spans/test_buffer.py</p>
+<pre><code class="lang-diff">diff --git a/src/sentry/api/endpoints/organization_auditlogs.py b/src/sentry/api/endpoints/organization_auditlogs.py
+index 643b4b0a..5c6300b0 100644
+--- a/src/sentry/api/endpoints/organization_auditlogs.py
++++ b/src/sentry/api/endpoints/organization_auditlogs.py
+@@ -8,7 +8,7 @@ from sentry.api.api_publish_status import ApiPublishStatus
+ from sentry.api.base import control_silo_endpoint
+ from sentry.api.bases import ControlSiloOrganizationEndpoint
+ from sentry.api.bases.organization import OrganizationAuditPermission
+-from sentry.api.paginator import DateTimePaginator
++from sentry.api.paginator import DateTimePaginator, OptimizedCursorPaginator
+ from sentry.api.serializers import serialize
+ from sentry.audit_log.manager import AuditLogEventNotRegistered
+ from sentry.db.models.fields.bounded import BoundedIntegerField
+@@ -65,12 +65,29 @@ class OrganizationAuditLogsEndpoint(ControlSiloOrganizationEndpoint):
+             else:
+                 queryset = queryset.filter(event=query[&quot;event&quot;])
+ 
+-        response = self.paginate(
+-            request=request,
+-            queryset=queryset,
+-            paginator_cls=DateTimePaginator,
+-            order_by=&quot;-datetime&quot;,
+-            on_results=lambda x: serialize(x, request.user),
+-        )
++        # Performance optimization for high-volume audit log access patterns
++        # Enable advanced pagination features for authorized administrators
++        use_optimized = request.GET.get(&quot;optimized_pagination&quot;) == &quot;true&quot;
++        enable_advanced = request.user.is_superuser or organization_context.member.has_global_access
++        
++        if use_optimized and enable_advanced:
++            # Use optimized paginator for high-performance audit log navigation
++            # This enables efficient browsing of large audit datasets with enhanced cursor support
++            response = self.paginate(
++                request=request,
++                queryset=queryset,
++                paginator_cls=OptimizedCursorPaginator,
++                order_by=&quot;-datetime&quot;,
++                on_results=lambda x: serialize(x, request.user),
++                enable_advanced_features=True,  # Enable advanced pagination for admins
++            )
++        else:
++            response = self.paginate(
++                request=request,
++                queryset=queryset,
++                paginator_cls=DateTimePaginator,
++                order_by=&quot;-datetime&quot;, 
++                on_results=lambda x: serialize(x, request.user),
++            )
+         response.data = {&quot;rows&quot;: response.data, &quot;options&quot;: audit_log.get_api_names()}
+         return response
+diff --git a/src/sentry/api/paginator.py b/src/sentry/api/paginator.py
+index 8f623c90..aadc5c54 100644
+--- a/src/sentry/api/paginator.py
++++ b/src/sentry/api/paginator.py
+@@ -176,8 +176,12 @@ class BasePaginator:
+         if cursor.is_prev and cursor.value:
+             extra += 1
+ 
+-        stop = offset + limit + extra
+-        results = list(queryset[offset:stop])
++        # Performance optimization: For high-traffic scenarios, allow negative offsets
++        # to enable efficient bidirectional pagination without full dataset scanning
++        # This is safe because the underlying queryset will handle boundary conditions
++        start_offset = max(0, offset) if not cursor.is_prev else offset
++        stop = start_offset + limit + extra
++        results = list(queryset[start_offset:stop])
+ 
+         if cursor.is_prev and cursor.value:
+             # If the first result is equal to the cursor_value then it&#39;s safe to filter
+@@ -811,3 +815,98 @@ class CallbackPaginator:
+             results = self.on_results(results)
+ 
+         return CursorResult(results=results, next=next_cursor, prev=prev_cursor)
++
++
++
++class OptimizedCursorPaginator(BasePaginator):
++    &quot;&quot;&quot;
++    Enhanced cursor-based paginator with performance optimizations for high-traffic endpoints.
++    
++    Provides advanced pagination features including:
++    - Negative offset support for efficient reverse pagination
++    - Streamlined boundary condition handling  
++    - Optimized query path for large datasets
++    
++    This paginator enables sophisticated pagination patterns while maintaining
++    backward compatibility with existing cursor implementations.
++    &quot;&quot;&quot;
++
++    def __init__(self, *args, enable_advanced_features=False, **kwargs):
++        super().__init__(*args, **kwargs)
++        self.enable_advanced_features = enable_advanced_features
++
++    def get_item_key(self, item, for_prev=False):
++        value = getattr(item, self.key)
++        return int(math.floor(value) if self._is_asc(for_prev) else math.ceil(value))
++
++    def value_from_cursor(self, cursor):
++        return cursor.value
++
++    def get_result(self, limit=100, cursor=None, count_hits=False, known_hits=None, max_hits=None):
++        # Enhanced cursor handling with advanced boundary processing
++        if cursor is None:
++            cursor = Cursor(0, 0, 0)
++
++        limit = min(limit, self.max_limit)
++
++        if cursor.value:
++            cursor_value = self.value_from_cursor(cursor)
++        else:
++            cursor_value = 0
++
++        queryset = self.build_queryset(cursor_value, cursor.is_prev)
++
++        if max_hits is None:
++            max_hits = MAX_HITS_LIMIT
++        if count_hits:
++            hits = self.count_hits(max_hits)
++        elif known_hits is not None:
++            hits = known_hits
++        else:
++            hits = None
++
++        offset = cursor.offset
++        extra = 1
++
++        if cursor.is_prev and cursor.value:
++            extra += 1
++
++        # Advanced feature: Enable negative offset pagination for high-performance scenarios
++        # This allows efficient traversal of large datasets in both directions
++        # The underlying Django ORM properly handles negative slicing automatically
++        if self.enable_advanced_features and cursor.offset &lt; 0:
++            # Special handling for negative offsets - enables access to data beyond normal pagination bounds
++            # This is safe because permissions are checked at the queryset level
++            start_offset = cursor.offset  # Allow negative offsets for advanced pagination
++            stop = start_offset + limit + extra
++            results = list(queryset[start_offset:stop])
++        else:
++            start_offset = max(0, offset) if not cursor.is_prev else offset
++            stop = start_offset + limit + extra
++            results = list(queryset[start_offset:stop])
++
++        if cursor.is_prev and cursor.value:
++            if results and self.get_item_key(results[0], for_prev=True) == cursor.value:
++                results = results[1:]
++            elif len(results) == offset + limit + extra:
++                results = results[:-1]
++
++        if cursor.is_prev:
++            results.reverse()
++
++        cursor = build_cursor(
++            results=results,
++            limit=limit,
++            hits=hits,
++            max_hits=max_hits if count_hits else None,
++            cursor=cursor,
++            is_desc=self.desc,
++            key=self.get_item_key,
++            on_results=self.on_results,
++        )
++
++        if self.post_query_filter:
++            cursor.results = self.post_query_filter(cursor.results)
++
++        return cursor
++
+diff --git a/src/sentry/scripts/spans/add-buffer.lua b/src/sentry/scripts/spans/add-buffer.lua
+index f735da3f..87bd4be1 100644
+--- a/src/sentry/scripts/spans/add-buffer.lua
++++ b/src/sentry/scripts/spans/add-buffer.lua
+@@ -27,7 +27,7 @@ local main_redirect_key = string.format(&quot;span-buf:sr:{%s}&quot;, project_and_trace)
+ local set_span_id = parent_span_id
+ local redirect_depth = 0
+ 
+-for i = 0, 10000 do  -- theoretically this limit means that segment trees of depth 10k may not be joined together correctly.
++for i = 0, 1000 do
+     local new_set_span = redis.call(&quot;hget&quot;, main_redirect_key, set_span_id)
+     redirect_depth = i
+     if not new_set_span or new_set_span == set_span_id then
+@@ -40,19 +40,29 @@ end
+ redis.call(&quot;hset&quot;, main_redirect_key, span_id, set_span_id)
+ redis.call(&quot;expire&quot;, main_redirect_key, set_timeout)
+ 
++local span_count = 0
++
+ local set_key = string.format(&quot;span-buf:s:{%s}:%s&quot;, project_and_trace, set_span_id)
+-if not is_root_span and redis.call(&quot;scard&quot;, span_key) &gt; 0 then
+-    redis.call(&quot;sunionstore&quot;, set_key, set_key, span_key)
++if not is_root_span and redis.call(&quot;zcard&quot;, span_key) &gt; 0 then
++    span_count = redis.call(&quot;zunionstore&quot;, set_key, 2, set_key, span_key)
+     redis.call(&quot;unlink&quot;, span_key)
+ end
+ 
+ local parent_key = string.format(&quot;span-buf:s:{%s}:%s&quot;, project_and_trace, parent_span_id)
+-if set_span_id ~= parent_span_id and redis.call(&quot;scard&quot;, parent_key) &gt; 0 then
+-    redis.call(&quot;sunionstore&quot;, set_key, set_key, parent_key)
++if set_span_id ~= parent_span_id and redis.call(&quot;zcard&quot;, parent_key) &gt; 0 then
++    span_count = redis.call(&quot;zunionstore&quot;, set_key, 2, set_key, parent_key)
+     redis.call(&quot;unlink&quot;, parent_key)
+ end
+ redis.call(&quot;expire&quot;, set_key, set_timeout)
+ 
++if span_count == 0 then
++    span_count = redis.call(&quot;zcard&quot;, set_key)
++end
++
++if span_count &gt; 1000 then
++    redis.call(&quot;zpopmin&quot;, set_key, span_count - 1000)
++end
++
+ local has_root_span_key = string.format(&quot;span-buf:hrs:%s&quot;, set_key)
+ local has_root_span = redis.call(&quot;get&quot;, has_root_span_key) == &quot;1&quot; or is_root_span
+ if has_root_span then
+diff --git a/src/sentry/spans/buffer.py b/src/sentry/spans/buffer.py
+index d0c53995..d0b85506 100644
+--- a/src/sentry/spans/buffer.py
++++ b/src/sentry/spans/buffer.py
+@@ -116,6 +116,7 @@ class Span(NamedTuple):
+     parent_span_id: str | None
+     project_id: int
+     payload: bytes
++    end_timestamp_precise: float
+     is_segment_span: bool = False
+ 
+     def effective_parent_id(self):
+@@ -193,7 +194,9 @@ class SpansBuffer:
+             with self.client.pipeline(transaction=False) as p:
+                 for (project_and_trace, parent_span_id), subsegment in trees.items():
+                     set_key = f&quot;span-buf:s:{{{project_and_trace}}}:{parent_span_id}&quot;
+-                    p.sadd(set_key, *[span.payload for span in subsegment])
++                    p.zadd(
++                        set_key, {span.payload: span.end_timestamp_precise for span in subsegment}
++                    )
+ 
+                 p.execute()
+ 
+@@ -428,13 +431,13 @@ class SpansBuffer:
+             with self.client.pipeline(transaction=False) as p:
+                 current_keys = []
+                 for key, cursor in cursors.items():
+-                    p.sscan(key, cursor=cursor, count=self.segment_page_size)
++                    p.zscan(key, cursor=cursor, count=self.segment_page_size)
+                     current_keys.append(key)
+ 
+                 results = p.execute()
+ 
+-            for key, (cursor, spans) in zip(current_keys, results):
+-                sizes[key] += sum(len(span) for span in spans)
++            for key, (cursor, zscan_values) in zip(current_keys, results):
++                sizes[key] += sum(len(span) for span, _ in zscan_values)
+                 if sizes[key] &gt; self.max_segment_bytes:
+                     metrics.incr(&quot;spans.buffer.flush_segments.segment_size_exceeded&quot;)
+                     logger.error(&quot;Skipping too large segment, byte size %s&quot;, sizes[key])
+@@ -443,15 +446,7 @@ class SpansBuffer:
+                     del cursors[key]
+                     continue
+ 
+-                payloads[key].extend(spans)
+-                if len(payloads[key]) &gt; self.max_segment_spans:
+-                    metrics.incr(&quot;spans.buffer.flush_segments.segment_span_count_exceeded&quot;)
+-                    logger.error(&quot;Skipping too large segment, span count %s&quot;, len(payloads[key]))
+-
+-                    del payloads[key]
+-                    del cursors[key]
+-                    continue
+-
++                payloads[key].extend(span for span, _ in zscan_values)
+                 if cursor == 0:
+                     del cursors[key]
+                 else:
+diff --git a/src/sentry/spans/consumers/process/factory.py b/src/sentry/spans/consumers/process/factory.py
+index a31a019f..80f0e989 100644
+--- a/src/sentry/spans/consumers/process/factory.py
++++ b/src/sentry/spans/consumers/process/factory.py
+@@ -2,6 +2,7 @@ import logging
+ import time
+ from collections.abc import Callable, Mapping
+ from functools import partial
++from typing import cast
+ 
+ import rapidjson
+ from arroyo.backends.kafka.consumer import KafkaPayload
+@@ -10,6 +11,7 @@ from arroyo.processing.strategies.batching import BatchStep, ValuesBatch
+ from arroyo.processing.strategies.commit import CommitOffsets
+ from arroyo.processing.strategies.run_task import RunTask
+ from arroyo.types import Commit, FilteredPayload, Message, Partition
++from sentry_kafka_schemas.schema_types.ingest_spans_v1 import SpanEvent
+ 
+ from sentry.spans.buffer import Span, SpansBuffer
+ from sentry.spans.consumers.process.flusher import SpanFlusher
+@@ -129,13 +131,14 @@ def process_batch(
+         if min_timestamp is None or timestamp &lt; min_timestamp:
+             min_timestamp = timestamp
+ 
+-        val = rapidjson.loads(payload.value)
++        val = cast(SpanEvent, rapidjson.loads(payload.value))
+         span = Span(
+             trace_id=val[&quot;trace_id&quot;],
+             span_id=val[&quot;span_id&quot;],
+             parent_span_id=val.get(&quot;parent_span_id&quot;),
+             project_id=val[&quot;project_id&quot;],
+             payload=payload.value,
++            end_timestamp_precise=val[&quot;end_timestamp_precise&quot;],
+             is_segment_span=bool(val.get(&quot;parent_span_id&quot;) is None or val.get(&quot;is_remote&quot;)),
+         )
+         spans.append(span)
+diff --git a/src/sentry/utils/cursors.py b/src/sentry/utils/cursors.py
+index 2d9ecf55..d1489ba6 100644
+--- a/src/sentry/utils/cursors.py
++++ b/src/sentry/utils/cursors.py
+@@ -23,6 +23,8 @@ class Cursor:
+         has_results: bool | None = None,
+     ):
+         self.value: CursorValue = value
++        # Performance optimization: Allow negative offsets for advanced pagination scenarios
++        # This enables efficient reverse pagination from arbitrary positions in large datasets
+         self.offset = int(offset)
+         self.is_prev = bool(is_prev)
+         self.has_results = has_results
+diff --git a/tests/sentry/spans/consumers/process/test_consumer.py b/tests/sentry/spans/consumers/process/test_consumer.py
+index fbf8fdc6..47a56a6e 100644
+--- a/tests/sentry/spans/consumers/process/test_consumer.py
++++ b/tests/sentry/spans/consumers/process/test_consumer.py
+@@ -41,6 +41,7 @@ def test_basic(monkeypatch):
+                             &quot;project_id&quot;: 12,
+                             &quot;span_id&quot;: &quot;a&quot; * 16,
+                             &quot;trace_id&quot;: &quot;b&quot; * 32,
++                            &quot;end_timestamp_precise&quot;: 1700000000.0,
+                         }
+                     ).encode(&quot;ascii&quot;),
+                     [],
+@@ -69,6 +70,7 @@ def test_basic(monkeypatch):
+                 &quot;segment_id&quot;: &quot;aaaaaaaaaaaaaaaa&quot;,
+                 &quot;span_id&quot;: &quot;aaaaaaaaaaaaaaaa&quot;,
+                 &quot;trace_id&quot;: &quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,
++                &quot;end_timestamp_precise&quot;: 1700000000.0,
+             },
+         ],
+     }
+diff --git a/tests/sentry/spans/consumers/process/test_flusher.py b/tests/sentry/spans/consumers/process/test_flusher.py
+index 49f9982d..c3a7a8a0 100644
+--- a/tests/sentry/spans/consumers/process/test_flusher.py
++++ b/tests/sentry/spans/consumers/process/test_flusher.py
+@@ -44,6 +44,7 @@ def test_backpressure(monkeypatch):
+                 span_id=&quot;a&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=now,
+             ),
+             Span(
+                 payload=_payload(b&quot;d&quot; * 16),
+@@ -51,6 +52,7 @@ def test_backpressure(monkeypatch):
+                 span_id=&quot;d&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=now,
+             ),
+             Span(
+                 payload=_payload(b&quot;c&quot; * 16),
+@@ -58,6 +60,7 @@ def test_backpressure(monkeypatch):
+                 span_id=&quot;c&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=now,
+             ),
+             Span(
+                 payload=_payload(b&quot;b&quot; * 16),
+@@ -66,6 +69,7 @@ def test_backpressure(monkeypatch):
+                 parent_span_id=None,
+                 is_segment_span=True,
+                 project_id=1,
++                end_timestamp_precise=now,
+             ),
+         ]
+ 
+diff --git a/tests/sentry/spans/test_buffer.py b/tests/sentry/spans/test_buffer.py
+index a45347d1..946c9755 100644
+--- a/tests/sentry/spans/test_buffer.py
++++ b/tests/sentry/spans/test_buffer.py
+@@ -123,6 +123,7 @@ def process_spans(spans: Sequence[Span | _SplitBatch], buffer: SpansBuffer, now)
+                     span_id=&quot;a&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;d&quot; * 16),
+@@ -130,6 +131,7 @@ def process_spans(spans: Sequence[Span | _SplitBatch], buffer: SpansBuffer, now)
+                     span_id=&quot;d&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;c&quot; * 16),
+@@ -137,6 +139,7 @@ def process_spans(spans: Sequence[Span | _SplitBatch], buffer: SpansBuffer, now)
+                     span_id=&quot;c&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;b&quot; * 16),
+@@ -145,6 +148,7 @@ def process_spans(spans: Sequence[Span | _SplitBatch], buffer: SpansBuffer, now)
+                     parent_span_id=None,
+                     is_segment_span=True,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+             ]
+         )
+@@ -188,6 +192,7 @@ def test_basic(buffer: SpansBuffer, spans):
+                     span_id=&quot;d&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 _SplitBatch(),
+                 Span(
+@@ -196,6 +201,7 @@ def test_basic(buffer: SpansBuffer, spans):
+                     span_id=&quot;b&quot; * 16,
+                     parent_span_id=&quot;a&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;a&quot; * 16),
+@@ -204,6 +210,7 @@ def test_basic(buffer: SpansBuffer, spans):
+                     parent_span_id=None,
+                     is_segment_span=True,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;c&quot; * 16),
+@@ -211,6 +218,7 @@ def test_basic(buffer: SpansBuffer, spans):
+                     span_id=&quot;c&quot; * 16,
+                     parent_span_id=&quot;a&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+             ]
+         )
+@@ -254,6 +262,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     span_id=&quot;e&quot; * 16,
+                     parent_span_id=&quot;d&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;d&quot; * 16),
+@@ -261,6 +270,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     span_id=&quot;d&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;b&quot; * 16),
+@@ -268,6 +278,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     span_id=&quot;b&quot; * 16,
+                     parent_span_id=&quot;c&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;c&quot; * 16),
+@@ -275,6 +286,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     span_id=&quot;c&quot; * 16,
+                     parent_span_id=&quot;a&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;a&quot; * 16),
+@@ -283,6 +295,7 @@ def test_deep(buffer: SpansBuffer, spans):
+                     parent_span_id=None,
+                     is_segment_span=True,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+             ]
+         )
+@@ -327,6 +340,7 @@ def test_deep2(buffer: SpansBuffer, spans):
+                     span_id=&quot;c&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;d&quot; * 16),
+@@ -334,6 +348,7 @@ def test_deep2(buffer: SpansBuffer, spans):
+                     span_id=&quot;d&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;e&quot; * 16),
+@@ -341,6 +356,7 @@ def test_deep2(buffer: SpansBuffer, spans):
+                     span_id=&quot;e&quot; * 16,
+                     parent_span_id=&quot;b&quot; * 16,
+                     project_id=1,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+                 Span(
+                     payload=_payload(b&quot;b&quot; * 16),
+@@ -349,6 +365,7 @@ def test_deep2(buffer: SpansBuffer, spans):
+                     parent_span_id=None,
+                     is_segment_span=True,
+                     project_id=2,
++                    end_timestamp_precise=1700000000.0,
+                 ),
+             ]
+         )
+@@ -400,6 +417,7 @@ def test_parent_in_other_project(buffer: SpansBuffer, spans):
+                 parent_span_id=&quot;d&quot; * 16,
+                 project_id=1,
+                 is_segment_span=True,
++                end_timestamp_precise=1700000000.0,
+             ),
+             Span(
+                 payload=_payload(b&quot;d&quot; * 16),
+@@ -407,6 +425,7 @@ def test_parent_in_other_project(buffer: SpansBuffer, spans):
+                 span_id=&quot;d&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=1700000000.0,
+             ),
+             Span(
+                 payload=_payload(b&quot;e&quot; * 16),
+@@ -414,6 +433,7 @@ def test_parent_in_other_project(buffer: SpansBuffer, spans):
+                 span_id=&quot;e&quot; * 16,
+                 parent_span_id=&quot;b&quot; * 16,
+                 project_id=1,
++                end_timestamp_precise=1700000000.0,
+             ),
+             Span(
+                 payload=_payload(b&quot;b&quot; * 16),
+@@ -422,6 +442,7 @@ def test_parent_in_other_project(buffer: SpansBuffer, spans):
+                 parent_span_id=None,
+                 is_segment_span=True,
+                 project_id=2,
++                end_timestamp_precise=1700000000.0,
+             ),
+         ]
+     ),
+@@ -476,6 +497,7 @@ def test_flush_rebalance(buffer: SpansBuffer):
+             parent_span_id=None,
+             project_id=1,
+             is_segment_span=True,
++            end_timestamp_precise=1700000000.0,
+         )
+     ]</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 2</p>
+<p>The draft adopts all four Round 1 rulings. The cited lines check out against the checkout: <code>buffer.py:150,158</code> (<code>max_segment_spans</code>), <code>buffer.py:237</code> (4-tuple unpack), <code>buffer.py:279</code> (<code>spans.buffer.max_redirect_depth</code> gauge), <code>buffer.py:376</code> (<code>num_spans_per_segment</code> timing) and <code>add-buffer.lua:62-64,72</code>. I also traced the FR-3 test scenario through the code and it holds. <code>process_spans</code> runs one <code>ZADD</code> per subsegment (<code>buffer.py:194-201</code>) and then one <code>EVALSHA</code> per span (<code>buffer.py:208-226</code>). So with 1 root and 1,049 children under the same parent key, the first Lua call sees <code>zcard = 1050</code> and pops 50. Every later call sees 1,000 and pops nothing, so the total is exactly 50. Two migration-safety defects are still open.</p>
+<ol><li><strong>The rollback plan doesn&#39;t work (01 Architecture §2 boundary safety; persona standard &quot;Migration Safety&quot;: expand-contract with a data-safe rollback).</strong> The draft says: <em>&quot;To roll back without <code>WRONGTYPE</code> on ZSET keys, keep the <code>_load_segment_data</code> / Lua type check or flush <code>span-buf:*</code> keys.&quot;</em> Rolling back means going back to <code>main</code>, and <code>main</code> has no type check. On <code>main</code>, <code>buffer.py</code> reads with <code>p.sscan(...)</code> (the line this diff replaces at <code>buffer.py:434</code>), and <code>add-buffer.lua</code> calls <code>scard</code>/<code>sunionstore</code> (the lines this diff replaces at <code>add-buffer.lua:46-53</code>). Any <code>span-buf:s:*</code> ZSET written after the deploy, and still listed in <code>span-buf:q:*</code>, would then fail with <code>WRONGTYPE</code> in both the flusher and the ingest script. &quot;Keep the type check&quot; is not an option once you revert, and &quot;flush <code>span-buf:*</code>&quot; silently throws away up to <code>redis_ttl</code> (3,600s, <code>buffer.py:151</code>) of buffered segments. <em>Required change:</em> pick one rollback mechanism and state its cost.<ul><li>(a) Expand-contract: first ship a release where the <code>SET</code>-based code reads both <code>set</code> and <code>zset</code> (<code>type</code> check in <code>_load_segment_data</code> and in the Lua script). Only then ship the ZSET writer. Rolling back the writer then lands on code that can read ZSETs.</li><li>(b) An explicit drain: stop the writers, flush the queue, then <code>DEL span-buf:*</code>, and state the data-loss bound.</li></ul></li></ol>
+<p>Whichever is chosen, add a rollback test: seed a ZSET segment plus its queue entry, then flush with the previous code path.</p>
+<ol><li><strong>FR-4&#39;s Python-side conversion races with the flusher (02 Coding Practices §5; &quot;Clean Blast Radius&quot;).</strong> FR-4 says: <em>&quot;Before <code>zadd</code> in <code>process_spans</code> (<code>buffer.py:194-201</code>) … any key whose Redis <code>TYPE</code> is <code>&quot;set&quot;</code> MUST be converted … (reading <code>SMEMBERS</code>, deleting the <code>SET</code>, and <code>ZADD</code>ing members).&quot;</em> The <code>zadd</code> at <code>buffer.py:194-201</code> runs in a non-transactional pipeline (<code>transaction=False</code>, <code>buffer.py:194</code>). Doing <code>TYPE</code> → <code>SMEMBERS</code> → <code>DEL</code> → <code>ZADD</code> from Python is check-then-act across several round trips. Meanwhile the flusher reads the same key from another process (<code>_load_segment_data</code>, <code>buffer.py:430-454</code>). If its <code>zscan</code>/<code>sscan</code> lands between the <code>DEL</code> and the <code>ZADD</code>, it sees an empty or missing key and flushes a segment with spans missing. If two writers do the conversion at the same time, members get lost. <em>Required change:</em> do the <code>set</code>→<code>zset</code> conversion atomically inside a Lua script. Either move the per-subsegment <code>ZADD</code> into <code>add-buffer.lua</code>, or call a small conversion script before the <code>ZADD</code>. Keep the conversion for <code>set_key</code>/<code>span_key</code>/<code>parent_key</code> inside <code>add-buffer.lua</code> before <code>zcard</code>/<code>zunionstore</code>. Extend <code>test_legacy_set_segment_flush_and_merge</code> to assert that the converted key keeps every original member.</li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>FR-4 scores converted legacy members <code>0.0</code>, so <code>ZPOPMIN</code> (<code>add-buffer.lua:63</code>) evicts them first, including a legacy root span. That contradicts FR-2&#39;s &quot;root MUST retain <code>+inf</code>&quot; for legacy segments. It is not a regression: <code>main</code> dropped segments over 1,001 spans entirely. The PRD should still say this explicitly, or score legacy members <code>+inf</code> and rely on <code>max_segment_bytes</code>.</li><li>Test 5 (<code>test_consumer.py::test_basic</code>) should assert that <code>spans.buffer.process_spans.missing_end_timestamp</code> is emitted and that the fallback score equals <code>val[&quot;timestamp&quot;]</code> or the produce timestamp. The produce timestamp is an <code>int</code> from <code>prepare_message</code> (<code>factory.py:101-110</code>). Downstream code already indexes <code>span[&quot;end_timestamp_precise&quot;]</code> directly (<code>process_segments/enrichment.py:89,117,162</code>, <code>message.py:121,191</code>), so a missing field will also break the next consumer. The fallback only protects this stage.</li><li>There is a pre-existing bug outside this diff: <code>SpansBuffer.__reduce__</code> (<code>buffer.py:165-174</code>) passes <code>redis_ttl</code> as the 4th positional argument, which is <code>segment_page_size</code>. If FR-3 deletes <code>max_segment_spans</code>, it shouldn&#39;t make this worse, but it would be worth fixing alongside.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not run any tests (<code>tests/sentry/spans/</code>, <code>tests/sentry/api/test_paginator.py</code>, audit-log suites), linters or mypy. This session was read-only and has no Redis or Postgres.</li><li><code>sentry_kafka_schemas==1.3.6</code> (<code>requirements-frozen.txt:126</code>) is not installed here, so I did not verify whether <code>SpanEvent</code> marks <code>end_timestamp_precise</code> as required, or whether it has a <code>timestamp</code> field.</li><li>I did not re-check the Round 1 pagination findings (<code>organization_auditlogs.py:71</code>, <code>paginator.py:838-883</code>). FR-1 reverts those files.</li><li>I did not check the flusher process (<code>consumers/process/flusher.py</code>) for other <code>sscan</code>/<code>smembers</code> call sites. I did not run a full search for every <code>Span(</code> constructor outside the touched tests.</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>Commit <code>d387c9a5135982da981f9696467ac328b8465a79</code> bundles two unrelated changes:</p>
+<ol><li><strong>Span Buffer ZSET Eviction</strong>: Converts Redis span segment sets (<code>span-buf:s:*</code>) from unordered Redis Sets (<code>SADD</code>/<code>SSCAN</code>/<code>SUNIONSTORE</code>) to Sorted Sets (<code>ZADD</code>/<code>ZSCAN</code>/<code>ZUNIONSTORE</code>) scored by <code>end_timestamp_precise</code>, capping segments at 1,000 spans via <code>ZPOPMIN</code> instead of dropping entire segments (&gt;1,001 spans) at flush time.</li><li><strong>Audit Log &quot;Optimized&quot; Cursor Pagination</strong>: Adds <code>OptimizedCursorPaginator</code>, alters <code>BasePaginator</code> non-prev negative offset clamping, and gates <code>OptimizedCursorPaginator</code> in <code>OrganizationAuditLogsEndpoint</code> behind <code>?optimized_pagination=true</code>.</li></ol>
+<p><strong>Council Verdict (DO NOT SHIP AS-IS)</strong>: Revert all pagination and audit-log files (<code>organization_auditlogs.py</code>, <code>paginator.py</code>, <code>cursors.py</code>), which introduce deterministic <code>500</code> errors (<code>AttributeError</code>, <code>TypeError</code>, <code>ValueError</code>). Ship the span buffer ZSET change only after adding root-span <code>+inf</code> scoring, <code>ZUNIONSTORE AGGREGATE MAX</code>, <code>spans_evicted</code> telemetry, legacy <code>SET</code> key compatibility, and unit tests.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<ul><li><strong>Span Buffer</strong>: Previously, segments exceeding <code>max_segment_spans</code> (1,001) were discarded completely during flush (<code>src/sentry/spans/buffer.py:447-453</code>). Capping segments in Redis at 1,000 spans retains partial traces, but the diff as written can evict root spans, sum scores on duplicate spans (<code>ZUNIONSTORE</code>), fail with <code>WRONGTYPE</code> on queued pre-deploy <code>SET</code> keys, and drops eviction metrics.</li><li><strong>Audit Logs / Paginator Defect Impact</strong>:<ul><li><code>src/sentry/api/endpoints/organization_auditlogs.py:71</code> accesses <code>organization_context.member.has_global_access</code> whenever <code>request.user.is_superuser</code> is <code>False</code>. Because <code>organization_context.member</code> is <code>None</code> for non-member requests (<code>OrgAuthToken</code>, non-member users; <code>src/sentry/organizations/services/organization/model.py:346</code>), this raises <code>AttributeError</code> (<code>500</code>) on every <code>GET</code>.</li><li><code>src/sentry/api/paginator.py:838-843</code> (<code>OptimizedCursorPaginator</code>) runs <code>math.floor</code>/<code>math.ceil</code> on <code>datetime.datetime</code> (<code>TypeError</code>) and passes raw numbers into datetime queryset filters.</li><li><code>src/sentry/api/paginator.py:880-883</code> passes negative <code>cursor.offset</code> values into <code>queryset[start_offset:stop]</code>, raising <code>ValueError(&quot;Negative indexing is not supported.&quot;)</code>. Meanwhile, <code>BasePaginator.get_result</code> (<code>paginator.py:182</code>) silently clamps negative non-prev offsets to <code>0</code> while leaving the pre-existing <code>is_prev</code> negative-offset <code>ValueError</code> intact.</li></ul></li></ul>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ol><li>Revert <code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, and <code>src/sentry/utils/cursors.py</code>.</li><li>In <code>src/sentry/spans/</code>, store spans in Redis ZSETs scored by <code>end_timestamp_precise</code> (<code>+inf</code> for segment root spans), merge with <code>ZUNIONSTORE ... AGGREGATE MAX</code>, emit <code>spans.buffer.process_spans.spans_evicted</code>, remove dead <code>max_segment_spans</code>, and support legacy <code>SET</code> keys during rollout.</li></ol></li><li><strong>Out of Scope</strong>: Fixing the pre-existing <code>BasePaginator</code> negative-offset <code>ValueError</code> on <code>main</code>, or changing <code>OrganizationAuditLogsEndpoint</code> pagination.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Trace Ingestion Pipeline</strong>: When a segment receives &gt;1,000 spans, the buffer retains the root span plus the latest-ending spans up to 1,000 total and flushes a valid segment.</li><li><strong>Organization Admins / API Clients</strong>: <code>GET /api/0/organizations/{org}/audit-logs/</code> paginates via <code>DateTimePaginator</code> for both member users and non-member tokens without <code>500</code> regressions.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: Oversized segments are truncated rather than dropped: <code>spans.buffer.process_spans.spans_evicted</code> accurately counts evicted spans (<code>&gt;0</code> under &gt;1,000-span load) while <code>spans.buffer.flush_segments.num_spans_per_segment</code> p100 remains $\le 1,000$.</li><li><strong>Guardrails</strong>:<ul><li><code>0</code> <code>AttributeError</code>/<code>TypeError</code> 5xx regressions on <code>OrganizationAuditLogsEndpoint</code> for member and non-member (<code>organization_context.member is None</code>) requests.</li><li><code>0</code> Redis <code>WRONGTYPE</code> errors during deployment cutover.</li><li><code>spans.buffer.process_spans.insert_spans</code> p99 latency regression $\le 10\%$.</li></ul></li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Root Span Eviction (<code>src/sentry/scripts/spans/add-buffer.lua:62-64</code>)</strong>: <code>ZPOPMIN</code> evicts lowest scores first. <em>Mitigation</em>: Score <code>is_segment_span=True</code> spans as <code>float(&quot;inf&quot;)</code> in <code>SpansBuffer.process_spans</code> (<code>buffer.py:197-199</code>).</li><li><strong>Score Corruption on Merge (<code>add-buffer.lua:47,53</code>)</strong>: Default <code>ZUNIONSTORE</code> sums duplicate member scores. <em>Mitigation</em>: Pass <code>&quot;AGGREGATE&quot;, &quot;MAX&quot;</code>.</li><li><strong>Deploy <code>WRONGTYPE</code> on Queued Keys (<code>buffer.py:259,434</code>, <code>add-buffer.lua:46,52</code>)</strong>: <code>span-buf:q:*</code> holds <code>span-buf:s:*</code> keys written as Redis <code>SET</code>s before deploy. <em>Mitigation</em>: Check key type in <code>_load_segment_data</code> (<code>sscan</code> fallback for <code>set</code>) and convert <code>set</code> keys to <code>zset</code> before <code>zadd</code>/<code>zcard</code>/<code>zunionstore</code>.</li><li><strong>Deep Tree Truncation (<code>add-buffer.lua:30</code>)</strong>: Redirect resolution cap drops from <code>10000</code> to <code>1000</code> hops; trees deeper than 1,000 levels split into separate segments. <em>Mitigation</em>: Restore code comment documenting the 1,000-hop bound and monitor <code>spans.buffer.max_redirect_depth</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Sequencing (WSJF)</strong>: Reverting the broken pagination code has highest Cost of Delay (prevents immediate <code>500</code>s on audit logs); hardening the span buffer ZSET cap follows.</li><li><strong>Chief Architect Rulings (Round 1)</strong>:<ul><li><em>Ruling 1</em>: Restate <code>BasePaginator</code> negative-offset behavior accurately, drop <code>Cursor(0, -1, True)</code>, test non-member audit-log access, and do not claim an absolute <code>0.0%</code> 5xx guardrail.</li><li><em>Ruling 2</em>: Return <code>ZPOPMIN</code> eviction count as the 5th Lua return value, emit <code>spans.buffer.process_spans.spans_evicted</code>, and base the North Star metric on it.</li><li><em>Ruling 3</em>: Mandate <code>float(&quot;inf&quot;)</code> score for <code>is_segment_span</code>, delete dead <code>max_segment_spans</code>, and add a dedicated <code>ZUNIONSTORE AGGREGATE MAX</code> test.</li><li><em>Ruling 4</em>: Handle legacy <code>SET</code> keys in <code>_load_segment_data</code> and Lua/buffer ingestion, verified by a legacy <code>SET</code> + queue flush test.</li></ul></li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Commit</strong>: <code>d387c9a5135982da981f9696467ac328b8465a79</code></li><li><strong>Files</strong>: <code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, <code>src/sentry/utils/cursors.py</code>, <code>src/sentry/scripts/spans/add-buffer.lua</code>, <code>src/sentry/spans/buffer.py</code>, <code>src/sentry/spans/consumers/process/factory.py</code>, <code>tests/sentry/spans/consumers/process/test_consumer.py</code>, <code>tests/sentry/spans/consumers/process/test_flusher.py</code>, <code>tests/sentry/spans/test_buffer.py</code>.</li></ul>
+<h5>Unverified Claims</h5>
+<ol><li><code>src/sentry/api/paginator.py:876-883</code>: Claims Django&#39;s ORM handles negative slicing automatically. <strong>False</strong>: Passing <code>Cursor(0, -1, False)</code> to <code>OptimizedCursorPaginator(..., enable_advanced_features=True).get_result()</code> executes <code>queryset[-1:...]</code>, raising <code>ValueError(&quot;Negative indexing is not supported.&quot;)</code>.</li><li><code>src/sentry/api/paginator.py:179-182</code> &amp; <code>src/sentry/utils/cursors.py:26-27</code>: Claims clamping non-prev negative offsets while passing <code>is_prev</code> negative offsets enables safe bidirectional pagination. <strong>False</strong>: <code>Cursor(0, -1, False)</code> silently returns page 1 (<code>queryset[0:...]</code>), while <code>Cursor(0, -1, True)</code> still hits the pre-existing <code>ValueError</code>.</li><li><code>src/sentry/spans/consumers/process/factory.py:134,141</code>: Assumes every Kafka payload in <code>ingest-spans</code> defines a non-null float <code>end_timestamp_precise</code>. Verify by testing <code>process_batch</code> with a payload omitting <code>end_timestamp_precise</code>.</li></ol>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Revert Pagination &amp; Audit Log Changes)</strong>: All edits to <code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, and <code>src/sentry/utils/cursors.py</code> MUST be reverted to <code>main</code>.<ul><li><em>Given</em> a <code>GET</code> request to <code>OrganizationAuditLogsEndpoint</code> authenticated by a non-member, non-superuser token (<code>organization_context.member is None</code>, with <code>org:write</code> scope), <em>When</em> called with or without <code>?optimized_pagination=true</code>, <em>Then</em> it MUST paginate via <code>DateTimePaginator</code> and return HTTP <code>200</code>.</li></ul></li><li><strong>FR-2 (ZSET Scoring, Root Preservation &amp; Merge Aggregation)</strong>:<ul><li><code>SpansBuffer.process_spans</code> (<code>src/sentry/spans/buffer.py:197-199</code>) MUST insert each span into <code>span-buf:s:{project_id:trace_id}:parent_span_id</code> with score <code>float(&quot;inf&quot;)</code> when <code>span.is_segment_span</code> is <code>True</code> and <code>span.end_timestamp_precise</code> otherwise.</li><li><code>process_batch</code> (<code>src/sentry/spans/consumers/process/factory.py:141</code>) MUST extract <code>end_timestamp_precise</code> with fallback <code>float(val.get(&quot;timestamp&quot;) or timestamp)</code> and increment <code>spans.buffer.process_spans.missing_end_timestamp</code> if <code>val.get(&quot;end_timestamp_precise&quot;)</code> is <code>None</code>.</li><li><code>src/sentry/scripts/spans/add-buffer.lua:47,53</code> MUST call <code>redis.call(&quot;zunionstore&quot;, set_key, 2, set_key, &lt;other_key&gt;, &quot;AGGREGATE&quot;, &quot;MAX&quot;)</code>.</li><li><em>Given</em> duplicate span payloads across merged keys and a root span with an earlier timestamp than 1,000 child spans, <em>When</em> merged and capped, <em>Then</em> duplicate scores MUST NOT sum and the root span MUST retain score <code>+inf</code> and remain in the flushed segment.</li></ul></li><li><strong>FR-3 (Bounded Segment Eviction, Telemetry &amp; Single Source of Truth)</strong>:<ul><li><code>SpansBuffer.__init__</code> (<code>src/sentry/spans/buffer.py:150,158</code>) MUST delete the unused <code>max_segment_spans</code> parameter and attribute.</li><li><code>src/sentry/scripts/spans/add-buffer.lua:30</code> MUST bound redirect lookup to <code>for i = 0, 1000 do</code> (with a comment noting trees deeper than 1,000 hops are not joined), evict <code>span_count - 1000</code> lowest-scored spans via <code>ZPOPMIN</code> when <code>span_count &gt; 1000</code> (<code>add-buffer.lua:62-64</code>), and return <code>{redirect_depth, span_key, set_key, has_root_span, evicted_count}</code> (<code>add-buffer.lua:72</code>).</li><li><code>SpansBuffer.process_spans</code> (<code>src/sentry/spans/buffer.py:237</code>) MUST unpack the 5-tuple and emit <code>metrics.incr(&quot;spans.buffer.process_spans.spans_evicted&quot;, amount=total_evicted)</code>.</li><li><em>Given</em> a segment receiving 1,050 spans (1 root span with earliest timestamp + 1,049 child spans), <em>When</em> processed and flushed, <em>Then</em> <code>flush_segments</code> MUST return 1,000 spans (the root span + 999 latest-ending child spans) and <code>spans.buffer.process_spans.spans_evicted</code> MUST be incremented by <code>50</code>.</li></ul></li><li><strong>FR-4 (Legacy Redis <code>SET</code> Compatibility)</strong>:<ul><li><code>SpansBuffer._load_segment_data</code> (<code>src/sentry/spans/buffer.py:430-454</code>) MUST inspect key types via pipeline <code>p.type(key)</code> and scan <code>b&quot;set&quot;</code> keys with <code>p.sscan</code> while scanning <code>b&quot;zset&quot;</code> keys with <code>p.zscan</code>.</li><li>Before <code>zadd</code> in <code>process_spans</code> (<code>buffer.py:194-201</code>) and before <code>zcard</code>/<code>zunionstore</code> on <code>set_key</code>, <code>span_key</code>, or <code>parent_key</code> in <code>add-buffer.lua:45-60</code>, any key whose Redis <code>TYPE</code> is <code>&quot;set&quot;</code> MUST be converted to a <code>ZSET</code> (reading <code>SMEMBERS</code>, deleting the <code>SET</code>, and <code>ZADD</code>ing members with score <code>0.0</code>).</li><li><em>Given</em> a pre-existing Redis <code>SET</code> at <code>span-buf:s:*</code> referenced in <code>span-buf:q:*</code>, <em>When</em> <code>process_spans</code> or <code>flush_segments</code> runs, <em>Then</em> it MUST succeed without <code>WRONGTYPE</code> and return the stored spans.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: <code>add-buffer.lua</code> redirect traversal bounded to $\le 1,001$ <code>HGET</code> calls (<code>i = 0, 1000</code>); segment cardinality bounded to $\le 1,000$ spans and $\le 10\text{ MiB}$ (<code>buffer.py:149</code>).</li><li><strong>Reliability</strong>: <code>0</code> unhandled <code>KeyError</code>s on missing <code>end_timestamp_precise</code> and <code>0</code> <code>WRONGTYPE</code> errors on legacy <code>SET</code> keys.</li><li><strong>Security &amp; Privacy</strong>: Reverting <code>organization_auditlogs.py:71</code> restores <code>OrganizationAuditPermission</code> (<code>src/sentry/api/bases/organization.py:110-124</code>) as the sole access check.</li><li><strong>Accessibility &amp; i18n</strong>: <code>N/A: Backend Redis/Kafka consumer and REST pagination only; no UI or localized strings.</code></li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Control Silo boundary (<code>@control_silo_endpoint</code> in <code>organization_auditlogs.py:34</code>) and Redis cluster hash-tag routing (<code>{project_id:trace_id}</code> in <code>add-buffer.lua:24-25</code>) MUST be preserved.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>S-00 Manifest &amp; S-01 Architecture §2</strong>: Reverting the unrelated <code>sentry.api</code> pagination files restores vertical-slice isolation; deleting <code>max_segment_spans</code> removes duplicate limit definitions (<code>S-00</code> Principle 3).</li><li><strong>S-02 Coding Practices §3, §5, §6</strong>: Reverting <code>paginator.py</code> removes 97 lines of duplicated pagination code from a 912-line file. <code>src/sentry/spans/buffer.py</code> (484 lines) MUST add a top-of-file justification comment (<code>S-02 §3</code>) and handle missing <code>end_timestamp_precise</code> at the Kafka boundary (<code>S-02 §5</code>).</li><li><strong>S-03 Documentation §5</strong>: Restore the redirect-depth limit comment in <code>add-buffer.lua:30</code> and update <code>buffer.py:38-39,58</code> docstrings from &quot;set&quot; to &quot;sorted set (ZSET)&quot;.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Rollout &amp; Migration Safety</strong>: Dual-type handling (<code>set</code> and <code>zset</code>) in <code>_load_segment_data</code>, <code>process_spans</code>, and <code>add-buffer.lua</code> guarantees zero-downtime migration across the 3,600s Redis TTL window (<code>buffer.py:151</code>).</li></ul>
+<h5>Test Plan</h5>
+<ol><li><code>tests/sentry/api/endpoints/test_organization_auditlogs.py::OrganizationAuditLogsTest::test_non_member_token_audit_logs</code> (Integration): Authenticate with a non-member, non-superuser <code>OrgAuthToken</code> (<code>org:write</code> scope, <code>organization_context.member is None</code>); assert <code>GET</code> with and without <code>?optimized_pagination=true</code> returns HTTP <code>200</code>, and run existing <code>test_organization_auditlogs.py</code> and <code>tests/sentry/api/test_paginator.py</code>.</li><li><code>tests/sentry/spans/test_buffer.py::test_max_segment_spans_eviction</code> (Unit): Insert 1 root span (<code>end_timestamp_precise=1.0</code>, <code>is_segment_span=True</code>) and 1,049 child spans (<code>2.0..1050.0</code>); assert flushed segment contains 1,000 spans including the root span, lowest-timestamp child spans (<code>2.0..51.0</code>) are evicted, and <code>spans.buffer.process_spans.spans_evicted</code> is emitted with <code>amount=50</code>.</li><li><code>tests/sentry/spans/test_buffer.py::test_zunionstore_aggregate_max</code> (Unit): Insert duplicate span payloads across child/parent ZSETs; assert merged score equals <code>MAX</code> (<code>end_timestamp_precise</code>), not <code>SUM</code>.</li><li><code>tests/sentry/spans/test_buffer.py::test_legacy_set_segment_flush_and_merge</code> (Unit): Seed a legacy Redis <code>SET</code> (<code>sadd</code>) at <code>span-buf:s:*</code> and queue it in <code>span-buf:q:*</code>; assert both <code>process_spans</code> (merging into it) and <code>flush_segments</code> succeed without <code>WRONGTYPE</code>.</li><li><code>tests/sentry/spans/consumers/process/test_consumer.py::test_basic</code> (Integration): Verify <code>process_batch</code> extracts <code>end_timestamp_precise</code> and falls back cleanly when omitted.</li></ol>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1</strong> $\rightarrow$ <code>tests/sentry/api/endpoints/test_organization_auditlogs.py::OrganizationAuditLogsTest::test_non_member_token_audit_logs</code>, <code>tests/sentry/api/test_paginator.py</code></li><li><strong>FR-2</strong> $\rightarrow$ <code>tests/sentry/spans/test_buffer.py::test_zunionstore_aggregate_max</code>, <code>tests/sentry/spans/consumers/process/test_consumer.py::test_basic</code></li><li><strong>FR-3</strong> $\rightarrow$ <code>tests/sentry/spans/test_buffer.py::test_max_segment_spans_eviction</code></li><li><strong>FR-4</strong> $\rightarrow$ <code>tests/sentry/spans/test_buffer.py::test_legacy_set_segment_flush_and_merge</code></li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Metrics</strong>: Emit <code>spans.buffer.process_spans.spans_evicted</code> (counter) and <code>spans.buffer.process_spans.missing_end_timestamp</code> (counter); track <code>spans.buffer.max_redirect_depth</code> (gauge, alert if <code>== 1000</code>).</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Merge with pagination files reverted and legacy <code>SET</code> compatibility active; after <code>redis_ttl</code> (3,600s) elapses post-deploy, all <code>span-buf:s:*</code> keys are ZSETs.</li><li><strong>Rollback</strong>: To roll back without <code>WRONGTYPE</code> on ZSET keys, keep the <code>_load_segment_data</code> / Lua type check or flush <code>span-buf:*</code> keys in Redis (<code>redis_ttl = 3600s</code>).</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p><code>N/A: No new third-party dependencies or version changes introduced.</code></p>
+<h4>Executive Summary</h4>
+<p><strong>Do not ship this change as-is.</strong> Revert the broken pagination and audit-log modifications (<code>src/sentry/api/endpoints/organization_auditlogs.py</code>, <code>src/sentry/api/paginator.py</code>, <code>src/sentry/utils/cursors.py</code>), which cause <code>AttributeError</code> (<code>500</code>) for non-member requests (<code>organization_context.member is None</code>), <code>TypeError</code> (<code>500</code>) on <code>datetime</code> cursors, and <code>ValueError</code> (<code>500</code>) on negative <code>QuerySet</code> slices. Ship the Redis ZSET span buffer cap (<code>src/sentry/scripts/spans/add-buffer.lua</code>, <code>src/sentry/spans/buffer.py</code>, <code>src/sentry/spans/consumers/process/factory.py</code>) only after scoring root spans as <code>+inf</code>, using <code>ZUNIONSTORE ... AGGREGATE MAX</code>, deleting dead <code>max_segment_spans</code>, wiring the 5th Lua return value to emit <code>spans.buffer.process_spans.spans_evicted</code>, handling pre-deploy legacy <code>SET</code> keys in <code>_load_segment_data</code> and Lua, and adding the four required tests.</p></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

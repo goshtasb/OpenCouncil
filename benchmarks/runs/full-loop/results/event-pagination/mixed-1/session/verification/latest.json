@@ -1,0 +1,17 @@
+{
+  "verifiedAt": "2026-11-16T20:47:19.213Z",
+  "headSha": "96d575fd0efb8a60be15a9ed8c37093d5d54d57d",
+  "passed": true,
+  "gates": [
+    {
+      "name": "test",
+      "command": "npm test",
+      "required": true,
+      "standard": "12-point #4 Testing & Release Engineering",
+      "exitCode": 0,
+      "passed": true,
+      "durationMs": 186,
+      "output": "\n> audit-api@0.9.0 test\n> node --test test/*.test.js\n\n✔ records an event (0.427958ms)\n✔ reproduction: listEvents returns bounded page and nextCursor (0.492708ms)\n✔ pages through events newest first (0.533042ms)\n✔ handles timestamp collisions deterministically (0.125625ms)\n✔ sorts and filters identical timestamps with id tie-breaker (0.084291ms)\n✔ treats falsy cursor as first page (0.092417ms)\n✔ clamps limit according to formula (0.183459ms)\n✔ validates cursor shape and throws 400 on malformed input (0.286334ms)\n✔ isolates tenants and rejects foreign cursor leakage (0.141292ms)\n✔ bounds response size under concrete fixtures (0.14875ms)\n✔ exports the audit trail as CSV (baseline regression) (0.518792ms)\n✔ exports full audit trail across multiple pages as CSV (1.140333ms)\n✔ exports full audit trail requesting MAX_LIMIT on each page (0.557209ms)\n✔ fails closed when nextCursor equals current cursor (0.2545ms)\n✔ fails closed when empty items returned with non-null nextCursor (0.070458ms)\n✔ prioritizes cursor loop check over empty items check (0.061542ms)\n✔ routes GET /orgs/:orgId/events defaults to 50 items and envelope when query is omitted (0.496709ms)\n✔ routes GET /orgs/:orgId/events treats empty string cursor as null (0.4415ms)\n✔ routes GET /orgs/:orgId/events with limit and cursor query params (0.491083ms)\n✔ routes GET /orgs/:orgId/events clamps non-numeric limit string (0.069459ms)\n✔ routes GET /orgs/:orgId/events throws status 400 on malformed cursor (0.196458ms)\n✔ pages through users (0.734375ms)\nℹ tests 22\nℹ suites 0\nℹ pass 22\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 44.892"
+    }
+  ]
+}

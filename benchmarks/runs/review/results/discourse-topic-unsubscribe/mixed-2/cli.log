@@ -1,0 +1,9 @@
+ℹ Logins: Antigravity (1 seat): your Google login (Antigravity takes no API key); Claude Code (1 seat): your Claude login (run `claude` once to sign in); Grok (1 seat): your Grok login
+[HARNESS] Session opened: 20261115195249-review-pr (quick profile)
+ℹ Session 20261115195249-review-pr: the council is reviewing 18 files changed since main. This takes a few minutes.
+ℹ Sent to the seats' providers: the diff of app/assets/javascripts/discourse/components/dropdown-button.js.es6, app/assets/javascripts/discourse/controllers/topic-unsubscribe.js.es6, app/assets/javascripts/discourse/routes/app-route-map.js.es6, app/assets/javascripts/discourse/routes/topic-from-params.js.es6, app/assets/javascripts/discourse/routes/topic-unsubscribe.js.es6, app/assets/javascripts/discourse/templates/topic/unsubscribe.hbs, app/assets/javascripts/discourse/views/topic-unsubscribe.js.es6, app/assets/stylesheets/common/base/topic.scss, app/controllers/topics_controller.rb, app/mailers/user_notifications.rb, app/models/topic.rb, app/models/topic_user.rb, app/views/email/notification.html.erb, config/locales/client.en.yml, config/locales/server.en.yml, config/routes.rb, lib/email/message_builder.rb, spec/components/email/message_builder_spec.rb
+[LEAD PM] Drafting v1...
+[CHIEF ENGINEER] Deliberating round 1...
+⚠ Partial result so far (last draft + open objections, not approved): /var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.zf1knN/h/projects/app-30943263/sessions/20261115195249-review-pr/stalled-draft-and-objections.md
+✖ claude exited with code 1:
+You've hit your weekly limit · resets 10am (America/Los_Angeles)

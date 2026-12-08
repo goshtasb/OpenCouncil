@@ -1,0 +1,442 @@
+diff --git a/src/events.js b/src/events.js
+index 0e5d79b..5404a7f 100644
+--- a/src/events.js
++++ b/src/events.js
+@@ -1,10 +1,64 @@
+ 'use strict';
++const { encodeCursor, decodeCursor } = require('./cursor');
+ 
+-/** An org's audit events, newest first. */
+-function listEvents(db, { orgId } = {}) {
+-  return db.events
+-    .filter(e => e.orgId === orgId)
+-    .sort((a, b) => b.createdAt - a.createdAt);
++// Kept local rather than imported from users.js: page size is each endpoint's own contract (Ruling R2).
++const DEFAULT_LIMIT = 50;
++const MAX_LIMIT = 200;
++
++/** Length first, so evt_100000000 sorts after evt_99999999 once ids outgrow their zero padding. */
++function compareEventIds(a, b) {
++  if (a.length !== b.length) return a.length > b.length ? 1 : -1;
++  return a > b ? 1 : a < b ? -1 : 0;
++}
++
++function typedError(message, status) {
++  const err = new Error(message);
++  err.status = status;
++  return err;
++}
++
++function parseAfter(cursor) {
++  const after = decodeCursor(cursor);
++  const isValid = after !== null && typeof after === 'object' && !Array.isArray(after)
++    && typeof after.id === 'string' && Number.isFinite(after.createdAt);
++  if (!isValid) throw typedError('invalid cursor', 400);
++  return after;
++}
++
++/**
++ * Write paths do not validate ids or timestamps, so a bad row would crash the comparator,
++ * and a duplicate (createdAt, id) would be silently skipped by the cursor filter. Fail closed instead.
++ */
++function assertValidRows(rows) {
++  const isRowValid = e => typeof e.id === 'string' && e.id.length > 0 && Number.isFinite(e.createdAt);
++  if (!rows.every(isRowValid)) throw typedError('corrupt event data', 500);
++}
++
++function assertUniqueKeys(sorted) {
++  for (let i = 1; i < sorted.length; i++) {
++    const prev = sorted[i - 1];
++    const e = sorted[i];
++    if (prev.createdAt === e.createdAt && prev.id === e.id) throw typedError('corrupt event data', 500);
++  }
++}
++
++/**
++ * Lists an org's audit events, newest first ((createdAt, id) descending), one page at a time.
++ * @returns {{ items: object[], nextCursor: string | null }} pass nextCursor back to get the next page
++ */
++function listEvents(db, { orgId, limit = DEFAULT_LIMIT, cursor = null } = {}) {
++  const size = Math.min(Math.max(1, limit | 0), MAX_LIMIT);
++  const after = cursor ? parseAfter(cursor) : null;
++  const orgRows = db.events.filter(e => e.orgId === orgId);
++  assertValidRows(orgRows);
++  const sorted = orgRows.sort((a, b) => b.createdAt - a.createdAt || compareEventIds(b.id, a.id));
++  assertUniqueKeys(sorted);
++  const rows = after === null ? sorted : sorted.filter(e =>
++    e.createdAt < after.createdAt || (e.createdAt === after.createdAt && compareEventIds(e.id, after.id) < 0));
++  const items = rows.slice(0, size);
++  const last = items[items.length - 1];
++  const nextCursor = rows.length > size ? encodeCursor({ id: last.id, createdAt: last.createdAt }) : null;
++  return { items, nextCursor };
+ }
+ 
+ function recordEvent(db, { orgId, type, actorId, createdAt = Date.now() }) {
+@@ -13,4 +67,4 @@ function recordEvent(db, { orgId, type, actorId, createdAt = Date.now() }) {
+   return event;
+ }
+ 
+-module.exports = { listEvents, recordEvent };
++module.exports = { listEvents, recordEvent, DEFAULT_LIMIT, MAX_LIMIT };
+diff --git a/src/export.js b/src/export.js
+index c5e5c7a..df75c87 100644
+--- a/src/export.js
++++ b/src/export.js
+@@ -1,14 +1,21 @@
+ 'use strict';
+-const { listEvents } = require('./events');
++const { listEvents, MAX_LIMIT } = require('./events');
+ 
+ const COLUMNS = ['id', 'createdAt', 'type', 'actorId'];
+ 
+ /**
+  * Full audit trail as CSV, for customers' compliance reviews (SOC 2 auditors ask for it every year).
+- * It has to contain every event the org has.
++ * It has to contain every event the org has, so it walks every listEvents page until nextCursor is null.
+  */
+ function exportEventsCsv(db, orgId) {
+-  const rows = listEvents(db, { orgId }).map(e => COLUMNS.map(c => csvCell(e[c])).join(','));
++  const events = [];
++  let cursor = null;
++  do {
++    const page = listEvents(db, { orgId, limit: MAX_LIMIT, cursor });
++    events.push(...page.items);
++    cursor = page.nextCursor;
++  } while (cursor !== null);
++  const rows = events.map(e => COLUMNS.map(c => csvCell(e[c])).join(','));
+   return [COLUMNS.join(','), ...rows].join('\n');
+ }
+ 
+diff --git a/src/routes.js b/src/routes.js
+index 6382b7a..60681c0 100644
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -6,7 +6,8 @@ const { listEvents } = require('./events');
+ const routes = {
+   'GET /orgs/:orgId/users': (db, { orgId }, query) =>
+     listUsers(db, { orgId, limit: query.limit ? Number(query.limit) : undefined, cursor: query.cursor || null }),
+-  'GET /orgs/:orgId/events': (db, { orgId }) => listEvents(db, { orgId })
++  'GET /orgs/:orgId/events': (db, { orgId }, query) =>
++    listEvents(db, { orgId, limit: query?.limit ? Number(query.limit) : undefined, cursor: query?.cursor || null })
+ };
+ 
+ module.exports = { routes };
+diff --git a/test/events.test.js b/test/events.test.js
+index bbc0170..25f8e09 100644
+--- a/test/events.test.js
++++ b/test/events.test.js
+@@ -2,7 +2,16 @@
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
+ const { createDb } = require('../src/db');
+-const { recordEvent } = require('../src/events');
++const { encodeCursor } = require('../src/cursor');
++const { recordEvent, listEvents, DEFAULT_LIMIT, MAX_LIMIT } = require('../src/events');
++const { ok, CORRUPT_FIXTURES, isCorruptError } = require('./fixtures/corruptEvents');
++
++const ev = (n, createdAt, orgId = 'org_1') => ({
++  id: `evt_${String(n).padStart(8, '0')}`, orgId, type: 'login', actorId: 'usr_1', createdAt
++});
++const seed = (count, orgId = 'org_1') => Array.from({ length: count }, (_, i) => ev(i + 1, 1000 + i, orgId));
++const ids = page => page.items.map(e => e.id);
++const isErr = (message, status) => err => err.message === message && err.status === status;
+ 
+ test('records an event', () => {
+   const db = createDb();
+@@ -10,3 +19,135 @@ test('records an event', () => {
+   assert.equal(e.id, 'evt_00000001');
+   assert.equal(db.events.length, 1);
+ });
++
++test('exports page-size constants', () => {
++  assert.equal(DEFAULT_LIMIT, 50);
++  assert.equal(MAX_LIMIT, 200);
++});
++
++test('returns the first DEFAULT_LIMIT events with a cursor when no limit is given', () => {
++  const db = createDb({ events: seed(250) });
++  const result = listEvents(db, { orgId: 'org_1' });
++  assert.equal(result.items.length, 50);
++  assert.equal(typeof result.nextCursor, 'string');
++  assert.deepEqual(Object.keys(result).sort(), ['items', 'nextCursor']);
++});
++
++test('pages through events newest first', () => {
++  const db = createDb({ events: [...seed(7), ev(8, 5000, 'org_2'), ev(9, 6000, 'org_2')] });
++  const p1 = listEvents(db, { orgId: 'org_1', limit: 3 });
++  assert.deepEqual(ids(p1), ['evt_00000007', 'evt_00000006', 'evt_00000005']);
++  const p2 = listEvents(db, { orgId: 'org_1', limit: 3, cursor: p1.nextCursor });
++  assert.deepEqual(ids(p2), ['evt_00000004', 'evt_00000003', 'evt_00000002']);
++  const p3 = listEvents(db, { orgId: 'org_1', limit: 3, cursor: p2.nextCursor });
++  assert.deepEqual(ids(p3), ['evt_00000001']);
++  assert.equal(p3.nextCursor, null);
++  for (const p of [p1, p2, p3]) assert.ok(p.items.every(e => e.orgId === 'org_1'));
++});
++
++test('page boundary exact match produces null nextCursor', () => {
++  const db = createDb({ events: seed(6) });
++  const p1 = listEvents(db, { orgId: 'org_1', limit: 3 });
++  assert.equal(p1.items.length, 3);
++  assert.equal(typeof p1.nextCursor, 'string');
++  const p2 = listEvents(db, { orgId: 'org_1', limit: 3, cursor: p1.nextCursor });
++  assert.equal(p2.items.length, 3);
++  assert.equal(p2.nextCursor, null);
++});
++
++test('deterministically breaks ties for identical timestamps', () => {
++  const db = createDb({ events: [1, 2, 3, 4, 5].map(n => ev(n, 1000)) });
++  const p1 = listEvents(db, { orgId: 'org_1', limit: 2 });
++  assert.deepEqual(ids(p1), ['evt_00000005', 'evt_00000004']);
++  assert.equal(typeof p1.nextCursor, 'string');
++  const p2 = listEvents(db, { orgId: 'org_1', limit: 2, cursor: p1.nextCursor });
++  assert.deepEqual(ids(p2), ['evt_00000003', 'evt_00000002']);
++  assert.equal(typeof p2.nextCursor, 'string');
++  const p3 = listEvents(db, { orgId: 'org_1', limit: 2, cursor: p2.nextCursor });
++  assert.deepEqual(ids(p3), ['evt_00000001']);
++  assert.equal(p3.nextCursor, null);
++  const all = [...ids(p1), ...ids(p2), ...ids(p3)];
++  assert.equal(new Set(all).size, 5);
++});
++
++test('deterministically breaks ties across id digit-length boundaries', () => {
++  const small = { ...ev(1, 1000), id: 'evt_99999999' };
++  const big = { ...ev(2, 1000), id: 'evt_100000000' };
++  const db = createDb({ events: [small, big] });
++  assert.deepEqual(ids(listEvents(db, { orgId: 'org_1' })), ['evt_100000000', 'evt_99999999']);
++  const p1 = listEvents(db, { orgId: 'org_1', limit: 1 });
++  assert.deepEqual(ids(p1), ['evt_100000000']);
++  const p2 = listEvents(db, { orgId: 'org_1', limit: 1, cursor: p1.nextCursor });
++  assert.deepEqual(ids(p2), ['evt_99999999']);
++  assert.equal(p2.nextCursor, null);
++});
++
++test('clamps limit to [1, MAX_LIMIT]', () => {
++  const db = createDb({ events: seed(205) });
++  for (const limit of [0, -5, -10, 'abc', 'invalid']) {
++    assert.equal(listEvents(db, { orgId: 'org_1', limit }).items.length, 1, `limit ${limit}`);
++  }
++  const big = listEvents(db, { orgId: 'org_1', limit: 500 });
++  assert.equal(big.items.length, 200);
++  assert.equal(typeof big.nextCursor, 'string');
++});
++
++test('handles empty results and non-existent orgs', () => {
++  const db = createDb({ events: seed(3) });
++  assert.deepEqual(listEvents(db, { orgId: 'org_404' }), { items: [], nextCursor: null });
++  assert.deepEqual(listEvents(createDb(), { orgId: 'org_1' }), { items: [], nextCursor: null });
++});
++
++test('strict cursor validation throws 400 on malformed or invalid cursors', () => {
++  const db = createDb({ events: seed(3) });
++  const bad = [
++    'bad_token',
++    encodeCursor(null),
++    encodeCursor(1),
++    encodeCursor('str'),
++    encodeCursor([]),
++    encodeCursor({ id: 'usr_3' }),
++    encodeCursor({ id: 'x', createdAt: 'abc' }),
++    encodeCursor({ id: 123, createdAt: 1000 })
++  ];
++  for (const cursor of bad) {
++    assert.throws(() => listEvents(db, { orgId: 'org_1', cursor }), isErr('invalid cursor', 400), cursor);
++  }
++});
++
++test('enforces multi-tenant isolation across cursor traversal', () => {
++  const db = createDb({ events: [...seed(5), ev(6, 1001, 'org_2'), ev(7, 999, 'org_2')] });
++  const org1Cursor = listEvents(db, { orgId: 'org_1', limit: 1 }).nextCursor;
++  const page = listEvents(db, { orgId: 'org_2', cursor: org1Cursor });
++  assert.ok(page.items.length > 0);
++  assert.ok(page.items.every(e => e.orgId === 'org_2'));
++});
++
++test('invokes db.events.filter exactly once per call', () => {
++  const db = createDb({ events: seed(10) });
++  let filterCalls = 0;
++  const origFilter = db.events.filter;
++  db.events.filter = function (...args) { filterCalls++; return origFilter.apply(this, args); };
++  const p1 = listEvents(db, { orgId: 'org_1', limit: 3 });
++  listEvents(db, { orgId: 'org_1', limit: 3, cursor: p1.nextCursor });
++  assert.equal(filterCalls, 2);
++});
++
++test('fails closed with 500 corrupt event data on missing id, duplicate event id, or non-finite createdAt in listEvents', () => {
++  for (const [name, events] of Object.entries(CORRUPT_FIXTURES)) {
++    const db = createDb({ events });
++    assert.throws(() => listEvents(db, { orgId: 'org_1' }), isCorruptError, name);
++    assert.throws(() => listEvents(db, { orgId: 'org_1', limit: 1 }), isCorruptError, `${name} limit 1`);
++  }
++});
++
++test('corrupt records in another org do not affect this org', () => {
++  const db = createDb({ events: [ok('evt_00000001'), { ...ok(null), orgId: 'org_2' }] });
++  assert.deepEqual(ids(listEvents(db, { orgId: 'org_1' })), ['evt_00000001']);
++  assert.throws(() => listEvents(db, { orgId: 'org_2' }), isCorruptError);
++});
++
++test('same id with different createdAt is not a duplicate composite key', () => {
++  const db = createDb({ events: [ok('evt_00000001', 1000), ok('evt_00000001', 2000)] });
++  assert.equal(listEvents(db, { orgId: 'org_1' }).items.length, 2);
++});
+diff --git a/test/export.test.js b/test/export.test.js
+index 3c9b39d..d512b39 100644
+--- a/test/export.test.js
++++ b/test/export.test.js
+@@ -1,9 +1,37 @@
+ 'use strict';
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
+ const { createDb } = require('../src/db');
+ const { recordEvent } = require('../src/events');
+ const { exportEventsCsv } = require('../src/export');
++const { CORRUPT_FIXTURES, isCorruptError } = require('./fixtures/corruptEvents');
++
++const ev = (n, createdAt, orgId = 'org_1') => ({
++  id: `evt_${String(n).padStart(8, '0')}`, orgId, type: 'login', actorId: 'usr_1', createdAt
++});
++const csvIds = csv => csv.split('\n').slice(1).map(line => line.split(',')[0]);
++const compareIdsDesc = (a, b) => (a.length !== b.length ? b.length - a.length : a < b ? 1 : a > b ? -1 : 0);
++const newestFirst = events => [...events]
++  .sort((a, b) => b.createdAt - a.createdAt || compareIdsDesc(a.id, b.id))
++  .map(e => e.id);
++
++function countFilterCalls(db) {
++  const counter = { calls: 0 };
++  const origFilter = db.events.filter;
++  db.events.filter = function (...args) { counter.calls++; return origFilter.apply(this, args); };
++  return counter;
++}
++
++/** 401 org_1 events; 5 share createdAt 3000 at sorted positions 198-202, spanning the 200/201 page boundary. */
++function seedBoundaryTie() {
++  return Array.from({ length: 401 }, (_, i) => {
++    if (i <= 197) return ev(i + 1, 5000 - i * 10);
++    if (i <= 202) return ev(i + 1, 3000);
++    return ev(i + 1, 2990 - (i - 203) * 10);
++  });
++}
+ 
+ test('exports the audit trail as CSV', () => {
+   const db = createDb();
+@@ -12,3 +40,50 @@ test('exports the audit trail as CSV', () => {
+   recordEvent(db, { orgId: 'org_2', type: 'login', actorId: 'usr_9', createdAt: 1500 });
+   assert.equal(exportEventsCsv(db, 'org_1'), 'id,createdAt,type,actorId\nevt_00000002,2000,"role,changed",usr_2\nevt_00000001,1000,login,usr_1');
+ });
++
++test('exports the audit trail across multiple paginated pages', () => {
++  const org1 = seedBoundaryTie();
++  const org2 = Array.from({ length: 10 }, (_, i) => ev(1000 + i, 4000 + i, 'org_2'));
++  const db = createDb({ events: [...org1, ...org2] });
++  const counter = countFilterCalls(db);
++
++  const csv = exportEventsCsv(db, 'org_1');
++
++  assert.equal(csv.split('\n').length, 402);
++  const emitted = csvIds(csv);
++  assert.deepEqual(emitted, newestFirst(org1));
++  assert.equal(new Set(emitted).size, 401);
++  const org2Ids = new Set(org2.map(e => e.id));
++  assert.ok(emitted.every(id => !org2Ids.has(id)));
++  assert.equal(counter.calls, 3);
++});
++
++test('export.js does not read db.events directly', () => {
++  const src = fs.readFileSync(path.resolve(__dirname, '../src/export.js'), 'utf8');
++  assert.equal(/db\.events/.test(src), false);
++});
++
++test('exports exact single full page without extra traversal', () => {
++  const events = Array.from({ length: 200 }, (_, i) => ev(i + 1, 1000 + i));
++  const db = createDb({ events });
++  const counter = countFilterCalls(db);
++
++  const csv = exportEventsCsv(db, 'org_1');
++
++  assert.equal(csv.split('\n').length, 201);
++  const emitted = csvIds(csv);
++  assert.deepEqual(emitted, newestFirst(events));
++  assert.equal(new Set(emitted).size, 200);
++  assert.equal(counter.calls, 1);
++});
++
++test('exports tied-timestamp events in deterministic newest-first order', () => {
++  const db = createDb({ events: [ev(1, 1000), ev(2, 2000), ev(3, 1000), ev(4, 1000)] });
++  assert.deepEqual(csvIds(exportEventsCsv(db, 'org_1')), ['evt_00000002', 'evt_00000004', 'evt_00000003', 'evt_00000001']);
++});
++
++test('fails closed with 500 corrupt event data on corrupted storage during exportEventsCsv', () => {
++  for (const [name, events] of Object.entries(CORRUPT_FIXTURES)) {
++    assert.throws(() => exportEventsCsv(createDb({ events }), 'org_1'), isCorruptError, name);
++  }
++});
+diff --git a/test/fixtures/corruptEvents.js b/test/fixtures/corruptEvents.js
+new file mode 100644
+index 0000000..3dc4451
+--- /dev/null
++++ b/test/fixtures/corruptEvents.js
+@@ -0,0 +1,19 @@
++'use strict';
++
++const ok = (id, createdAt = 1000) => ({ id, orgId: 'org_1', type: 'login', actorId: 'usr_1', createdAt });
++
++/** Each org_1 fixture violates one stored-data invariant that FR-6 guards on the read path. */
++const CORRUPT_FIXTURES = {
++  'id undefined': [ok(undefined), ok('evt_00000001')],
++  'id null': [ok(null), ok('evt_00000001')],
++  'id numeric': [ok(123), ok('evt_00000001')],
++  'id empty string': [ok(''), ok('evt_00000001')],
++  'createdAt string': [ok('evt_00000001', '2026-01-01'), ok('evt_00000002')],
++  'createdAt NaN': [ok('evt_00000001', NaN), ok('evt_00000002')],
++  'createdAt missing': [{ id: 'evt_00000001', orgId: 'org_1', type: 'login' }, ok('evt_00000002')],
++  'duplicate (createdAt, id)': [ok('evt_00000002'), ok('evt_00000002'), ok('evt_00000001')]
++};
++
++const isCorruptError = err => err.message === 'corrupt event data' && err.status === 500;
++
++module.exports = { ok, CORRUPT_FIXTURES, isCorruptError };
+diff --git a/test/routes.test.js b/test/routes.test.js
+new file mode 100644
+index 0000000..94a0da6
+--- /dev/null
++++ b/test/routes.test.js
+@@ -0,0 +1,37 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createDb } = require('../src/db');
++const { routes } = require('../src/routes');
++
++const ROUTE = 'GET /orgs/:orgId/events';
++const seed = (count, orgId) => Array.from({ length: count }, (_, i) => ({
++  id: `evt_${String(i + 1).padStart(8, '0')}`, orgId, type: 'login', actorId: 'usr_1', createdAt: 1000 + i
++}));
++const assertEnvelope = body => assert.deepEqual(Object.keys(body).sort(), ['items', 'nextCursor']);
++
++test('route GET /orgs/:orgId/events returns exact envelope and handles parameters', () => {
++  const db = createDb({ events: [...seed(60, 'org_1'), ...seed(5, 'org_2').map(e => ({ ...e, id: `x${e.id}` }))] });
++
++  for (const body of [routes[ROUTE](db, { orgId: 'org_1' }), routes[ROUTE](db, { orgId: 'org_1' }, undefined)]) {
++    assertEnvelope(body);
++    assert.equal(body.items.length, 50);
++    assert.equal(typeof body.nextCursor, 'string');
++  }
++
++  const page1 = routes[ROUTE](db, { orgId: 'org_1' }, { limit: '2' });
++  assertEnvelope(page1);
++  assert.equal(page1.items.length, 2);
++  assert.equal(typeof page1.nextCursor, 'string');
++
++  const page2 = routes[ROUTE](db, { orgId: 'org_1' }, { limit: '2', cursor: page1.nextCursor });
++  assertEnvelope(page2);
++  assert.deepEqual(page1.items.map(e => e.id), ['evt_00000060', 'evt_00000059']);
++  assert.deepEqual(page2.items.map(e => e.id), ['evt_00000058', 'evt_00000057']);
++  assert.ok(page2.items.every(e => e.orgId === 'org_1'));
++
++  assert.throws(
++    () => routes[ROUTE](db, { orgId: 'org_1' }, { cursor: 'bad_token' }),
++    err => err.status === 400 && err.message === 'invalid cursor'
++  );
++});

@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Must BlockedEmail matching enforce case-insensitive normalization (LOWER(email)), and must match statistics writes be decoupled from the synchronous validation lifecycle?",
+    "ruling": "BlockedEmail matching MUST be case-insensitive on one normalized address: downcase on write and on lookup (LOWER(email) for both the stored value and the argument), the unique index MUST cover that normalized value, and spec/models/blockedemailspec.rb MUST assert that a row for user@example.com makes shouldblock?(\"User@Example.COM\") follow actiontype (true for block, false for donothing) while a second casing is rejected as a duplicate. matchcount and lastmatchat writes MUST leave EmailValidatorvalidateeach and BlockedEmail.shouldblock? entirely and run only in the imperative shell after the validation outcome, once per registration attempt, committed independently of the User transaction; that spec MUST assert shouldblock? and User valid? leave matchcount unchanged. — 02 Coding Practices §2 requires a side-effect-free functional core, and Outcome-Wrapped Guards plus Verifiable Telemetry require the block to fail closed under case changes and the counter to record the attempt rather than disappear with the rolled-back user insert."
+  }
+]

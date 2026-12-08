@@ -1,0 +1,8 @@
+gh pr view council/coupon-redeem --json url --jq .url
+gh pr create --base main --head council/coupon-redeem --title [Council] coupon-redeem --body Automated PR generated from Open Council session 20261117012153-coupon-redeem.
+
+Approved PRD sha256: 05d14137f42b0f619fe8a7398a9a8da2d1f1f472ebdc7b2af44ef366ebd7161d
+Signed off by: chief_engineer, chief_architect, lead_pm
+
+## Harness verification
+- PASS `test` — `npm test` (0.2s) — 12-point #4 Testing & Release Engineering

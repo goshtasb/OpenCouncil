@@ -1,0 +1,62 @@
+{
+  "task": "calcom-async-appstore-import",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [
+        "S1",
+        "S10"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": false,
+      "quote": "or ensure all callers handle rejected module promises",
+      "reasoning": "The review flags that callers awaiting the dynamically imported app-store modules do not handle rejected import promises, and says those failures should be handled."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Critical",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1",
+        "S2",
+        "S4",
+        "S5",
+        "S13",
+        "S14",
+        "S16",
+        "S17",
+        "S21",
+        "S22"
+      ],
+      "seats": [
+        "lead",
+        "architect",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "pass `async` callbacks to `Array.prototype.forEach`, causing unawaited floating promises, bypassed `try/catch` blocks, and race conditions",
+      "reasoning": "The review repeatedly names the forEach(async) loops in the cancel and reschedule flows as dropping promises and bypassing try/catch, and asks for Promise.all/map or for...of instead."
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 13,
+  "blocking_sections": 9,
+  "review_chars": 48969
+}

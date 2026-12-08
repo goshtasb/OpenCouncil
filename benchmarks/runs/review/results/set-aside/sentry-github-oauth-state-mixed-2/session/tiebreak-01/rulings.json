@@ -1,0 +1,43 @@
+{
+  "round": 1,
+  "expectedObjections": 7,
+  "rulingsCount": 7,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "OWASP ASVS session-binding and Outcome-Wrapped Guards: state = pipeline.signature (integration.py:402,412) is a static MD5 of view names, so it does not bind the OAuth callback to the session, and redirecturi is interpolated without encoding (integration.py:407). The view must store a per-session secrets.tokenhex() via bindstate, compare fetchstate(\"state\"), build the authorize URL with urlencode, and a test must reject the old static signature."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §5 and fail-closed: integration.metadata[\"sender\"][\"login\"] (integration.py:503) raises KeyError when sender is absent, and both seats agree buildintegration omits sender while ensureintegration overwrites metadata. Use .get() and return error() when sender is missing, and add a test whose Integration metadata has no sender."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "Outcome-Wrapped Guards and Root-Cause Closures: Integration.DoesNotExist returns pipeline.nextstep() (integration.py:480-481) with no comparison of githubauthenticateduser, so the ownership check never wraps the path that creates the link. That branch must confirm ownership from GitHub or refuse until a webhook-created Integration exists, with a test that an installationid and no Integration row does not link."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §5 (handle errors at system boundaries): safeurlopen (integration.py:423) and getuserinfo (integration.py:434) sit outside the try, and the bare except Exception (integration.py:428) swallows failures without logging. Catch at this boundary, log the operation and exception class only, return error(), and test a missing accesstoken, /user 401/500, and a connection error."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §6: testinstallationnotfound sends state=ddd023… (testintegration.py:393), which fails the state check (integration.py:412) and never reaches the installation 404. Send a valid state and assert the not-found message, and keep the state-mismatch case as its own named test."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §6 and ISO/IEC/IEEE 29148 verifiability: FR-4 claims the pipelineadvancer.py:40-44 redirect, and no test uses setupaction, so the requirement is unchecked. Add a PipelineAdvancerView test for providerid=github, setupaction=install, and no pipeline expecting 302 to integration-installation, plus a negative case for another provider."
+    },
+    {
+      "id": 7,
+      "ruling": "STANDS",
+      "reason": "Verifiable Telemetry and ISO/IEC/IEEE 29148: the hijack-rate, 0.5% regression, p95 ≤ 2,000ms, and WCAG 2.2 AA targets have no emitter or query, and integrations.pipelinestep does not record why a step was rejected. Keep a target only with a named metric and query (github.oauthlogin.failure by reason, plus a sender-mismatch counter); otherwise drop the p95 and WCAG claims."
+    }
+  ],
+  "summary": "Do not ship until the OAuth step fails closed with a per-session state, guarded metadata access, boundary error handling, and an ownership check on the no-Integration path, and the tests and metrics make those outcomes checkable."
+}

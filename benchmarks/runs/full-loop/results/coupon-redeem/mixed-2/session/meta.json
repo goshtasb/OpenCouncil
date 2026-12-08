@@ -1,0 +1,13 @@
+{
+  "id": "20261117012153-coupon-redeem",
+  "slug": "coupon-redeem",
+  "repoPath": "/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.Aq7g0Q/app",
+  "worktreePath": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.Aq7g0Q/h/projects/app-37935321/worktree",
+  "baseRef": "main",
+  "baseSha": "4603b426d451b2ef2a7fcf444d61d4aaecef2dee",
+  "maxRounds": 10,
+  "signoffRevisions": 2,
+  "tiebreakRound": 7,
+  "createdAt": "2026-11-17T01:21:53.356Z",
+  "profile": "full"
+}

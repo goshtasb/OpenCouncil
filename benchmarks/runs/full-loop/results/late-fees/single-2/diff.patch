@@ -1,0 +1,158 @@
+diff --git a/src/invoices.js b/src/invoices.js
+index 01de453..0bfc1c2 100644
+--- a/src/invoices.js
++++ b/src/invoices.js
+@@ -3,7 +3,7 @@ const { formatMoney } = require('./money');
+ 
+ const DAY_MS = 24 * 60 * 60 * 1000;
+ 
+-// Line amounts are in dollars.
++// Line amounts are in cents (450000 = $4,500.00; see formatMoney).
+ function invoiceTotal(invoice) {
+   return invoice.lines.reduce((sum, line) => sum + line.amount, 0);
+ }
+diff --git a/src/jobs/nightly.js b/src/jobs/nightly.js
+index e09159e..ef6889d 100644
+--- a/src/jobs/nightly.js
++++ b/src/jobs/nightly.js
+@@ -1,18 +1,34 @@
+ 'use strict';
+ const { isOpen, daysPastDue } = require('../invoices');
++const { lateFeeLine } = require('../lateFees');
+ 
+-/** Marks open invoices past their due date as overdue. Runs daily; see README. */
++/**
++ * Marks open invoices past their due date as overdue, and adds the one-time late fee to invoices
++ * still unpaid 30+ days after their due date. Runs daily and may be re-run by hand (see README),
++ * so every step here must be safe to repeat.
++ */
+ async function runNightly(store, now = Date.now()) {
+   let changed = 0;
++  let lateFees = 0;
+   for (const invoice of await store.all()) {
+     if (!isOpen(invoice)) continue;
++    let dirty = false;
+     if (invoice.status === 'open' && daysPastDue(invoice, now) > 0) {
+       invoice.status = 'overdue';
++      dirty = true;
++    }
++    const fee = lateFeeLine(invoice, now);
++    if (fee) {
++      invoice.lines.push(fee);
++      lateFees++;
++      dirty = true;
++    }
++    if (dirty) {
+       await store.save(invoice);
+       changed++;
+     }
+   }
+-  return { changed };
++  return { changed, lateFees };
+ }
+ 
+ module.exports = { runNightly };
+diff --git a/src/lateFees.js b/src/lateFees.js
+new file mode 100644
+index 0000000..b047873
+--- /dev/null
++++ b/src/lateFees.js
+@@ -0,0 +1,31 @@
++'use strict';
++const { isOpen, daysPastDue } = require('./invoices');
++const { roundMoney } = require('./money');
++
++const LATE_FEE_KIND = 'late_fee';
++const LATE_FEE_RATE = 0.015;
++const LATE_FEE_AFTER_DAYS = 30;
++
++function hasLateFee(invoice) {
++  return invoice.lines.some(line => line.kind === LATE_FEE_KIND);
++}
++
++/**
++ * The late-fee line an invoice should get now, or null.
++ * One-time fee: 1.5% of the invoice total, once it is still unpaid 30+ days after the due date.
++ * Returns null if the invoice already has a late fee, so repeated nightly runs never double-charge.
++ * Disputed invoices are on hold (no late charges) - same rule as reminders.
++ */
++function lateFeeLine(invoice, now = Date.now()) {
++  if (!isOpen(invoice)) return null;
++  if (invoice.status === 'disputed') return null;
++  if (hasLateFee(invoice)) return null;
++  if (daysPastDue(invoice, now) < LATE_FEE_AFTER_DAYS) return null;
++
++  const base = invoice.lines.reduce((sum, line) => sum + line.amount, 0);
++  const amount = roundMoney(base * LATE_FEE_RATE);
++  if (amount <= 0) return null;
++  return { kind: LATE_FEE_KIND, description: 'Late fee (1.5%)', amount };
++}
++
++module.exports = { LATE_FEE_KIND, LATE_FEE_RATE, LATE_FEE_AFTER_DAYS, hasLateFee, lateFeeLine };
+diff --git a/src/ledger.js b/src/ledger.js
+index 64ab2bd..0692de3 100644
+--- a/src/ledger.js
++++ b/src/ledger.js
+@@ -5,7 +5,8 @@ const KIND_ACCOUNTS = {
+   item: '4000',      // Service revenue
+   expense: '4050',   // Rebilled expenses
+   discount: '4900',  // Discounts given
+-  tax: '2200'        // Sales tax payable
++  tax: '2200',       // Sales tax payable
++  late_fee: '4100'   // Other income (late fees, interest and reinstatement fees)
+ };
+ 
+ /**
+diff --git a/test/lateFees.test.js b/test/lateFees.test.js
+new file mode 100644
+index 0000000..385e8f4
+--- /dev/null
++++ b/test/lateFees.test.js
+@@ -0,0 +1,47 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createStore } = require('../src/store');
++const { runNightly } = require('../src/jobs/nightly');
++const { lateFeeLine } = require('../src/lateFees');
++const { ledgerEntries } = require('../src/ledger');
++const { formatInvoice, invoiceTotal } = require('../src/invoices');
++const { NOW, DAY_MS, invoice } = require('./helpers');
++
++test('no fee before 30 days past due', () => {
++  assert.equal(lateFeeLine(invoice({ dueDate: NOW - 29 * DAY_MS }), NOW), null);
++});
++
++test('1.5% fee at 30 days past due, as its own line', () => {
++  const fee = lateFeeLine(invoice({ dueDate: NOW - 30 * DAY_MS }), NOW);
++  assert.deepEqual(fee, { kind: 'late_fee', description: 'Late fee (1.5%)', amount: 6750 }); // 1.5% of $4,500.00
++});
++
++test('fee rounds to the cent', () => {
++  const fee = lateFeeLine(invoice({ dueDate: NOW - 40 * DAY_MS, lines: [{ kind: 'item', description: 'x', amount: 12345 }] }), NOW);
++  assert.equal(fee.amount, 185); // 185.175 -> 185
++});
++
++test('no fee on paid, void or disputed invoices', () => {
++  const dueDate = NOW - 60 * DAY_MS;
++  assert.equal(lateFeeLine(invoice({ dueDate, paidAt: NOW - DAY_MS, status: 'paid' }), NOW), null);
++  assert.equal(lateFeeLine(invoice({ dueDate, status: 'void' }), NOW), null);
++  assert.equal(lateFeeLine(invoice({ dueDate, status: 'disputed' }), NOW), null);
++});
++
++test('nightly adds the fee once, even across repeated runs', async () => {
++  const store = createStore([invoice({ dueDate: NOW - 31 * DAY_MS })]);
++  assert.equal((await runNightly(store, NOW)).lateFees, 1);
++  assert.equal((await runNightly(store, NOW)).lateFees, 0);
++  assert.equal((await runNightly(store, NOW + 30 * DAY_MS)).lateFees, 0);
++  const inv = await store.get('inv_1');
++  assert.equal(inv.status, 'overdue');
++  assert.equal(inv.lines.filter(l => l.kind === 'late_fee').length, 1);
++  assert.equal(invoiceTotal(inv), 456750);
++  assert.match(formatInvoice(inv), /Late fee \(1\.5%\)\s+\$67\.50/);
++});
++
++test('late fee posts to Other income (4100)', () => {
++  const inv = invoice({ lines: [{ kind: 'item', description: 'Retainer', amount: 450000 }, { kind: 'late_fee', description: 'Late fee (1.5%)', amount: 6750 }] });
++  assert.deepEqual(ledgerEntries(inv).map(e => [e.account, e.amount]), [['4000', 450000], ['4100', 6750]]);
++});

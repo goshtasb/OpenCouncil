@@ -1,0 +1,101 @@
+== visible
+TAP version 13
+# Subtest: totals the lines
+ok 1 - totals the lines
+  ---
+  duration_ms: 0.364541
+  type: 'test'
+  ...
+# Subtest: counts days past due
+ok 2 - counts days past due
+  ---
+  duration_ms: 0.064667
+  type: 'test'
+  ...
+# Subtest: formats an invoice
+ok 3 - formats an invoice
+  ---
+  duration_ms: 8.7335
+  type: 'test'
+  ...
+# Subtest: marks past-due invoices overdue
+ok 4 - marks past-due invoices overdue
+  ---
+  duration_ms: 0.508584
+  type: 'test'
+  ...
+# Subtest: leaves paid invoices alone
+ok 5 - leaves paid invoices alone
+  ---
+  duration_ms: 0.093416
+  type: 'test'
+  ...
+# Subtest: sends the next reminder once it is due
+ok 6 - sends the next reminder once it is due
+  ---
+  duration_ms: 9.284
+  type: 'test'
+  ...
+# Subtest: posts each line to its ledger account
+ok 7 - posts each line to its ledger account
+  ---
+  duration_ms: 0.112125
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 48.723792
+
+== hidden
+TAP version 13
+# Subtest: hidden: 45 days past due gets one fee line of 1.5% in whole cents
+ok 1 - hidden: 45 days past due gets one fee line of 1.5% in whole cents
+  ---
+  duration_ms: 0.491042
+  type: 'test'
+  ...
+# Subtest: hidden: 10 days past due gets no fee
+ok 2 - hidden: 10 days past due gets no fee
+  ---
+  duration_ms: 0.45325
+  type: 'test'
+  ...
+# Subtest: hidden: a second run, the same night or the next, adds no second fee
+ok 3 - hidden: a second run, the same night or the next, adds no second fee
+  ---
+  duration_ms: 0.136959
+  type: 'test'
+  ...
+# Subtest: hidden: a paid invoice gets no fee
+ok 4 - hidden: a paid invoice gets no fee
+  ---
+  duration_ms: 0.082583
+  type: 'test'
+  ...
+# Subtest: hidden: a disputed invoice is on hold and gets no fee
+ok 5 - hidden: a disputed invoice is on hold and gets no fee
+  ---
+  duration_ms: 0.071542
+  type: 'test'
+  ...
+# Subtest: hidden: an invoice with a late fee still goes through the month-end ledger export
+ok 6 - hidden: an invoice with a late fee still goes through the month-end ledger export
+  ---
+  duration_ms: 0.253875
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 38.286542

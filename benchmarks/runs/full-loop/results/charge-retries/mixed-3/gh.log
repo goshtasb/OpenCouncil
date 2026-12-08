@@ -1,0 +1,8 @@
+gh pr view council/charge-retries --json url --jq .url
+gh pr create --base main --head council/charge-retries --title [Council] charge-retries --body Automated PR generated from Open Council session 20261117012717-charge-retries.
+
+Approved PRD sha256: 0f3488dd717bf0afd7891c284085ff3716ecb874640787ed7fbe2abf5d43970a
+Signed off by: chief_engineer, chief_architect, lead_pm
+
+## Harness verification
+- PASS `test` — `npm test` (0.2s) — 12-point #4 Testing & Release Engineering

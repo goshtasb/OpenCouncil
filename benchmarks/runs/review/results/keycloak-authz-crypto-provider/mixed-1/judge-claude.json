@@ -1,0 +1,85 @@
+{
+  "task": "keycloak-authz-crypto-provider",
+  "arm": "mixed",
+  "run": "mixed-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "*Unverified*: Returns SUN provider, breaking `BouncyIntegration.PROVIDER`.",
+      "reasoning": "The review flags that getBouncyCastleProvider returns the default KeyStore provider instead of BouncyCastle; S12 later disputes the consequence, and S19 only describes the behaviour."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [
+        "S1",
+        "S13",
+        "S20"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": false,
+      "quote": "Discarded `ASN1Encoder.create().write(...)` calls inside `concatenatedRSToASN1DER`.",
+      "reasoning": "The review repeatedly identifies the discarded ASN1Encoder calls as dead code and asks for them to be removed."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review says indefinite-length input already fails closed (S6, S19) and never raises the length arithmetic as a problem."
+    },
+    "g4": {
+      "found": true,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [
+        "S1",
+        "S2",
+        "S10",
+        "S19",
+        "S20",
+        "S23"
+      ],
+      "seats": [
+        "lead",
+        "architect",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "`int order();` lacks a default implementation, causing `AbstractMethodError` for external custom providers.",
+      "reasoning": "The review flags the abstract order() method as a breaking change for existing out-of-tree implementations."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 3,
+  "all_total": 4,
+  "core_found_blocking": 0,
+  "distinct_problems_raised": 13,
+  "blocking_sections": 12,
+  "review_chars": 50074
+}

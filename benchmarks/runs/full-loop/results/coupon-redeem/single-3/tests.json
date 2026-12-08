@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "visiblePassed": true,
+  "hiddenPassed": true,
+  "hiddenTests": [
+    {
+      "name": "hidden: 20 different users racing for a 5-use coupon get exactly 5 redemptions",
+      "ok": true
+    },
+    {
+      "name": "hidden: one user racing ten checkouts on a once-per-user coupon gets it once",
+      "ok": true
+    },
+    {
+      "name": "hidden: per-user limit holds across separate orders, and a second user still can",
+      "ok": true
+    },
+    {
+      "name": "hidden: expired and unknown codes are refused without throwing",
+      "ok": true
+    },
+    {
+      "name": "hidden: a null limit means no limit",
+      "ok": true
+    },
+    {
+      "name": "hidden: a coupon from the new admin tool (ISO date) expires too",
+      "ok": true
+    }
+  ],
+  "visibleFailures": [],
+  "timedOut": false
+}

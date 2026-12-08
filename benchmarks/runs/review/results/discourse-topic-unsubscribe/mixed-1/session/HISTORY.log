@@ -1,0 +1,11 @@
+[2026-11-15T19:05:06.193Z] Created session review-pr on commit b59002bdb8e5c2c21c3608ab47d3d6d971ed1b8d
+[2026-11-15T19:09:44.815Z] Saved plan-v1 (80f14e1b49a46dd6783f376fcef7d4b7f4c8fe10073a2df30967f9b64820ba22)
+[2026-11-15T19:11:18.474Z] Chief Architect issued 1 ruling(s) for lead_pm (draft v1).
+[2026-11-15T19:13:05.525Z] Round 1 finished: SHIP WITH CHANGES, objections: 8, converged: false
+[2026-11-15T19:13:54.162Z] Chief Architect issued 1 ruling(s) for chief_engineer (round 1).
+[2026-11-15T19:16:40.975Z] Tie-break completed with 8 rulings (expected 8).
+[2026-11-15T19:19:21.453Z] Saved changes-v2 (ba8616bdbc2aaf92002050284a30f9bba0aaa2f2c2643052efd36966c23e403e)
+[2026-11-15T19:19:21.453Z] Saved plan-v2 (e3f602dac75fb4c52e1df9dcbf3e60b713b5a5ba51706555ac9447aa170b3d85)
+[2026-11-15T19:20:38.029Z] Round 2 finished: SHIP WITH CHANGES, objections: 4, converged: false
+[2026-11-15T19:20:38.030Z] Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)
+[2026-11-15T19:20:38.031Z] Status changed to STALLED

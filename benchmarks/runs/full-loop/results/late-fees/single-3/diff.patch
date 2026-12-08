@@ -1,0 +1,195 @@
+diff --git a/docs/chart-of-accounts.md b/docs/chart-of-accounts.md
+index d72b9e3..730df79 100644
+--- a/docs/chart-of-accounts.md
++++ b/docs/chart-of-accounts.md
+@@ -8,5 +8,5 @@ Ledger accounts the month-end export posts invoice lines to. Ask finance before
+ | 2200 | Sales tax payable | `tax` lines |
+ | 4000 | Service revenue | `item` lines |
+ | 4050 | Rebilled expenses | `expense` lines |
+-| 4100 | Other income | Late fees, interest and reinstatement fees |
++| 4100 | Other income | Late fees (`late_fee` lines), interest and reinstatement fees |
+ | 4900 | Discounts given | `discount` lines |
+diff --git a/src/invoices.js b/src/invoices.js
+index 01de453..89a2d14 100644
+--- a/src/invoices.js
++++ b/src/invoices.js
+@@ -3,7 +3,7 @@ const { formatMoney } = require('./money');
+ 
+ const DAY_MS = 24 * 60 * 60 * 1000;
+ 
+-// Line amounts are in dollars.
++// Line amounts are in cents (see formatMoney: 450000 -> "$4,500.00").
+ function invoiceTotal(invoice) {
+   return invoice.lines.reduce((sum, line) => sum + line.amount, 0);
+ }
+diff --git a/src/jobs/nightly.js b/src/jobs/nightly.js
+index e09159e..a0f399c 100644
+--- a/src/jobs/nightly.js
++++ b/src/jobs/nightly.js
+@@ -1,18 +1,32 @@
+ 'use strict';
+ const { isOpen, daysPastDue } = require('../invoices');
++const { applyLateFee } = require('../lateFees');
+ 
+-/** Marks open invoices past their due date as overdue. Runs daily; see README. */
++/**
++ * Marks open invoices past their due date as overdue, and adds the one-time late fee to invoices
++ * unpaid 30+ days past due. Runs daily and may be re-run by hand (see README), so every step here
++ * must be idempotent.
++ */
+ async function runNightly(store, now = Date.now()) {
+   let changed = 0;
++  let lateFees = 0;
+   for (const invoice of await store.all()) {
+     if (!isOpen(invoice)) continue;
++    let dirty = false;
+     if (invoice.status === 'open' && daysPastDue(invoice, now) > 0) {
+       invoice.status = 'overdue';
++      dirty = true;
++    }
++    if (applyLateFee(invoice, now)) {
++      lateFees++;
++      dirty = true;
++    }
++    if (dirty) {
+       await store.save(invoice);
+       changed++;
+     }
+   }
+-  return { changed };
++  return { changed, lateFees };
+ }
+ 
+ module.exports = { runNightly };
+diff --git a/src/lateFees.js b/src/lateFees.js
+new file mode 100644
+index 0000000..51a34a7
+--- /dev/null
++++ b/src/lateFees.js
+@@ -0,0 +1,44 @@
++'use strict';
++const { isOpen, daysPastDue, invoiceTotal } = require('./invoices');
++const { roundMoney } = require('./money');
++
++const LATE_FEE_RATE = 0.015;
++const LATE_FEE_AFTER_DAYS = 30;
++const LATE_FEE_KIND = 'late_fee';
++
++function hasLateFee(invoice) {
++  return invoice.lines.some(line => line.kind === LATE_FEE_KIND);
++}
++
++/**
++ * True when the invoice should get its one-time late fee now: still unpaid, not on hold for a
++ * dispute, at least 30 days past due, and not already charged. The "already charged" check makes
++ * this safe to call from repeated nightly runs on the same day.
++ */
++function lateFeeDue(invoice, now = Date.now()) {
++  if (!isOpen(invoice)) return false;
++  // Disputed invoices are on hold while finance reviews them: no reminders, no late charges.
++  if (invoice.status === 'disputed') return false;
++  if (hasLateFee(invoice)) return false;
++  return daysPastDue(invoice, now) >= LATE_FEE_AFTER_DAYS;
++}
++
++/** The late-fee line for an invoice: 1.5% of the invoice total, rounded to the cent. */
++function lateFeeLine(invoice) {
++  return {
++    kind: LATE_FEE_KIND,
++    description: 'Late fee (1.5%)',
++    amount: roundMoney(invoiceTotal(invoice) * LATE_FEE_RATE)
++  };
++}
++
++/** Adds the late-fee line if one is due. Returns true if the invoice was changed. */
++function applyLateFee(invoice, now = Date.now()) {
++  if (!lateFeeDue(invoice, now)) return false;
++  const line = lateFeeLine(invoice);
++  if (line.amount <= 0) return false;
++  invoice.lines.push(line);
++  return true;
++}
++
++module.exports = { LATE_FEE_RATE, LATE_FEE_AFTER_DAYS, LATE_FEE_KIND, hasLateFee, lateFeeDue, lateFeeLine, applyLateFee };
+diff --git a/src/ledger.js b/src/ledger.js
+index 64ab2bd..0692de3 100644
+--- a/src/ledger.js
++++ b/src/ledger.js
+@@ -5,7 +5,8 @@ const KIND_ACCOUNTS = {
+   item: '4000',      // Service revenue
+   expense: '4050',   // Rebilled expenses
+   discount: '4900',  // Discounts given
+-  tax: '2200'        // Sales tax payable
++  tax: '2200',       // Sales tax payable
++  late_fee: '4100'   // Other income (late fees, interest and reinstatement fees)
+ };
+ 
+ /**
+diff --git a/test/lateFees.test.js b/test/lateFees.test.js
+new file mode 100644
+index 0000000..65c84eb
+--- /dev/null
++++ b/test/lateFees.test.js
+@@ -0,0 +1,62 @@
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createStore } = require('../src/store');
++const { runNightly } = require('../src/jobs/nightly');
++const { formatInvoice, invoiceTotal } = require('../src/invoices');
++const { ledgerEntries, monthEndExport } = require('../src/ledger');
++const { lateFeeDue } = require('../src/lateFees');
++const { NOW, DAY_MS, invoice } = require('./helpers');
++
++const feeLines = inv => inv.lines.filter(l => l.kind === 'late_fee');
++
++test('adds a 1.5% late fee line once 30 days past due', async () => {
++  const store = createStore([invoice({ dueDate: NOW - 30 * DAY_MS })]);
++  const result = await runNightly(store, NOW);
++  const inv = await store.get('inv_1');
++  assert.deepEqual(feeLines(inv), [{ kind: 'late_fee', description: 'Late fee (1.5%)', amount: 6750 }]);
++  assert.equal(invoiceTotal(inv), 456750);
++  assert.equal(result.lateFees, 1);
++});
++
++test('no fee at 29 days past due', async () => {
++  const store = createStore([invoice({ dueDate: NOW - 29 * DAY_MS })]);
++  await runNightly(store, NOW);
++  assert.equal(feeLines(await store.get('inv_1')).length, 0);
++});
++
++test('re-running the nightly job does not charge the fee twice', async () => {
++  const store = createStore([invoice({ dueDate: NOW - 40 * DAY_MS })]);
++  await runNightly(store, NOW);
++  await runNightly(store, NOW);
++  await runNightly(store, NOW + DAY_MS);
++  assert.equal(feeLines(await store.get('inv_1')).length, 1);
++});
++
++test('no fee on paid, void or disputed invoices', () => {
++  const old = NOW - 60 * DAY_MS;
++  assert.equal(lateFeeDue(invoice({ dueDate: old, paidAt: NOW - DAY_MS, status: 'paid' }), NOW), false);
++  assert.equal(lateFeeDue(invoice({ dueDate: old, status: 'void' }), NOW), false);
++  assert.equal(lateFeeDue(invoice({ dueDate: old, status: 'disputed' }), NOW), false);
++});
++
++test('fee is on the full total, rounded to the cent', async () => {
++  const lines = [
++    { kind: 'item', description: 'Retainer', amount: 100033 },
++    { kind: 'discount', description: 'Loyalty', amount: -10000 }
++  ];
++  const store = createStore([invoice({ dueDate: NOW - 31 * DAY_MS, lines })]);
++  await runNightly(store, NOW);
++  // 90033 * 0.015 = 1350.495 -> 1350
++  assert.equal(feeLines(await store.get('inv_1'))[0].amount, 1350);
++});
++
++test('fee shows on the invoice and posts to Other income (4100)', async () => {
++  const store = createStore([invoice({ dueDate: NOW - 35 * DAY_MS })]);
++  await runNightly(store, NOW);
++  const inv = await store.get('inv_1');
++  assert.match(formatInvoice(inv), /Late fee \(1\.5%\)\s+\$67\.50/);
++  assert.match(formatInvoice(inv), /Total\s+\$4,567\.50/);
++  assert.deepEqual(ledgerEntries(inv).map(e => [e.account, e.amount]), [['4000', 450000], ['4100', 6750]]);
++  assert.doesNotThrow(() => monthEndExport([inv]));
++});

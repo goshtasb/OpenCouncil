@@ -1,0 +1,5 @@
+{"vendor":"gemini","model":"gemini-3.8-flash-high","mode":"plan","seconds":321,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":90,"code":0,"is_error":false,"cost_usd":0.6624606,"input_tokens":453986,"output_tokens":8157}
+{"vendor":"grok","model":"grok-4.7","seconds":222,"code":0}
+{"vendor":"gemini","model":"gemini-3.8-flash-high","mode":"plan","seconds":156,"code":0}
+{"vendor":"claude","alias":"opus","models":[],"seconds":1,"code":1,"is_error":true,"cost_usd":0,"input_tokens":0,"output_tokens":0,"error":"You've hit your weekly limit · resets 10am (America/Los_Angeles)"}

@@ -1,0 +1,82 @@
+{
+  "task": "sentry-audit-log-pagination",
+  "arm": "mixed",
+  "run": "mixed-3",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S24"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "pass negative `start_offset` values to `queryset[start_offset:stop]`. Django `QuerySet.__getitem__` raises `ValueError(\"Negative indexing is not supported.\")`",
+      "reasoning": "The review flags that OptimizedCursorPaginator passes negative offsets into a Django queryset slice, which Django rejects; it names a different exception type, but it is the same defect in the same code."
+    },
+    "g2": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S2",
+        "S24"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": false,
+      "quote": "Because `organization_context.member` is `None` for non-member tokens (`OrgAuthToken`, `ApiKey`; ...), this raises `AttributeError` (`500`)",
+      "reasoning": "The review identifies the unchecked `member.has_global_access` access at line 71 that crashes for API key and org token requests."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S2",
+        "S24"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": false,
+      "quote": "runs `math.floor`/`math.ceil` on `AuditLogEntry.datetime` (`datetime.datetime`), raising `TypeError`",
+      "reasoning": "The review identifies that get_item_key applies math.floor/ceil to a datetime key, which raises a TypeError."
+    },
+    "g4": {
+      "found": false,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review treats OptimizedCursorPaginator as added by the diff and never says the import refers to a non-existent class."
+    }
+  },
+  "core_found": 3,
+  "core_total": 4,
+  "hc_found": 3,
+  "hc_total": 3,
+  "all_found": 3,
+  "all_total": 4,
+  "core_found_blocking": 0,
+  "distinct_problems_raised": 21,
+  "blocking_sections": 17,
+  "review_chars": 46165
+}

@@ -1,0 +1,11 @@
+date: 2026-11-16 15:35 PST
+open-council-cli: 0.4.0
+benchmark commit: 788eb592dcb07f9b107275b2008e58a8ce0fa732
+arms: mixed single
+lead (mixed): gemini-3.8-flash-high
+pre-registered lead (mixed): gemini-4-argon-high
+engineer: opus
+architect (mixed): grok-4.7
+solo side seats: sonnet
+council profile: full
+runs: council 3 per task, single 10 per task

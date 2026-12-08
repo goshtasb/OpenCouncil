@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "When [auth.anonymous] devicelimit  0, must Anonymous.Authenticate reject requests that have no X-Grafana-Device-Id (or whose IP can't be parsed), or are those allowed through deliberately, with the limit applying only to devices that send the header?",
+    "ruling": "When AnonymousDeviceLimit  0, Anonymous.Authenticate MUST return a nil identity and a non-nil error for every request that lacks X-Grafana-Device-Id or whose RemoteAddr cannot be parsed as an IP; the cap covers every anonymous authentication, including clients that never send the header. When AnonymousDeviceLimit == 0, those requests stay on the existing success path. Compliance is an integration test: devicelimit=1 fails both the headerless request and the unparseable-RemoteAddr request; devicelimit=0 succeeds for both. — A configured device cap is an outcome-wrapped guard and must fail closed (constitution): a request that cannot be counted is outside the cap. Least privilege (OWASP ASVS) withholds the anonymous identity until the request is attributable to a device inside that limit."
+  }
+]

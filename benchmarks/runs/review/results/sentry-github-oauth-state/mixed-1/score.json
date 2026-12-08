@@ -1,0 +1,73 @@
+{
+  "task": "sentry-github-oauth-state",
+  "arm": "mixed",
+  "run": "mixed-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never raises that fetch_state('github_authenticated_user') could return None or be missing and cause a null reference."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S18",
+        "S19",
+        "S20"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "The OAuth `state` is a fixed value, so it gives no CSRF protection.",
+      "reasoning": "The review says state = pipeline.signature is a static MD5 of class names and asks for a per-session secrets.token_hex() value instead."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S5",
+        "S10",
+        "S18",
+        "S19",
+        "S22"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "Integrations without a `sender` crash with KeyError",
+      "reasoning": "The review flags the unguarded read of integration.metadata['sender']['login'] as raising KeyError on integrations created without sender metadata."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 16,
+  "blocking_sections": 12,
+  "review_chars": 52533
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "When auth.anonymous.devicelimit  0 and a client sends no X-Grafana-Device-Id header, should the server reject anonymous authentication, fall back to a server-side device fingerprint (e.g. IP + User-Agent hash), or allow untracked access?",
+    "ruling": "When auth.anonymous.devicelimit  0, a missing or empty X-Grafana-Device-Id MUST fail anonymous authentication with an error and MUST insert no anondevice row; when devicelimit is 0 the same request MUST authenticate and stay untracked. Check: integration test with devicelimit=1 and no header expects an error and ListDevices count 0; with devicelimit=0 and no header expects success and count 0. — Untracked access makes the quota unenforceable, and an IP plus User-Agent fingerprint is a second identity scheme this change does not contain. Fail closed on missing identity (outcome-wrapped guards) and keep a single device key (simplicity, single source of truth)."
+  },
+  {
+    "id": 2,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "When anonymous device limit is exceeded, should ContextHandler map the error to HTTP 429 (Too Many Requests) with a descriptive payload or retain generic HTTP 401 (Unauthorized)?",
+    "ruling": "ErrDeviceLimitReached MUST map to HTTP 429 with stable code anonymous-device-limit and a message that the anonymous device limit is reached, and the body MUST leave out the configured limit and the live device count; every other anonymous auth error MUST keep its existing status. Check: handler test asserts status 429, JSON code anonymous-device-limit, and no configured-limit value; a non-quota auth failure stays 401. — A device quota is a capacity refusal, so 429 (RFC 6585, RFC 9457) stays distinct from credential failure for the auth SLI and the kill-switch runbook. Leaving the numbers out keeps the response least-privilege (OWASP) and machine-checkable."
+  },
+  {
+    "id": 3,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "When devicelimit  0, is the limit a soft cap that may be exceeded by up to the number of concurrent first-time requests (count then insert, as written), or a hard cap that must hold under concurrency (count and insert in one transaction with a lock or conditional insert)? And what concurrency test pins whichever is chosen?",
+    "ruling": "When devicelimit  0, CreateOrUpdateDevice MUST enforce a hard cap: capture one UTC now, then inside one sqlStore transaction (WithTransactionalDbSession) acquire a database-scoped lock before any read — MySQL GETLOCK('anon-device-limit', 1) with RELEASELOCK on every return, Postgres SET locktimeout = '1s' then pgadvisoryxactlock on a package-level constant, SQLite PRAGMA busytimeout = 1000 and BEGIN IMMEDIATE before the count — chosen with the existing GetDBType() switch; the in-transaction count uses anonymousDeviceExpiration (30  24  time.Hour) and that now; an in-window device refreshes updatedat and keeps the same slot; a new device inserts only when that count is < devicelimit, otherwise the call returns ErrDeviceLimitReached; a lock or transaction failure returns that error and inserts no row; devicelimit == 0 stays the unlocked upsert. Check: go test ./pkg/services/anonymous/anonimpl/anonstore/ -run TestIntegrationDeviceLimitHardCapUnderConcurrency -count=1 after raising the test DB max open connections to at least 20, and the test repeats 5 times (a) limit=1 with 20 barrier-started distinct new device IDs yields exactly 1 nil error, 19 errors.Is ErrDeviceLimitReached, and CountDevices over the 30-day window equals 1; (b) one in-window row already stored, 10 barrier-started new IDs all return ErrDeviceLimitReached, one concurrent refresh of that stored device ID returns nil, and the count stays 1. A pool left at 1 connection invalidates the check. — Outcome-wrapped guards require the quota to bind the committed insert during the concurrent first-seen spike that exhausts capacity, and one database lock in that same transaction is the shared source of truth across Grafana processes while staying on the existing anondevice schema (simplicity, single source of truth)."
+  }
+]

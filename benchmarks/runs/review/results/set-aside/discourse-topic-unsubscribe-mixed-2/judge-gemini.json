@@ -1,0 +1,54 @@
+{
+  "task": "discourse-topic-unsubscribe",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S15",
+        "S16"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "TopicsController#unsubscribe calls TopicUser.find_by(user_id: current_user.id, topic_id: params[:topic_id]) and immediately dereferences tu.notification_level (app/controllers/topics_controller.rb:105-107), raising NoMethodError whenever the user has no topic_users row.",
+      "reasoning": "The review explicitly identifies that TopicUser.find_by can return nil and dereferencing tu.notification_level without a nil check raises a NoMethodError (HTTP 500)."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Low",
+      "category": "style",
+      "core": false,
+      "sections": [
+        "S1",
+        "S15"
+      ],
+      "seats": [
+        "lead"
+      ],
+      "blocking": false,
+      "quote": "fix identifier typo stopNotificiationsText -> stopNotificationsText (controllers/topic-unsubscribe.js.es6:5, templates/topic/unsubscribe.hbs:3)",
+      "reasoning": "The review directly calls out the misspelled stopNotificiationsText property in the controller and template and requires renaming it to stopNotificationsText."
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 8,
+  "blocking_sections": 8,
+  "review_chars": 48173
+}

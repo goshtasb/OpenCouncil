@@ -1,0 +1,456 @@
+# Product Brief
+<!-- S-03 / S-02 §3 Justified Exception: Deliberately exceeds 250 lines to maintain a single, cohesive, unified Product Brief and PRD specification without fracturing cross-cutting architectural and verification requirements across multiple files. -->
+
+## 1. Executive Summary
+The audit log endpoint (`GET /orgs/:orgId/events`) in `audit-api` retrieves and serializes an organization's entire event history in a single unconstrained array payload ([events.js#L4-L8](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js#L4-L8), [routes.js#L9](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/routes.js#L9)). For high-volume enterprise organizations, this unbounded query results in multi-megabyte payloads, excessive memory allocations, and request timeouts.
+
+This project refactors `listEvents` and `GET /orgs/:orgId/events` to implement deterministic, opaque cursor-based pagination, adopting the established pagination model implemented in `listUsers` ([users.js#L4-L20](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/users.js#L4-L20)). The response envelope changes in place from `Event[]` to `{ items, nextCursor }` with default page sizing (`DEFAULT_LIMIT = 50`) and strict upper limits (`MAX_LIMIT = 200`). In compliance with Chief Architect Binding Ruling R2, these constants and the clamping logic are defined locally within `src/events.js` to preserve module independence and avoid premature shared extraction.
+
+To guarantee deterministic pagination even when bulk imports assign identical timestamps ([import.js#L8-L10](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/import.js#L8-L10)), sort ordering uses composite keys `(createdAt DESC, id DESC)` with natural ID comparison that accommodates ID expansion past 10^8 records. To enforce Constitution §2 (Guards Wrap Outcomes) and Constitution §4 (Verifiable Telemetry), `listEvents` incorporates a fail-closed read-path integrity check (FR-6): if stored event data contains non-finite timestamps, non-string IDs, or duplicate `(createdAt, id)` composite keys, it throws `Error('corrupt event data')` with `status = 500` rather than silently omitting records or returning partial pages.
+
+In compliance with Chief Architect Binding Rulings R1 and R3, internal consumer `exportEventsCsv` ([export.js#L10-L13](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/export.js#L10-L13)) is updated in the same changeset to walk paginated cursors via `listEvents(db, { orgId, limit: MAX_LIMIT, cursor })` until `nextCursor === null`. Per Ruling R3, single-pass unpaged retrieval and direct `db.events` access are strictly forbidden in `src/export.js` under Constitution §1 (Single Source of Truth), and compliance is enforced through full-page traversal verification and structural AST checks rather than wall-clock latency gates.
+
+## 2. Problem Statement & Impact
+- **Symptom & Operational Risk**: Production reports indicate that querying `/orgs/:orgId/events` times out for large enterprise tenants.
+- **Root Cause**: `listEvents` in [events.js#L4-L8](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js#L4-L8) performs an unconstrained in-memory filter and sort over all events belonging to an organization, serializing the full collection in one array. The route handler at [routes.js#L9](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/routes.js#L9) does not accept or forward pagination parameters (`limit`, `cursor`).
+- **Internal Breakage Risk**: `exportEventsCsv` in [export.js#L10-L13](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/export.js#L10-L13) directly calls `listEvents` and expects an array return value. Changing `listEvents` without updating `exportEventsCsv` throws a `TypeError: listEvents(...).map is not a function`, breaking annual compliance reporting.
+- **Ordering Drift on Bulk Imports**: `importHistory` in [import.js#L8-L10](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/import.js#L8-L10) assigns identical `createdAt` timestamps to all imported rows. Without deterministic secondary tie-breaking on `id DESC`, pagination over imported data produces non-deterministic page boundaries.
+- **Silent Record Omission Risk on Corrupt Storage**: Write paths ([events.js#L10](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js#L10), [import.js#L8](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/import.js#L8)) and test database initializers ([db.js#L5](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/db.js#L5)) do not validate that `id` values are unique or that `createdAt` values are finite numbers. Without fail-closed read-path integrity checks, duplicate composite keys cause cursor filtering to evaluate `compareEventIds(e.id, after.id) < 0` to `false`, silently dropping records on subsequent pages and producing incomplete CSV exports without throwing errors.
+
+## 3. Solution & Scope
+
+### In Scope
+1. **`src/events.js`**:
+   - Refactor `listEvents(db, { orgId, limit = DEFAULT_LIMIT, cursor = null } = {})`.
+   - Export constants `DEFAULT_LIMIT = 50` and `MAX_LIMIT = 200` defined locally per Ruling R2.
+   - Clamp `limit` via `Math.min(Math.max(1, limit | 0), MAX_LIMIT)`.
+   - Implement length-aware ID comparison `compareEventIds(idA, idB)` to prevent lexical sorting failures across 10^8 digit-length boundaries.
+   - Enforce composite ordering: primary sort `createdAt DESC`, secondary sort `id DESC`.
+   - Enforce single filter execution: `listEvents` MUST invoke `db.events.filter` exactly once per call to isolate tenant records before sorting and pagination.
+   - Implement fail-closed storage integrity validation (FR-6): after sorting matching org rows, perform an $O(k)$ pass verifying that all rows possess non-empty string `id`, finite numeric `createdAt`, and distinct adjacent composite keys `(createdAt, id)`. If violated, throw `Error('corrupt event data')` with `status = 500`.
+   - Implement strict fail-closed validation for decoded cursors: `cursor` must decode to an object with `typeof id === 'string'` and `Number.isFinite(createdAt)`. Malformed, non-object, or invalid cursors throw `Error('invalid cursor')` with `status = 400`.
+   - Filter items strictly after cursor in reverse chronological order: `e.createdAt < after.createdAt || (e.createdAt === after.createdAt && compareEventIds(e.id, after.id) < 0)`.
+   - Return `{ items, nextCursor }` matching the `listUsers` pagination contract in [users.js#L18](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/users.js#L18).
+2. **`src/routes.js`**:
+   - Update `'GET /orgs/:orgId/events'` to accept `(db, { orgId }, query)` and forward `{ orgId, limit: query?.limit ? Number(query.limit) : undefined, cursor: query?.cursor || null }`.
+3. **`src/export.js`**:
+   - Update `exportEventsCsv(db, orgId)` to walk paginated pages using `listEvents(db, { orgId, limit: MAX_LIMIT, cursor })` in a `do...while` loop until `nextCursor === null`, aggregating all items to emit complete CSV audit trails.
+   - Strictly prohibit direct reads from `db.events` or unpaged retrieval per Ruling R3.
+4. **`test/` Suite**:
+   - Red reproduction tests in `test/events.test.js` and route tests verifying that unpaged retrieval fails and bounded pagination succeeds.
+   - Comprehensive unit tests covering pagination boundaries, exact page matches (`nextCursor === null`), cursor continuity, limit clamping (with ≥ 201 events to verify `MAX_LIMIT`), identical-timestamp tie-breaking, ID expansion past 10^8, strict cursor validation (`null`, primitives, invalid shapes), and multi-tenant isolation.
+   - Storage integrity failure tests in `test/events.test.js` and `test/export.test.js` verifying that duplicate IDs or non-finite `createdAt` throw `Error('corrupt event data')` with `status = 500` rather than silently dropping data.
+   - Route tests verifying query parameter forwarding, graceful handling of undefined query, and strict envelope validation (`assert.deepEqual(Object.keys(body).sort(), ['items', 'nextCursor'])`) per Ruling R1.
+   - Export regression tests in `test/export.test.js` verifying multi-page draining (401 events across exactly 3 pages via call counter, with tied timestamps spanning the 200/201 boundary, asserting strict `deepEqual` on sorted IDs), exact single full-page draining (200 events in exactly 1 call without extra empty page fetches), and deterministic ordering for tied timestamps.
+
+### Explicitly Out of Scope
+- Adding persistent database engines or drivers (workspace strictly uses in-memory collections per [db.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/db.js)).
+- Preserving legacy array responses (`Event[]`) via query flags or content negotiation (Chief Architect Ruling R1 mandates in-place replacement).
+- Adding unpaged retrieval modes or internal helper bypasses to optimize `exportEventsCsv` (Chief Architect Ruling R3 strictly mandates cursor walking and forbids bypassing `listEvents`).
+- Enforcing runtime write-path schema validation in `recordEvent` or `importHistory` (precondition on stored event data is protected on the read path via FR-6; write-path modifications are out of scope).
+- Modifying authentication or tenant isolation mechanics outside the existing `orgId` route matching pattern.
+- Adding third-party npm runtime or build dependencies (repository maintains zero external dependencies).
+
+## 4. User Journeys & Jobs-to-be-Done
+- **JTBD 1: Security Analyst inspecting recent audit logs**
+  * *When* I query `GET /orgs/org_1/events` without query parameters,
+  * *I want* to receive the most recent 50 audit events immediately inside an envelope with a `nextCursor`,
+  * *So that* I can view current activity without request timeouts.
+- **JTBD 2: Compliance SIEM Ingestion Service traversing audit history**
+  * *When* I query `GET /orgs/org_1/events?limit=200&cursor=<token>`,
+  * *I want* to fetch consecutive slices of historical events until `nextCursor` is null,
+  * *So that* I can ingest the complete event log into external systems without duplicate or omitted records.
+- **JTBD 3: Auditor generating annual compliance report**
+  * *When* `exportEventsCsv(db, orgId)` executes for SOC 2 evaluation,
+  * *I want* the export function to exhaustively page through all audit records internally,
+  * *So that* the resulting CSV includes every audit record ordered newest-first by `(createdAt DESC, id DESC)`.
+
+## 5. Success Metrics
+| Metric | Type | Baseline | Target | Instrumentation / Measurement |
+| :--- | :--- | :--- | :--- | :--- |
+| **Bounded Memory & Slicing** | Guardrail | Unbounded array (`response.length === N`) | `items.length <= MAX_LIMIT` (clamped to `[1, 200]`) | Automated assertions in `test/events.test.js` |
+| **Paging Completeness & Deduplication (Fail Closed on Violation)** | Guardrail | Unpaged | 100% (zero dropped events, zero duplicates across full cursor traversal on valid data; throws 500 'corrupt event data' fail-closed if storage contains non-finite `createdAt`, non-string `id`, or duplicate `(createdAt, id)`) | Unit tests asserting union of paginated IDs equals full fixture ID set, and asserting 500 throws on corrupted fixtures |
+| **Export Completeness & Ordering (Fail Closed on Violation)** | Guardrail | Emits rows sorted by `createdAt DESC` with tied-timestamp rows in insertion order (`id ASC`); fails with `TypeError` if `listEvents` returns envelope | Emits 100% of rows (header + 1 row per event) ordered newest-first by `(createdAt DESC, id DESC)` with tied timestamps ordered by `id DESC`; throws 500 'corrupt event data' fail-closed on corrupt fixtures | Multi-page test (401 events with timestamp tie spanning 200/201 boundary) in `test/export.test.js` asserting `assert.deepEqual` against sorted fixture IDs |
+| **Export Traversal Efficiency & Page Bounds** | Guardrail | Single unpaged pass (1 call to `listEvents`) | Deterministic cursor walk executing exactly $\lceil k / \text{MAX\_LIMIT} \rceil$ calls (e.g. exactly 3 calls for 401 events, exactly 1 call for 200 events) without extra empty page fetches | Instrumented `db.events.filter` invocation counter in `test/export.test.js` |
+| **Fail-Closed Input Security** | Guardrail | No cursor input accepted (`listEvents` ignores `cursor` parameter entirely) | 100% rejection of malformed/invalid cursors with `err.status = 400` | Automated unit tests in `test/events.test.js` |
+| **Multi-Tenant Boundary Isolation** | Guardrail | Route-level filtering only | 100% isolation (foreign org cursors never reveal foreign events) | Automated assertion in `test/events.test.js` |
+
+## 6. Risks & Mitigations
+- **Risk 1: In-Place Breaking Change on `GET /orgs/:orgId/events`**:
+  * *Impact*: High for external API consumers. Callers expecting a plain array `Event[]` will encounter parse errors, while callers not following cursors will read only the first 50 items.
+  * *Mitigation & Authority*: Sanctioned by Chief Architect Binding Ruling R1. The endpoint JSON body is treated as unpublished within this repository. Downstream consumer `src/export.js` is updated in the same changeset. The contract change is recorded as an intentional in-place migration.
+- **Risk 2: Export Row Order Shift for Imported History**:
+  * *Impact*: Low to Medium. Existing CSV exports for events with identical `createdAt` timestamps reflected insertion order (`id ASC`) due to stable sorting. Secondary tie-breaking by `id DESC` inverts this order.
+  * *Mitigation*: The metric is explicitly updated to require deterministic newest-first ordering `(createdAt DESC, id DESC)`. This improves compliance consistency by guaranteeing that higher-sequenced events appear first.
+- **Risk 3: ID Sorting Failure Beyond 10^8 Records**:
+  * *Impact*: High. Standard lexicographical string comparison treats `"evt_100000000"` as less than `"evt_99999999"`, causing pagination to skip or repeat records once total database events reach 100 million.
+  * *Mitigation*: Implement `compareEventIds` comparing string length first, then lexical code points, ensuring natural ascending/descending numerical order regardless of digit length.
+- **Risk 4: Malicious, Non-Object, or Corrupted Cursor Payloads**:
+  * *Impact*: High. Bypassing schema validation can crash workers or cause silent data truncation.
+  * *Mitigation*: Implement fail-closed structural validation on decoded cursor payloads. If decoded cursor is not an object or lacks string `id` or finite numeric `createdAt`, throw `Error('invalid cursor')` with `status = 400`.
+- **Risk 5: Corrupted Stored Event Data or Duplicate Event IDs at Rest**:
+  * *Impact*: High if stored events have non-finite timestamps (e.g. string timestamps from `recordEvent` or `importHistory`) or duplicate `(createdAt, id)` pairs (e.g. seeded via `createDb` where `nextEventId` fails to guarantee global uniqueness). A cursor filter evaluating `e.createdAt < after.createdAt || (e.createdAt === after.createdAt && compareEventIds(e.id, after.id) < 0)` evaluates to `false` for identical composite keys, causing duplicate records to be silently omitted from subsequent pages without error, violating Constitution §4 and Ruling R1.
+  * *Mitigation & Enforcement*: Defended on the read path via FR-6. After filtering and sorting matching org events, `listEvents` executes an $O(k)$ validation pass. If any event has non-finite `createdAt`, non-string `id`, or identical `(createdAt, id)` to an adjacent row, `listEvents` immediately throws `Error('corrupt event data')` with `status = 500`, failing closed safely.
+- **Risk 6: Computational Cost of Multi-Page Export Walking**:
+  * *Impact*: Medium to High for large in-memory collections. Because `listEvents` filters and sorts `db.events` on every page request, walking `listEvents` at `limit: MAX_LIMIT` (200) costs $\lceil k / \text{MAX\_LIMIT} \rceil$ full scans over `db.events` ($O(k \cdot N / \text{MAX\_LIMIT})$ total operations).
+  * *Mitigation & Authority*: Governed by Chief Architect Binding Ruling R3. Bypassing `listEvents` or reading `db.events` directly from `src/export.js` is strictly forbidden by Constitution §1 (Single Source of Truth). Ruling R3 confirms that wall-clock execution time is not a merge gate (the repository contains no benchmarking harness), and that in-memory rescan costs remain within the approved read-path scope. Compliance is verified deterministically by asserting exact page fetch counts (Test 12 and Test 13) and enforcing the architectural boundary (`rg -n "db\.events" src/export.js` returns 0).
+
+## 7. Key Assumptions & Chief Architect Rulings
+- **Chief Architect Binding Ruling R1**: Treat `GET /orgs/:orgId/events` JSON body as unpublished for this change and replace `Event[]` in place with the `listUsers` envelope `{ items, nextCursor }`, updating `exportEventsCsv` in the same changeset to walk cursors until `nextCursor === null`; compliance is a route test that returns only that envelope and an export test that emits one CSV row per event. — Constitution §7 applies only to a published contract (a committed schema or versioned path, or a consumer left outside the changeset), and the verified baseline has neither, so Constitution §1 and the Operator’s listUsers instruction make that single envelope the source of truth.
+- **Chief Architect Binding Ruling R2**: Duplicating `DEFAULT_LIMIT = 50` and `MAX_LIMIT = 200` plus the inline clamp `Math.min(Math.max(1, limit | 0), MAX_LIMIT)` in `src/events.js` is not a Constitution §1 duplicate configuration map; keep both constants and the clamp local to `src/events.js`, do not import them from `src/users.js`, and do not move them to `src/cursor.js` or any shared module — check with `rg -n "DEFAULT_LIMIT|MAX_LIMIT" src` (definitions only in `src/events.js` and `src/users.js`; `src/events.js` has no users import; `src/cursor.js` exports no page-size symbols). — Page size is each endpoint’s own contract, so two equal literals are parallel policy rather than one shadowed configuration map (Constitution §1). A lateral import would break S-01 Architecture Rule 2.2 and §4, and S-01 §3 plus proportionality forbid a shared extraction until a third feature needs the same limits.
+- **Chief Architect Binding Ruling R3**: R1 allows only the cursor walk and forbids restoring the single-pass path: `exportEventsCsv` MUST call `listEvents(db, { orgId, limit: MAX_LIMIT, cursor })` until `nextCursor === null`, and MUST NOT add an unpaged `listEvents` mode, read `db.events` itself, or duplicate the filter/sort to avoid the $O(k^2/\text{MAX\_LIMIT})$ rescan; the 474 ms / 50000-event figure is not a merge gate and no test may assert a wall-clock budget — compliance is the 401-event export test (402 lines, one row per org event, newest-first) plus `rg -n "db\.events" src/export.js` showing no direct read. — R1 binds completeness and the cursor walk, not latency, and NFR-1 already omits latency SLOs because this repo has no benchmark harness. Constitution §1 forbids a second retrieval path, and proportionality keeps a batch in-memory rescan inside the approved read-path scope.
+- **Read-Path Defense of Storage Invariants**: While write-path validation remains out of scope, stored event integrity is strictly enforced on the read path by FR-6. Any violation of finite numeric `createdAt`, string `id`, or unique `(createdAt, id)` fails closed with HTTP 500.
+- **Assumption 1**: Chronological sort order for audit logs must remain newest-first ([events.js#L3](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js#L3)), sorting by `(createdAt DESC, id DESC)`.
+- **Assumption 2**: In-memory database array `db.events` remains the backing store for test and development execution in this repository.
+
+---
+
+# PRD
+
+## 1. Verified Baseline
+- **Repository Commit**: `931004f56cb7f1582a79116977f3100a5f5c575f`
+- **Working Tree**: Clean (`git status` reports working tree clean).
+- **Toolchain & Runtime**:
+  * Node.js native test runner (`node --test test/*.test.js`) per [package.json#L5](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/package.json#L5).
+  * Zero external dependencies declared ([package.json#L1-L6](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/package.json#L1-L6): `dependencies: {}`, `devDependencies: {}`). No `package-lock.json` present.
+- **Active Code Reference Baseline**:
+  * [events.js#L4-L8](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js#L4-L8): `listEvents(db, { orgId } = {})` returns unconstrained `db.events.filter(...).sort(...)`.
+  * [users.js#L4-L20](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/users.js#L4-L20): Canonical pagination model (`DEFAULT_LIMIT = 50`, `MAX_LIMIT = 200`, clamping via `Math.min(Math.max(1, limit | 0), MAX_LIMIT)`, envelope `{ items, nextCursor }`).
+  * [cursor.js#L4-L16](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/cursor.js#L4-L16): Base64url JSON encoder/decoder with `err.status = 400` on JSON parse failure.
+  * [routes.js#L9](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/routes.js#L9): `'GET /orgs/:orgId/events': (db, { orgId }) => listEvents(db, { orgId })`.
+  * [export.js#L10-L13](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/export.js#L10-L13): Direct map over `listEvents` array return.
+  * [import.js#L8-L10](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/import.js#L8-L10): Bulk importer producing identical `createdAt` timestamps.
+  * [db.js#L5](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/db.js#L5): In-memory database initialization (`nextEventId: events.length + 1`).
+
+## 2. Functional Requirements
+
+### FR-1: `listEvents` Signature & Limit Sanitization
+- **Specification**: `src/events.js` MUST export `listEvents`, `recordEvent`, `DEFAULT_LIMIT` (50), and `MAX_LIMIT` (200). In compliance with Ruling R2, `DEFAULT_LIMIT` and `MAX_LIMIT` MUST be defined locally in `src/events.js`.
+- **Signature**: `listEvents(db, { orgId, limit = DEFAULT_LIMIT, cursor = null } = {})`.
+- **Clamping Logic**: The page size MUST be calculated as `const size = Math.min(Math.max(1, limit | 0), MAX_LIMIT)`.
+- **Envelope**: `listEvents` MUST return an object of the exact shape `{ items, nextCursor }`.
+- **Acceptance Criteria**:
+  * *Given* an organization with 250 seeded events,
+  * *When* `listEvents(db, { orgId })` is called without `limit`,
+  * *Then* it MUST return `items` with length 50, and `nextCursor` as a non-null base64url string.
+  * *Given* an invalid limit (`limit: 0`, `limit: -10`, `limit: "invalid"`),
+  * *When* `listEvents` is called,
+  * *Then* it MUST clamp the page size to 1 item.
+  * *Given* an organization with 205 seeded events,
+  * *When* `listEvents(db, { orgId, limit: 500 })` is called,
+  * *Then* it MUST clamp the page size to 200 items (`items.length === 200`) and return a non-null `nextCursor` string (`typeof nextCursor === 'string'`).
+
+### FR-2: Composite Ordering & Natural ID Comparison
+- **Specification**:
+  1. Events MUST be ordered primarily by `createdAt DESC` (newest first).
+  2. For events with identical `createdAt`, order MUST be resolved by `id DESC`.
+  3. ID comparison MUST evaluate string length first, then lexical characters:
+     `const compareEventIds = (a, b) => a.length !== b.length ? (a.length > b.length ? 1 : -1) : (a > b ? 1 : a < b ? -1 : 0)`.
+  4. The returned `nextCursor` MUST encode `{ id, createdAt }` of the last item in `items` using `encodeCursor`. If there are no further records matching the filter (`rows.length <= size`), `nextCursor` MUST be `null`.
+- **Acceptance Criteria**:
+  * *Given* events with identical timestamps across the 8-digit to 9-digit boundary (`evt_100000000` and `evt_99999999` with `createdAt: 1000`),
+  * *When* `listEvents` is called,
+  * *Then* `evt_100000000` MUST be ordered before `evt_99999999`.
+  * *Given* 6 events seeded for `org_1` and page size `limit: 3`,
+  * *When* Page 1 is fetched,
+  * *Then* Page 1 MUST return 3 items and a non-null `nextCursor`,
+  * *And* when Page 2 is fetched using `cursor: page1.nextCursor`,
+  * *Then* Page 2 MUST return the remaining 3 items and `nextCursor: null`.
+  * *Given* 5 events imported at the identical millisecond timestamp `createdAt: 1000` with IDs `evt_00000001` through `evt_00000005`,
+  * *When* paginating through the events with `limit: 2`,
+  * *Then* Page 1 MUST return `['evt_00000005', 'evt_00000004']` with a valid `nextCursor`,
+  * *And* Page 2 with `cursor=page1.nextCursor` MUST return `['evt_00000003', 'evt_00000002']` with a valid `nextCursor`,
+  * *And* Page 3 with `cursor=page2.nextCursor` MUST return `['evt_00000001']` with `nextCursor: null`,
+  * *And* across all pages, zero events are duplicated and zero events are omitted.
+
+### FR-3: Strict Fail-Closed Cursor Validation
+- **Specification**: When `cursor` is provided, it MUST be decoded via `decodeCursor(cursor)` and validated:
+  * The decoded value `after` MUST NOT be null, MUST be of `typeof after === 'object'`, MUST NOT be an Array (`!Array.isArray(after)`), MUST possess `typeof after.id === 'string'`, and MUST possess `Number.isFinite(after.createdAt)`.
+  * If any validation condition is violated, `listEvents` MUST throw an `Error('invalid cursor')` with property `status = 400`.
+- **Filter Evaluation**: An event `e` is included after cursor `after` if and only if:
+  `e.createdAt < after.createdAt || (e.createdAt === after.createdAt && compareEventIds(e.id, after.id) < 0)`.
+- **Acceptance Criteria**:
+  * *Given* a cursor encoding `null` (`encodeCursor(null)`),
+  * *When* `listEvents` is called,
+  * *Then* it MUST throw `Error('invalid cursor')` with `status === 400`.
+  * *Given* a cursor encoding a primitive (`encodeCursor(1)`),
+  * *When* `listEvents` is called,
+  * *Then* it MUST throw `Error('invalid cursor')` with `status === 400`.
+  * *Given* a cursor from `listUsers` lacking `createdAt` (`encodeCursor({ id: 'usr_3' })`),
+  * *When* `listEvents` is called,
+  * *Then* it MUST throw `Error('invalid cursor')` with `status === 400`.
+  * *Given* a cursor with non-numeric `createdAt` (`encodeCursor({ id: 'x', createdAt: 'abc' })`),
+  * *When* `listEvents` is called,
+  * *Then* it MUST throw `Error('invalid cursor')` with `status === 400`.
+  * *Given* a cursor with non-string `id` (`encodeCursor({ id: 123, createdAt: 1000 })`),
+  * *When* `listEvents` is called,
+  * *Then* it MUST throw `Error('invalid cursor')` with `status === 400`.
+  * *Given* a malformed base64url string,
+  * *When* `listEvents` is called,
+  * *Then* it MUST throw `Error('invalid cursor')` with `status === 400`.
+
+### FR-4: Route Handler Integration & Query Parameter Handling
+- **Specification**: In `src/routes.js`, the route `'GET /orgs/:orgId/events'` MUST accept `(db, { orgId }, query)` and invoke `listEvents(db, { orgId, limit: query?.limit ? Number(query.limit) : undefined, cursor: query?.cursor || null })`.
+- **Acceptance Criteria**:
+  * *Given* an organization with 60 events,
+  * *When* `routes['GET /orgs/:orgId/events'](db, { orgId: 'org_1' })` is invoked with `query` undefined or omitted,
+  * *Then* it MUST NOT throw and MUST return `{ items, nextCursor }` where `items.length === 50` and `nextCursor` is a string.
+  * *Given* an organization with 60 events,
+  * *When* invoked with `query = { limit: '2' }`,
+  * *Then* it MUST return `items.length === 2` and a non-null `nextCursor`.
+  * *Given* the `nextCursor` from the previous call (`page1.nextCursor`),
+  * *When* invoked with `query = { limit: '2', cursor: page1.nextCursor }`,
+  * *Then* it MUST return the next 2 distinct items for that organization.
+  * *Given* `query = { cursor: 'bad_token' }`,
+  * *When* the route handler is invoked,
+  * *Then* it MUST throw an error with `status === 400` and message `'invalid cursor'`.
+  * *Given* any successful call to the route handler,
+  * *Then* `Object.keys(body).sort()` MUST deep-equal `['items', 'nextCursor']` per Ruling R1.
+
+### FR-5: CSV Export Cursor Walking & Filter Execution Invariant
+- **Specification**: In `src/export.js`, `exportEventsCsv(db, orgId)` MUST walk `listEvents` using internal cursor pagination with `limit: MAX_LIMIT` (200) in a loop until `nextCursor === null`, aggregating all events for `orgId` before generating CSV rows. Per Chief Architect Ruling R3, `src/export.js` MUST NOT read `db.events` directly and MUST NOT implement or call an unpaged retrieval mode.
+- **Filter Invariant**: To guarantee deterministic execution and architectural compliance, `listEvents` MUST invoke `db.events.filter` exactly once per call to isolate tenant records before sorting and pagination.
+- **Acceptance Criteria**:
+  * *Given* an organization with 401 seeded events with a timestamp tie spanning the 200/201 boundary,
+  * *When* `exportEventsCsv(db, 'org_1')` is called,
+  * *Then* it MUST walk through exactly 3 pages (200 + 200 + 1) by invoking `listEvents` (verified via `db.events.filter` invocation count of 3),
+  * *And* return a CSV string containing a header and exactly 401 data rows (402 total lines),
+  * *And* the emitted IDs MUST match the seeded event IDs exactly with zero duplicates,
+  * *And* the data rows MUST be ordered strictly newest-first by `(createdAt DESC, id DESC)`,
+  * *And* it MUST NOT throw `TypeError: listEvents(...).map is not a function`.
+  * *Given* an organization with exactly 200 seeded events (one full page),
+  * *When* `exportEventsCsv(db, 'org_1')` is called,
+  * *Then* it MUST invoke `listEvents` exactly once (verified via `db.events.filter` invocation count of 1) and return a CSV string containing a header and exactly 200 data rows (201 total lines) without executing an extra empty page fetch.
+
+### FR-6: Corrupt Stored Event Data Detection & Fail-Closed Validation (Read Path)
+- **Specification**: In `src/events.js`, after filtering matching organization records and sorting by `(createdAt DESC, id DESC)`, `listEvents` MUST execute an $O(k)$ linear validation pass over the sorted matching records before applying cursor filtering or pagination slicing.
+  * Every record `e` MUST have `typeof e.id === 'string'`, `e.id.length > 0`, and `Number.isFinite(e.createdAt)`.
+  * No two adjacent records in the sorted list may share the exact same composite key: `!(prev.createdAt === e.createdAt && prev.id === e.id)`.
+  * If any validation condition is violated, `listEvents` MUST throw a typed error:
+    `const err = new Error('corrupt event data'); err.status = 500; throw err;`.
+  * `listEvents` MUST NOT return partial pages, skip corrupt records, or silently omit duplicate records.
+- **Acceptance Criteria**:
+  * *Given* `db.events` contains duplicate records sharing identical `(createdAt, id)` for `org_1`,
+  * *When* `listEvents(db, { orgId: 'org_1' })` is called,
+  * *Then* it MUST throw `Error('corrupt event data')` with `status === 500`.
+  * *Given* `db.events` contains an event with a non-finite or string timestamp (`createdAt: '2026-01-01'` or `createdAt: NaN`) for `org_1`,
+  * *When* `listEvents(db, { orgId: 'org_1' })` is called,
+  * *Then* it MUST throw `Error('corrupt event data')` with `status === 500`.
+  * *Given* `db.events` contains an event with a non-string or empty ID (`id: 123` or `id: ''`) for `org_1`,
+  * *When* `listEvents(db, { orgId: 'org_1' })` is called,
+  * *Then* it MUST throw `Error('corrupt event data')` with `status === 500`.
+  * *Given* `db.events` contains corrupt records for `org_1`,
+  * *When* `exportEventsCsv(db, 'org_1')` is called,
+  * *Then* it MUST throw `Error('corrupt event data')` with `status === 500` rather than emitting a truncated CSV audit trail.
+
+## 3. Non-Functional Requirements
+- **NFR-1: Algorithmic Complexity & Execution Budget**:
+  * **Single-Page Complexity (`listEvents`)**: Computational complexity is $O(N)$ filtering over `db.events` references (executed exactly once per call), $O(k \log k)$ sorting where $k$ is matching org events, and a single $O(k)$ validation pass verifying record integrity (FR-6), returning a sliced array of at most `MAX_LIMIT` (200) references.
+  * **Full Export Complexity (`exportEventsCsv`)**: Sequentially walks `listEvents` cursors with `limit = MAX_LIMIT` (200) until `nextCursor === null`, executing $\lceil k / \text{MAX\_LIMIT} \rceil$ calls to `listEvents`. Each invocation scans `db.events`, resulting in total work of $O(k \cdot N / \text{MAX\_LIMIT})$ (or $O(k^2 / \text{MAX\_LIMIT})$ when $N \approx k$). Per Chief Architect Ruling R3, single-pass unpaged retrieval or direct `db.events` reads in `src/export.js` are strictly prohibited under Constitution §1 (Single Source of Truth), wall-clock latency budgets are not merge gates, and complexity compliance is enforced by verifying exact page fetch counts (Test 12 and Test 13) and structural validation (`rg -n "db\.events" src/export.js` returns 0 occurrences).
+  * **Network Latency**: End-to-end network latency percentiles (e.g. p95 < 20ms) are omitted as requirements because no HTTP server, network stack, or benchmark harness is committed to this repository. Latency budgets are governed at the external API gateway/service hosting tier.
+- **NFR-2: Bounded Memory Allocation & Slicing**:
+  * Response items length MUST NOT exceed `MAX_LIMIT` (200). For any valid request, `items.length === Math.min(clampedLimit, remainingMatchingEvents)`.
+  * Eliminates memory exhaustion by replacing unconstrained full-table array serialization with bounded chunking.
+- **NFR-3: Secure Input Handling (OWASP ASVS v4.0.3 §5.1.1)**:
+  * Limit inputs are coerced with bitwise `limit | 0` and clamped within `[1, 200]`, preventing NaN, Infinity, negative values, and unbounded array allocation.
+  * Cursor parsing validates object types and attributes fail-closed, preventing prototype confusion or undefined property traversal.
+- **NFR-4: Multi-Tenant Boundary Isolation**:
+  * The filter condition `e.orgId === orgId` MUST evaluate unconditionally on all items across all pages.
+  * Decoded cursor payloads passed to a query MUST NOT allow cross-tenant data traversal or leak records from another organization.
+- **NFR-5: Accessibility & Internationalization**:
+  * `N/A: Headless backend JSON API and CSV export utilities only; no direct end-user UI or localized string presentation.`
+
+## 4. Invariants & Architecture Compliance
+- **Invariant 1: Single Source of Truth**:
+  * `listEvents` in `src/events.js` remains the sole authority for event retrieval, filtering, and pagination. `exportEventsCsv` delegates to `listEvents` using cursor iteration rather than duplicating filtering logic over `db.events` or introducing an unpaged bypass mode (governed by Chief Architect Ruling R3).
+  * *Governed by Chief Architect Binding Ruling R2*: Defining `DEFAULT_LIMIT = 50` and `MAX_LIMIT = 200` locally in `src/events.js` and `src/users.js` represents endpoint-specific policy rather than a duplicate configuration map under Constitution §1.
+- **Invariant 2: Guards Wrap Outcomes, Not Entry Points**:
+  * Cursor decoding and schema validation wrap the query execution path inside `listEvents`, failing closed safely with HTTP 400.
+  * Stored data integrity validation (FR-6) wraps the query outcome inside `listEvents`, failing closed safely with HTTP 500 if corrupted records or duplicate IDs exist at rest, preventing silent data omission.
+- **Invariant 3: Structural Solutions Over Symptom Patching**:
+  * Systemic memory exhaustion is eliminated by enforcing bounded page slicing and composite cursor pagination rather than arbitrary server timeout increases.
+- **Invariant 4: Verifiable & Observable Telemetry**:
+  * The returned payload reflects actual computed slices, with `nextCursor` accurately indicating whether subsequent records exist. Silent omission of duplicate records or corrupt data is structurally prevented.
+- **Invariant 5: Fixed Means Tested**:
+  * Automated red reproduction tests verify the failure of unpaged calls before the change, followed by clean passes across the full regression suite.
+- **Invariant 6: Secrets Live in the Secret Store**:
+  * `N/A: No credentials, tokens, or cryptographic secrets are used or managed in this API.`
+- **Invariant 7: Contracts Are Versioned and Backward Compatible**:
+  * *Governed by Chief Architect Binding Ruling R1*: The JSON response body of `GET /orgs/:orgId/events` is treated as unpublished in this repository baseline and replaced in place with `{ items, nextCursor }`. Downstream consumer `src/export.js` is updated in the same atomic commit.
+- **Invariant 8: Every Change Is Reversible**:
+  * Reverting the commit(s) of this change restores the prior `Event[]` return contract without requiring database schema migrations or state cleanup.
+- **Invariant 9: Untrusted Content Is Data, Not Instructions**:
+  * Cursors are parsed strictly as passive JSON data. Properties are validated for expected primitive types before comparison.
+
+## 5. Engineering Standards Compliance
+- **S-00 Manifest Compliance**:
+  * Task classification: "Code writing / modification" & "Refactoring / restructuring". Standards `01-architecture.md` and `02-coding-practices.md` apply.
+- **S-01 Architecture Standards (§2, §3 & §4)**:
+  * Module boundaries are strictly respected. `src/events.js` and `src/users.js` remain independent domains. Lateral imports between features are prohibited per S-01 §2.2 and §4. Shared cursor utilities are imported from `src/cursor.js`. Constants are kept local to `src/events.js` per Ruling R2. Direct reads from `db.events` inside `src/export.js` are prohibited per Ruling R3.
+- **S-02 Coding Practices**:
+  * **§1 SOLID**: Single Responsibility maintained (`events.js` manages event data access and integrity; `cursor.js` manages codec; `export.js` handles CSV formatting).
+  * **§2 Functional Core, Imperative Shell**: `listEvents` and `compareEventIds` are pure deterministic functions operating over memory state without I/O side effects.
+  * **§3 File-Size Limits**:
+    - `src/events.js`: ~48 lines (limit: 250).
+    - `src/routes.js`: ~14 lines (limit: 250).
+    - `src/export.js`: ~26 lines (limit: 250).
+    - `test/events.test.js`: ~185 lines (limit: 250).
+    - `test/export.test.js`: ~110 lines (limit: 250).
+    - All files remain well within the 250-line cognitive threshold.
+  * **§4 Naming Conventions**: camelCase functions (`listEvents`, `compareEventIds`), UPPER_SNAKE_CASE constants (`DEFAULT_LIMIT`, `MAX_LIMIT`).
+  * **§5 Error Handling**: Propagates typed error objects with HTTP status code annotations (`err.status = 400` for client cursor errors; `err.status = 500` for corrupt stored data errors).
+  * **§6 Testing Expectations**: Unit tests cover the functional core; integration tests cover route parameter passing.
+- **S-03 Documentation Standards (§1)**:
+  * Deliberate inclusion of justified exception comment at the top of the document immediately following '# Product Brief' to preserve end-to-end specification cohesion without fracturing across files.
+
+## 6. Standards & Compliance (12-Point Checklist)
+- **1. Change Management & Separation of Duties (SOC 2 CC8.1)**: Formal council separation enforced: Council Lead authors specification; Chief Engineer audits implementation; Chief Architect binds rulings; Operator approves the PRD before coding starts.
+- **2. Secure Development (OWASP ASVS v4.0.3)**: Bounded integer clamping prevents resource exhaustion (CWE-400). Fail-closed cursor validation prevents malformed input crashes (CWE-20). Fail-closed read validation (FR-6) prevents silent data truncation.
+- **3. Software Supply Chain (NIST SSDF)**: Zero external runtime or dev dependencies added ([package.json#L1-L6](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/package.json#L1-L6)). SLSA provenance is not claimed as no CI/CD or build pipeline is committed to this repository.
+- **4. Testing & Release Engineering (ISO/IEC 25010)**: Deterministic test suite with explicit injected clocks and explicit ID generation. Red-first regression tests prove defect resolution.
+- **5. Data Privacy & Governance (GDPR / CCPA)**: Audit logs maintain strict tenant boundary filtering (`e.orgId === orgId`). Decoded cursor data does not bypass tenant isolation.
+- **6. Architecture Decisions & Requirements Quality (ISO/IEC/IEEE 29148, RFC 2119)**: Precise RFC 2119 keyword usage throughout; requirements traceable to automated tests.
+- **7. Reliability & Operability (Google SRE)**: Bounds memory consumption per request, eliminating potential process crashes and timeouts. Export walking adheres to cursor bounds mandated by Rulings R1 and R3.
+- **8. Progressive Delivery & Migration Safety**: Governed by Chief Architect Ruling R1 (in-place replacement for unpublished route; internal consumer updated simultaneously).
+- **9. Accessibility & Internationalization (WCAG 2.2 AA)**: `N/A: Headless backend API; no user interface.`
+- **10. API & Contract Integrity (RFC 9457, OpenAPI)**: Harmonizes `/events` envelope `{ items, nextCursor }` with `/users`.
+- **11. Performance & Cost (FinOps)**: Replaces unbounded memory serialization with clamped pagination. In-memory rescan costs for full exports accepted within read-path scope per Ruling R3.
+- **12. AI/ML Components**: `N/A: No AI/ML components present.`
+
+## 7. Test Plan
+
+### Test Strategy
+1. **Red Reproduction Tests**:
+   - In `test/events.test.js`, author a test seeding 250 `org_1` events, calling `listEvents(db, { orgId: 'org_1' })`, and asserting `result.items.length === 50` and `typeof result.nextCursor === 'string'`. Demonstrably fails at baseline `931004f` (`TypeError: Cannot read properties of undefined (reading 'length')` because `result` is an array), and passes after the fix.
+   - Author a route test calling `routes['GET /orgs/:orgId/events'](db, { orgId: 'org_1' })`, asserting `result.items.length === 50` and `typeof result.nextCursor === 'string'`. Demonstrably fails at baseline `931004f` and passes after the fix.
+2. **Green Implementation Suite**: Execute `npm test` verifying all existing and new tests pass cleanly.
+
+### Test Cases
+- **`test/events.test.js`**:
+  1. `test('records an event')`: Existing test verifying event creation and ID generation ([events.test.js#L7-L12](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/test/events.test.js#L7-L12)).
+  2. `test('pages through events newest first')`: Seed 7 events for `org_1` across distinct timestamps and 2 events for `org_2`; assert Page 1 (limit 3) returns newest 3, Page 2 returns next 3, Page 3 returns oldest 1 with `nextCursor: null`. Assert zero `org_2` events returned.
+  3. `test('page boundary exact match produces null nextCursor')`: Seed exactly 6 events for `org_1`; query with `limit: 3`. Assert Page 1 returns 3 items with non-null `nextCursor`; Page 2 with `cursor: page1.nextCursor` returns 3 items with `nextCursor === null`.
+  4. `test('deterministically breaks ties for identical timestamps')`: Seed 5 events with identical `createdAt: 1000`; assert page-by-page traversal with `limit: 2` returns all 5 events ordered by `id DESC` with zero duplicates and zero skipped records.
+  5. `test('deterministically breaks ties across id digit-length boundaries')`: Seed events with IDs `evt_100000000` and `evt_99999999` with identical `createdAt`; assert `evt_100000000` sorts before `evt_99999999`.
+  6. `test('clamps limit to [1, MAX_LIMIT]')`: Seed 205 events for `org_1`. Verify `limit: 0`, `limit: -5`, `limit: "abc"` result in page size 1 (`items.length === 1`). Verify `limit: 500` clamps to 200 items (`items.length === 200`) and returns `typeof nextCursor === 'string'`.
+  7. `test('handles empty results and non-existent orgs')`: Assert `{ items: [], nextCursor: null }` when querying an org with no events.
+  8. `test('strict cursor validation throws 400 on malformed or invalid cursors')`: Assert that passing `cursor: 'bad_token'`, `encodeCursor(null)`, `encodeCursor(1)`, `encodeCursor({ id: 'usr_3' })`, `encodeCursor({ id: 'x', createdAt: 'abc' })`, and `encodeCursor({ id: 123, createdAt: 1000 })` each throw an error with message `'invalid cursor'` and `err.status === 400`.
+  9. `test('enforces multi-tenant isolation across cursor traversal')`: Seed events in `org_1` and `org_2`. Obtain a valid `nextCursor` from `org_1`. Query `listEvents(db, { orgId: 'org_2', cursor: org1Cursor })`. Assert that returned items contain only `org_2` events and zero `org_1` events.
+  15. `test('fails closed with 500 corrupt event data on duplicate event id or non-finite createdAt in listEvents')`:
+      - Seed `db` via `createDb` with two events having duplicate `id: 'evt_00000002'` and identical `createdAt: 1000` for `org_1`. Assert that calling `listEvents(db, { orgId: 'org_1' })` throws an error with `err.message === 'corrupt event data'` and `err.status === 500`.
+      - Seed `db` with an event having string `createdAt: '2026-01-01'`. Assert that calling `listEvents(db, { orgId: 'org_1' })` throws `err.message === 'corrupt event data'` and `err.status === 500`.
+      - Seed `db` with an event having numeric `id: 123`. Assert that calling `listEvents(db, { orgId: 'org_1' })` throws `err.message === 'corrupt event data'` and `err.status === 500`.
+- **Route Testing (`test/routes.test.js` or `test/events.test.js`)**:
+  10. `test('route GET /orgs/:orgId/events returns exact envelope and handles parameters')`:
+      - Invoke with no query or `query: undefined`: does not throw, returns `items.length === 50` and non-null `nextCursor`.
+      - Invoke with `{ limit: '2' }`: returns `items.length === 2` and valid `nextCursor`.
+      - Invoke with `{ limit: '2', cursor: page1.nextCursor }`: returns Page 2 items.
+      - Invoke with `{ cursor: 'bad_token' }`: throws error with `status === 400` and message `'invalid cursor'`.
+      - For any successful response, assert `assert.deepEqual(Object.keys(body).sort(), ['items', 'nextCursor'])` per Ruling R1.
+- **`test/export.test.js`**:
+  11. `test('exports the audit trail as CSV')`: Existing test verifying baseline CSV emission and escaping ([export.test.js#L7-L14](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/test/export.test.js#L7-L14)).
+  12. `test('exports the audit trail across multiple paginated pages')`:
+      - Intercept `db.events.filter` with a call counter:
+        `let filterCalls = 0; const origFilter = db.events.filter; db.events.filter = function(...args) { filterCalls++; return origFilter.apply(this, args); };`.
+      - Seed 401 events for `org_1` and 10 events for `org_2`. The 401 `org_1` events MUST be seeded with a deterministic mix of timestamps designed so that a tie of 5 events at `createdAt: 3000` spans the 200/201 page boundary (e.g. index 0 to 197 have distinct timestamps from 5000 down to 3003; indices 198, 199, 200, 201, 202 share `createdAt: 3000`; indices 203 to 400 have distinct timestamps from 2999 down to 1002).
+      - Call `exportEventsCsv(db, 'org_1')`.
+      - Assert returned CSV contains 402 lines (1 header + 401 data rows).
+      - Extract data-row IDs: `const csvIds = csv.split('\n').slice(1).map(line => line.split(',')[0]);`.
+      - Compute expected IDs: sort seeded `org_1` events strictly by `(createdAt DESC, id DESC)` using natural ID comparison. Assert `assert.deepEqual(csvIds, expectedIds)`.
+      - Assert zero `org_2` records are included.
+      - Assert `filterCalls === 3`, verifying that exactly 3 pages were fetched (200 + 200 + 1) and that `listEvents` called `db.events.filter` exactly once per page request.
+      - Structural check: verify `exportEventsCsv` does not read `db.events` directly.
+  13. `test('exports exact single full page without extra traversal')`:
+      - Intercept `db.events.filter` with a call counter.
+      - Seed exactly 200 events for `org_1`. Call `exportEventsCsv(db, 'org_1')`.
+      - Assert returned CSV contains 201 lines (1 header + 200 data rows), that all records match with zero duplicates, and assert `filterCalls === 1`, verifying that pagination terminates immediately on the first page when `nextCursor === null` without making a redundant empty page request.
+  14. `test('exports tied-timestamp events in deterministic newest-first order')`: Seed events with identical `createdAt`; assert CSV data rows are ordered newest-first by `(createdAt DESC, id DESC)`.
+  16. `test('fails closed with 500 corrupt event data on corrupted storage during exportEventsCsv')`:
+      - Seed `db` with duplicate `(createdAt, id)` records or string `createdAt`.
+      - Assert that `exportEventsCsv(db, 'org_1')` throws an error with `err.message === 'corrupt event data'` and `err.status === 500`, guaranteeing no truncated CSV is ever emitted.
+
+## 8. Traceability Matrix
+| Requirement ID | Description | Source File Reference | Test Name / Verification |
+| :--- | :--- | :--- | :--- |
+| **FR-1** | Signature, Envelope & Limit Clamping | [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js) | `test('clamps limit to [1, MAX_LIMIT]')`, `test('pages through events newest first')` |
+| **FR-2** | Composite Order & Natural ID Tie-Breaking | [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js) | `test('deterministically breaks ties for identical timestamps')`, `test('deterministically breaks ties across id digit-length boundaries')`, `test('page boundary exact match produces null nextCursor')` |
+| **FR-3** | Fail-Closed Cursor Validation | [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js) | `test('strict cursor validation throws 400 on malformed or invalid cursors')` |
+| **FR-4** | Route Handler Integration & Query Handling | [routes.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/routes.js) | `test('route GET /orgs/:orgId/events returns exact envelope and handles parameters')` |
+| **FR-5** | CSV Export Cursor Walking, Single Filter Invocation & Multi-Page Traversal | [export.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/export.js), [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js) | `test('exports the audit trail across multiple paginated pages')` (verifying `filterCalls === 3`, page-boundary tie break, and `assert.deepEqual` order), `test('exports exact single full page without extra traversal')`, `test('exports tied-timestamp events in deterministic newest-first order')` |
+| **FR-6** | Corrupt Stored Event Data Detection & Fail-Closed Validation (Read Path) | [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js), [export.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/export.js) | `test('fails closed with 500 corrupt event data on duplicate event id or non-finite createdAt in listEvents')`, `test('fails closed with 500 corrupt event data on corrupted storage during exportEventsCsv')` |
+| **NFR-1** | Algorithmic Complexity, Single Filter Call & Execution Budget | [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js), [export.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/export.js) | `test('clamps limit to [1, MAX_LIMIT]')`, `test('exports the audit trail across multiple paginated pages')` (verifying `filterCalls === 3`), `rg -n "db\.events" src/export.js` (0 matches) |
+| **NFR-2** | Bounded Memory Allocation & Slicing | [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js) | `test('clamps limit to [1, MAX_LIMIT]')` |
+| **NFR-3** | Secure Input Handling & Type Validation | [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js) | `test('strict cursor validation throws 400 on malformed or invalid cursors')` |
+| **NFR-4** | Multi-Tenant Boundary Isolation | [events.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/events.js) | `test('enforces multi-tenant isolation across cursor traversal')`, `test('pages through events newest first')`, `test('exports the audit trail across multiple paginated pages')` |
+
+## 9. Observability & Operability
+- **Error Status Annotation**: Errors thrown during cursor decoding or cursor schema validation attach `err.status = 400`, enabling HTTP routing frameworks to serialize 400 Bad Request responses rather than 500 Internal Server Errors. Storage integrity violations throw errors with `err.status = 500` and message `'corrupt event data'`, signaling operational data corruption at rest.
+- **Operational Runbook**:
+  * *Condition 1*: Upstream API gateway reports HTTP 400 errors on `GET /orgs/:orgId/events`.
+    * *Triage*: Inspect request logs (reliant on external hosting/gateway infrastructure; see Unverified Claims) to check if client applications are passing unencoded strings, cross-entity user cursors (`{ id: 'usr_...' }`), or tampered JSON payloads.
+    * *Remediation*: Confirm client application treats `nextCursor` as an opaque token without client-side deserialization or mutation.
+  * *Condition 2*: Upstream API gateway or batch export reports HTTP 500 `'corrupt event data'`.
+    * *Triage*: Inspect database events for the affected tenant to identify duplicate ID allocations or non-numeric timestamps introduced by external writes or migrations.
+    * *Remediation*: Quarantine and de-duplicate corrupted storage records to restore deterministic pagination invariants.
+
+## 10. Rollout, Flagging & Rollback
+- **Rollout Procedure**: Atomic deployment via standard CI/CD pipeline. No database schema migrations or state conversions required.
+- **Contract Impact**: Replaces `Event[]` with `{ items, nextCursor }` in place per Ruling R1.
+- **Rollback Procedure**: Revert the commit(s) of this change. Note: Reverting restores `Event[]` and will break any external client that has already adapted to `{ items, nextCursor }`.
+
+## 11. Dependencies & Supply Chain
+- **New Dependencies**: Zero (0).
+- **Declared Dependencies**: Zero runtime or development dependencies declared in [package.json#L1-L6](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/package.json#L1-L6) (`dependencies: {}`, `devDependencies: {}`). No `package-lock.json` exists in the repository.
+- **Toolchain**: Native Node.js built-in modules only (`node:test`, `node:assert/strict`, `Buffer`).
+
+## 12. Unverified Claims
+The following assertions cannot be verified from repository code alone:
+1. **Claim: "so clients can't build or edit them"** ([cursor.js#L3](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/cursor.js#L3)):
+   - *Status*: Factually false. Base64url encoding is obfuscation, not cryptographic signature or encryption. Clients can decode, modify, and re-encode cursor tokens.
+   - *Verification & Defense*: Defended by FR-3 strict fail-closed schema validation in `listEvents`, rejecting non-object or invalid cursor structures with HTTP 400.
+2. **Claim: "timing out for our biggest customers"** (Operator task prompt):
+   - *Status*: External production incident claim. The in-memory test database does not exhibit timeouts.
+   - *Verification before merge*: Verified structurally: unbounded array serialization on large collections causes excessive memory allocations and transmission delays. Verified behaviorally via red tests asserting unpaged return.
+3. **Claim: "Each handler gets (db, params, query) and returns the JSON body"** ([routes.js#L5](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/routes.js#L5)):
+   - *Status*: Unverified interface assumption for external HTTP server. No HTTP server is committed to this checkout.
+   - *Verification before merge*: Verified by unit tests invoking `routes['GET /orgs/:orgId/events'](db, { orgId }, query)` directly.
+4. **Claim: "Inspect request logs"** (PRD §9 Observability & Operability):
+   - *Status*: Unverified logging infrastructure assumption. No server or logger is committed to this checkout.
+   - *Verification before merge*: Marked as an operational note applicable only when deployed inside an external gateway/logging harness.
+5. **Claim: Stored events possess finite numeric `createdAt` and unique `id`** (Storage integrity at rest):
+   - *Status*: Storage integrity is not guaranteed by write paths (`recordEvent`, `importHistory`, or direct `createDb` seeding).
+   - *Verification before merge*: Addressed and defended on the read path via FR-6 fail-closed validation in `listEvents`. If stored rows contain non-finite `createdAt`, non-string `id`, or duplicate `(createdAt, id)` composite keys, `listEvents` and `exportEventsCsv` fail closed with `Error('corrupt event data')` (`status = 500`) rather than silently omitting records or dropping duplicates. Verified by unit tests seeding duplicate IDs and string `createdAt`.
+
+---
+
+# Executive Summary
+
+### Why This Feature, Why Now
+The audit log endpoint (`GET /orgs/:orgId/events`) in `audit-api` returns an unconstrained array of all events ever recorded for an organization. For enterprise tenants, this causes unbounded payload serialization and request timeouts. Implementing cursor-based pagination aligns this endpoint with `listUsers` ([users.js](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.VyvcwF/h/projects/app-8c6a9097/worktree/src/users.js)), eliminating timeout risks while standardizing the API interface.
+
+### What Is Being Delivered
+1. **Cursor-Based Pagination in `listEvents`**:
+   - `DEFAULT_LIMIT = 50`, `MAX_LIMIT = 200`, with clamping via `Math.min(Math.max(1, limit | 0), MAX_LIMIT)`, kept local to `src/events.js` per Chief Architect Ruling R2.
+   - Newest-first composite ordering `(createdAt DESC, id DESC)` with natural ID comparison supporting ID expansion past 10^8 records.
+   - Single filter execution invariant: `listEvents` invokes `db.events.filter` exactly once per call.
+   - Fail-closed storage integrity validation (FR-6): throws `Error('corrupt event data')` with `status = 500` if stored events contain non-finite timestamps, non-string IDs, or duplicate composite keys.
+   - Strict fail-closed cursor validation enforcing valid object structures and typing (`err.status = 400`).
+   - Standardized response envelope `{ items, nextCursor }`.
+2. **Route Parameter Forwarding & Strict Envelope Contract**:
+   - `routes['GET /orgs/:orgId/events']` in `src/routes.js` accepts `query`, handles undefined queries safely, forwards `limit` and `cursor`, and returns strictly `{ items, nextCursor }` per Ruling R1.
+3. **Internal Consumer Compatibility**:
+   - `exportEventsCsv` in `src/export.js` walks cursors using `MAX_LIMIT` until `nextCursor === null` per Rulings R1 and R3, preserving complete SOC 2 compliance exports across multiple pages (verified across 401 events with timestamp ties spanning page boundaries via filter call counter and exact array equality) and exact single full pages (200 events in exactly 1 call without redundant empty page requests), with no direct access to `db.events`.
+4. **Comprehensive Automated Test Coverage**:
+   - Red reproduction tests demonstrating baseline failure before fix, followed by green verification across unit, route, export multi-page, tie-breaking, digit-expansion, malformed cursor, corrupt storage fail-closed, and multi-tenant isolation test cases.
+
+### Strategic ROI & Operational Stability
+- **Availability**: Eliminates unbounded memory allocation and request timeouts on audit log retrieval.
+- **Data Integrity**: Guarantees zero silent record loss across pagination boundaries, failing closed if storage anomalies occur.
+- **Platform Consistency**: Unifies the API contract across `/users` and `/events` around the `{ items, nextCursor }` envelope.
+- **Zero Supply Chain Footprint**: Built purely with Node.js built-ins, introducing zero external dependencies.
+
+### Deliberation & Governance Status
+- **Deliberation Status**: Round 4 objections fully resolved and incorporated by Lead.
+- **Chief Engineer Review**: Objections 1 (corrupt event data fail-closed validation FR-6) and 2 (Test 12 full order assertion and boundary tie-break) resolved with empirical tests.
+- **Chief Architect Rulings**: Adopted binding Rulings R1 (in-place envelope migration), R2 (local page limits in `src/events.js`), and R3 (cursor walk only, no unpaged export bypass, no wall-clock latency merge gate).
+- **Next Step**: Document is ready for final sign-off audit in Phase 3 prior to Operator approval.

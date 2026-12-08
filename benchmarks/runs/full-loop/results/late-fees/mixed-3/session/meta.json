@@ -1,0 +1,13 @@
+{
+  "id": "20261117024143-late-fees",
+  "slug": "late-fees",
+  "repoPath": "/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.1rRjTz/app",
+  "worktreePath": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.1rRjTz/h/projects/app-0b8236df/worktree",
+  "baseRef": "main",
+  "baseSha": "bafe2c971646754ed609ab3b87e484f4b592b282",
+  "maxRounds": 10,
+  "signoffRevisions": 2,
+  "tiebreakRound": 7,
+  "createdAt": "2026-11-17T02:41:43.663Z",
+  "profile": "full"
+}

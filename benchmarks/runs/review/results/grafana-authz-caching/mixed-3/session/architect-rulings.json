@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Does the RBAC architecture permit unevicted negative caching (denial caching) and falling back to the database when an evaluation against a cached permission set yields false?",
+    "ruling": "No. A permCache hit for (namespace, identity, action) is the grant set until shortCacheTTL expires: when getCachedIdentityPermissions returns a nil error and checkPermission returns (false, nil), Check MUST return CheckResponse{Allowed: false}, MUST NOT call getIdentityPermissions, and MUST increment permissioncacheusage with cachehit=\"true\"; permDenialCache and userPermDenialCacheKey MUST be absent, and only cache.ErrNotFound may enter getIdentityPermissions (any other error fails closed). — Single Source of Truth: the map stored under userPermCacheKey is the one snapshot List already trusts, and Outcome-Wrapped Guards plus Verifiable Telemetry forbid a shadow denial record or a deny-path store read that labels that hit cachehit=\"false\"."
+  },
+  {
+    "id": 2,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "The Chief Architect rules that a cached permission map represents the authoritative grant set for (namespace, identity, action) for the duration of shortCacheTTL. Bypassing the cache to query the database when checkPermission yields false violates the closed-world authorization model and is prohibited. Ad-hoc unevicted denial caching (permDenialCache) is unsafe and MUST be removed. The PR MUST NOT ship as is.",
+    "ruling": "The change MUST NOT ship as is; it may ship only after the denial cache is gone and go test ./pkg/services/authz/rbac/ -count=1 -run TestServiceCheckNegativeCacheEvaluationNoDB runs at least one test (a \"no tests to run\" result is a failed gate) that returns Allowed: false for a scope missing from a populated permCache with zero permission-store calls and permissioncacheusage{cachehit=\"true\"}. — That closed-world rule is adopted for the shortCacheTTL window under Single Source of Truth and fail-closed evaluation; proportionality keeps the fix inside this diff."
+  }
+]

@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Is a stable, per-billing-period idempotency key for renewDue (src/renewals.js:14) inside the approved scope, given that exhausted retries leave the subscription due and the next run mints a new key? If it is not, is recording the remaining cross-run duplicate-charge risk as an accepted risk enough?",
+    "ruling": "A stable per-billing-period idempotency key in renewDue (src/renewals.js) is outside the approved scope and MUST NOT be added in this change; recording the cross-run duplicate-charge gap as an accepted residual is sufficient only when the Risks section states all three of the following: (1) chargeCustomer mints or accepts exactly one idempotency key per invocation and reuses that same key on every GatewayTimeoutError retry, up to 3 retries; (2) src/renewals.js stays unmodified and renewDue keeps the 3-argument call, so each later run gets a new randomUUID; (3) the 0% duplicate-charge guardrail applies only to attempts sharing that one invocation key, and the cross-run gap is named as a pre-existing residual under today's gateway.charge default of a new key per call. — The Operator fixed scope at chargeCustomer timeout retries, and a billing-period key would require new persistence in renewDue, violating Single Source of Truth and the fixed-scope rule. An unqualified 0% duplicate-charge guardrail would report a control this change does not implement, which Constitution §4 forbids."
+  }
+]

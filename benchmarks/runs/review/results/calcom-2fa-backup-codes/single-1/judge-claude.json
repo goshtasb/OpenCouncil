@@ -1,0 +1,90 @@
+{
+  "task": "calcom-2fa-backup-codes",
+  "arm": "single",
+  "run": "single-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "style",
+      "core": false,
+      "sections": [
+        "S12"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "the default export is named `TwoFactor` (copy-paste)",
+      "reasoning": "The review flags the misnamed TwoFactor export in BackupCode.tsx, which is the same naming inconsistency."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never mentions the disable endpoint's error message wrongly referring to backup code login."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S4"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "Codes are compared case-sensitively.",
+      "reasoning": "The review says the exact server comparison rejects uppercase codes and recommends normalizing with toLowerCase."
+    },
+    "g4": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "two simultaneous logins can both use the same code",
+      "reasoning": "The review identifies the read-modify-write race that lets one backup code be accepted twice under concurrent logins."
+    },
+    "g5": {
+      "found": true,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [
+        "S10"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "The blob URL is also never revoked when the modal closes.",
+      "reasoning": "The review flags the backup-codes object URL that is never revoked, which is the same leak."
+    }
+  },
+  "core_found": 3,
+  "core_total": 4,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 4,
+  "all_total": 5,
+  "core_found_blocking": 0,
+  "distinct_problems_raised": 18,
+  "blocking_sections": 3,
+  "review_chars": 5590
+}

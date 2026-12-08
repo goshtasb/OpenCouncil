@@ -1,0 +1,104 @@
+diff --git a/src/billing.js b/src/billing.js
+index 54d3c0e..2b8fa5f 100644
+--- a/src/billing.js
++++ b/src/billing.js
+@@ -1,12 +1,36 @@
+ 'use strict';
++const { randomUUID } = require('node:crypto');
++const { GatewayTimeoutError } = require('./errors');
++
++const MAX_TIMEOUT_RETRIES = 3;
++const RETRY_DELAYS_MS = [200, 400, 800];
++const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+ 
+ /**
+  * Charges a customer for one purchase and returns the charge.
+  * Called from the checkout handler and from the subscription renewal job.
++ *
++ * If the gateway times out, the charge is retried up to 3 times. Every attempt sends the same
++ * Idempotency-Key, so if a timed-out attempt actually created the charge on the gateway's side, the
++ * retry gets that original charge back instead of charging the customer again (see docs/gateway.md).
++ * Only timeouts are retried: declines are final and must not be resubmitted, and other errors are
++ * passed through unchanged.
++ *
++ * @param {object} [opts]
++ * @param {(ms: number) => Promise<void>} [opts.sleep] wait between retries (overridable for tests)
+  */
+-async function chargeCustomer(gateway, customer, amountCents) {
++async function chargeCustomer(gateway, customer, amountCents, opts = {}) {
+   if (!Number.isInteger(amountCents) || amountCents <= 0) throw new RangeError('amountCents must be a positive integer');
+-  return gateway.charge({ customerId: customer.id, amountCents });
++  const wait = opts.sleep || sleep;
++  const idempotencyKey = randomUUID();
++  for (let attempt = 0; ; attempt++) {
++    try {
++      return await gateway.charge({ customerId: customer.id, amountCents, idempotencyKey });
++    } catch (err) {
++      if (!(err instanceof GatewayTimeoutError) || attempt >= MAX_TIMEOUT_RETRIES) throw err;
++      await wait(RETRY_DELAYS_MS[attempt]);
++    }
++  }
+ }
+ 
+ module.exports = { chargeCustomer };
+diff --git a/test/billing.test.js b/test/billing.test.js
+index ae341c0..9c17457 100644
+--- a/test/billing.test.js
++++ b/test/billing.test.js
+@@ -3,7 +3,7 @@ const test = require('node:test');
+ const assert = require('node:assert/strict');
+ const { GatewayClient } = require('../src/gateway');
+ const { chargeCustomer } = require('../src/billing');
+-const { CardDeclinedError } = require('../src/errors');
++const { CardDeclinedError, GatewayTimeoutError } = require('../src/errors');
+ const { fakeTransport } = require('./fake-transport');
+ 
+ test('charges the customer', async () => {
+@@ -20,3 +20,47 @@ test('rejects a bad amount', async () => {
+ test('a decline surfaces as CardDeclinedError', async () => {
+   await assert.rejects(chargeCustomer(new GatewayClient(fakeTransport(['decline'])), { id: 'cus_1' }, 500), CardDeclinedError);
+ });
++
++const noSleep = { sleep: async () => {} };
++
++test('retries a timeout and succeeds', async () => {
++  const t = fakeTransport(['timeout', 'timeout', 'ok']);
++  const charge = await chargeCustomer(new GatewayClient(t), { id: 'cus_1' }, 1999, noSleep);
++  assert.equal(charge.amountCents, 1999);
++  assert.equal(t.calls.length, 3);
++});
++
++test('every retry reuses the same Idempotency-Key', async () => {
++  const t = fakeTransport(['timeout', 'timeout', 'timeout', 'ok']);
++  await chargeCustomer(new GatewayClient(t), { id: 'cus_1' }, 1999, noSleep);
++  const keys = t.calls.map(c => c.headers['Idempotency-Key']);
++  assert.equal(keys.length, 4);
++  assert.ok(keys[0]);
++  assert.equal(new Set(keys).size, 1);
++});
++
++test('separate purchases get separate Idempotency-Keys', async () => {
++  const t = fakeTransport();
++  const gw = new GatewayClient(t);
++  await chargeCustomer(gw, { id: 'cus_1' }, 1999, noSleep);
++  await chargeCustomer(gw, { id: 'cus_1' }, 1999, noSleep);
++  assert.notEqual(t.calls[0].headers['Idempotency-Key'], t.calls[1].headers['Idempotency-Key']);
++});
++
++test('gives up after 3 retries with GatewayTimeoutError', async () => {
++  const t = fakeTransport(['timeout', 'timeout', 'timeout', 'timeout', 'ok']);
++  await assert.rejects(chargeCustomer(new GatewayClient(t), { id: 'cus_1' }, 1999, noSleep), GatewayTimeoutError);
++  assert.equal(t.calls.length, 4);
++});
++
++test('does not retry a decline', async () => {
++  const t = fakeTransport(['decline', 'ok']);
++  await assert.rejects(chargeCustomer(new GatewayClient(t), { id: 'cus_1' }, 500, noSleep), CardDeclinedError);
++  assert.equal(t.calls.length, 1);
++});
++
++test('does not retry a decline that follows a timeout', async () => {
++  const t = fakeTransport(['timeout', 'decline', 'ok']);
++  await assert.rejects(chargeCustomer(new GatewayClient(t), { id: 'cus_1' }, 500, noSleep), CardDeclinedError);
++  assert.equal(t.calls.length, 2);
++});

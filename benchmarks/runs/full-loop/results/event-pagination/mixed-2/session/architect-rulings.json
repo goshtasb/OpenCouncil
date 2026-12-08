@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Is the JSON body of GET /orgs/:orgId/events a \"published interface\" under Constitution §7? If it is, does the Operator's instruction \"the same way listUsers does it\" allow changing the response from Event[] to { items, nextCursor } in place, or must it be versioned or added alongside the old format with a deprecation and sunset date?",
+    "ruling": "Treat the GET /orgs/:orgId/events JSON body as unpublished for this change and replace Event[] in place with the listUsers envelope { items, nextCursor }, updating exportEventsCsv in the same changeset to walk cursors until nextCursor === null; compliance is a route test that returns only that envelope and an export test that emits one CSV row per event. — Constitution §7 applies only to a published contract (a committed schema or versioned path, or a consumer left outside the changeset), and the verified baseline has neither, so Constitution §1 and the Operator’s listUsers instruction make that single envelope the source of truth."
+  },
+  {
+    "id": 2,
+    "askedBy": "chief_engineer",
+    "stage": "round 2",
+    "question": "FR-1 defines DEFAULTLIMIT = 50 and MAXLIMIT = 200 in src/events.js, next to the identical constants and clamp expression already in src/users.js:4-5,12. Is a second copy of page-size limits a \"duplicate configuration map\" under Constitution §1? If it is, should the constants and clamp move to a shared module such as src/cursor.js (which conflicts with S-01 Architecture §3's rule that code moves to shared only when a third feature needs it), or should events.js import them from users.js (S-01 Architecture Rule 2.2)?",
+    "ruling": "Duplicating DEFAULTLIMIT = 50 and MAXLIMIT = 200 plus the inline clamp Math.min(Math.max(1, limit | 0), MAXLIMIT) in src/events.js is not a Constitution §1 duplicate configuration map; keep both constants and the clamp local to src/events.js, do not import them from src/users.js, and do not move them to src/cursor.js or any shared module — check with rg -n \"DEFAULTLIMIT|MAXLIMIT\" src (definitions only in src/events.js and src/users.js; src/events.js has no users import; src/cursor.js exports no page-size symbols). — Page size is each endpoint’s own contract, so two equal literals are parallel policy rather than one shadowed configuration map (Constitution §1). A lateral import would break S-01 Architecture Rule 2.2 and §4, and S-01 §3 plus proportionality forbid a shared extraction until a third feature needs the same limits."
+  },
+  {
+    "id": 3,
+    "askedBy": "chief_engineer",
+    "stage": "round 3",
+    "question": "Ruling R1 requires exportEventsCsv to walk listEvents cursors until nextCursor === null. Because listEvents is clamped to MAXLIMIT = 200 and scans all of db.events on every call, a full export costs O(k²/200). I measured 474 ms for 50k events against 15 ms at baseline. Does R1 allow either of these?",
+    "ruling": "R1 allows only the cursor walk and forbids restoring the single-pass path: exportEventsCsv MUST call listEvents(db, { orgId, limit: MAXLIMIT, cursor }) until nextCursor === null, and MUST NOT add an unpaged listEvents mode, read db.events itself, or duplicate the filter/sort to avoid the O(k²/MAXLIMIT) rescan; the 474 ms / 50000-event figure is not a merge gate and no test may assert a wall-clock budget — compliance is the 401-event export test (402 lines, one row per org event, newest-first) plus rg -n \"db\\\\.events\" src/export.js showing no direct read. — R1 binds completeness and the cursor walk, not latency, and NFR-1 already omits latency SLOs because this repo has no benchmark harness. Constitution §1 forbids a second retrieval path, and proportionality keeps a batch in-memory rescan inside the approved read-path scope."
+  }
+]

@@ -1,0 +1,19 @@
+# Response to Objections
+
+## Chief Engineer Objection 1 (Round 9): Accurate Failure Modes for Missing and Non-String Seeded IDs
+- **Objection**: The Chief Engineer noted that Draft v9 misdescribed the failure mode for datasets containing missing or non-string seeded IDs as solely failing closed with a status-400 `invalid cursor` error at a page boundary. Empirical code execution reveals two additional outcomes under the specified comparator and walk logic:
+  1. **Untyped crash on small orgs with no page boundary**: If a seeded event has a missing or `null` `id` and shares a tie group (either tied finite `createdAt` or both non-finite timestamps) with another event, evaluating `compareEventIds` throws an untyped `TypeError: Cannot read properties of undefined (reading 'length')` without a `status` property. This crashes on any path, including unpaginated requests on organizations with $\le 200$ events.
+  2. **Silent record omission without error**: If numeric and string IDs share a timestamp tie group, numeric vs string comparison (`a.length - b.length || ...`) evaluates to `NaN`, which causes the cursor successor predicate `compareEvents(e, cursor) > 0` to evaluate to `false`. The numeric-ID event is filtered out, resulting in silent omission across page boundaries without throwing an error.
+  Describing only the status-400 page boundary failure violates Constitution Invariant 4 (Verifiable Telemetry) and Checklist Point 6 (ISO/IEC/IEEE 29148).
+- **Ruling (Chief Architect Round 9 Ruling 1 - STANDS)**: The Chief Architect ruled that Constitution Invariant 4 and Checklist Point 6 require the stated failure modes to match runtime execution: the specified `compareEventIds` throws an untyped `TypeError` on a missing or null `id` inside a tie or non-finite group, and returns 0 for a numeric `id` against a string `id`, which can silently omit records without throwing. The Lead must name all three outcomes in the text; no comparator change is required because Round 8 Ruling 1 already excludes these datasets from the unique-string-ID retention guarantee.
+- **Resolution (Adopted in Full)**:
+  1. **Explicitly Out of Scope**: Rewrote the out-of-scope bullet for seeded events with missing or non-string IDs to explicitly name all three empirical execution outcomes:
+     - (a) throwing a status-400 `invalid cursor` error at a page boundary when a non-string `id` is encoded into `nextCursor` and validated on the subsequent page;
+     - (b) throwing an untyped `TypeError` (no `status` property) on any path, including no-query orgs with 200 or fewer events, when a missing or `null` `id` ties another event's `createdAt` or both timestamps are non-finite;
+     - (c) silently omitting events without throwing an error when numeric and string IDs share a timestamp tie group.
+  2. **Risks & Mitigations (Risk 5)**: Updated Risk 5 to detail all three empirical execution outcomes for missing or non-string seeded IDs alongside the monotonic ID collision mitigation in `createDb`.
+  3. **Observability & Operability (Operational Guidance / Troubleshooting)**: Expanded the troubleshooting runbook into three separate entries covering:
+     - diagnosing status-400 errors at page boundaries caused by non-string IDs crossing a page boundary;
+     - diagnosing untyped `TypeError` crashes caused by missing or `null` IDs in timestamp tie groups;
+     - diagnosing silent row omissions caused by mixed numeric and string IDs sharing a timestamp tie group.
+  4. **Checklist Point 6 & Executive Summary**: Updated to reflect that scope boundaries and failure modes for non-string or missing seeded IDs are fully aligned with empirical runtime execution per Constitution Invariant 4 and Chief Architect Round 9 Ruling 1.

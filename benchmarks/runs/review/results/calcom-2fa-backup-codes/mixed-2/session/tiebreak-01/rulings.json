@@ -1,0 +1,38 @@
+{
+  "round": 1,
+  "expectedObjections": 6,
+  "rulingsCount": 6,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "MEASURE",
+      "reason": "Outcome-Wrapped Guards: the no-password claim hinges on the password predicate outside this diff (Chief Engineer cites packages/features/auth/lib/next-auth-options.ts:121, user.password && !credentials.totpCode). authorize({password:\"\", totpCode:\"x\", backupCode:<valid unused}) decides it: a session means STANDS and password verification MUST precede consumption; rejection with the code still usable withdraws the bypass; rejection with the code already spent STANDS only for the consume-on-failure defect."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "Root-Cause Closures: the login path reads backupCodes, then prisma.user.update writes the array with no condition on the ciphertext it read, so two overlapping calls can both accept one code or restore a code the other consumed. The write MUST match the ciphertext just read (conditional update or a locked transaction), a failed compare-and-swap MUST leave the caller unauthenticated, and a two-call test MUST record exactly one success."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "ISO/IEC/IEEE 29148 and Outcome-Wrapped Guards: this diff issues backup codes only on the CAL setup path that FR-1 already scopes, so third-party IdP backup login is unsatisfiable here and MUST leave FR-3 and the executive summary as a known limitation. Binding backupCode to the totpEmail password-skip would widen the path ruling 1 tests."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "S-02 Coding Practices §6 and §2: expect(page.locator(...).isChecked()).toBeTruthy() passes for any Promise, and Test 1 never clicks backup-codes-close, so onEnable never runs. A shared pure verifier MUST be unit-tested (hyphen strip, match, consume, reuse, null entries, non-string input), disable.ts MUST have integration coverage, Test 1 MUST assert [data-state=\"checked\"] after close, and E2E MUST cover backup login, reuse rejection, and disable, with the traceability rows naming those tests."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "S-02 Coding Practices §5: disable.ts invokes replaceAll on every truthy backupCode and throw new Error when CALENDSOENCRYPTIONKEY is missing, so both cases leave the route as an unhandled 500. A non-string backupCode MUST return HTTP 400 JSON, a missing key MUST return HTTP 500 JSON {error: InternalServerError}, an exceeded limit MUST return HTTP 429 JSON from this route through a caught error, and a test MUST pin the 400."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "Verifiable Telemetry: EnableTwoFactorModal passes onOpenChange through and calls onEnable plus resetState only from buttons, so Escape or a backdrop click after enable leaves the server twoFactorEnabled and the switch out of agreement. FR-2 MUST require an E2E check that Escape on the backup-codes step shows [data-testid=two-factor-switch][data-state=\"checked\"] and that opening the dialog again starts at password confirmation with the prior codes cleared."
+    }
+  ],
+  "summary": "This change stays unshipped until ruling 1's authorize test is settled, backup-code consumption is a single atomic success, disable returns JSON errors, the enable dialog's dismiss path refreshes 2FA state, third-party IdP recovery stays a documented limitation, and the backup-code tests assert the real outcomes."
+}

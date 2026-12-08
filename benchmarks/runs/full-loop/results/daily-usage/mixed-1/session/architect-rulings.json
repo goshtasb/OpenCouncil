@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "The raw-event deletion and retention cutoff in src/store.js:4-5,16 and src/jobs/rollup.js:7 can't be verified in this repository. Which rule should dailyUsage follow?",
+    "ruling": "For each accountId and local day, dailyUsage MUST set usage to the sum of BILLABLEMETRICS units on usageRollups when that account has at least one billable rollup row for the day and MUST ignore usageEvents for that day; when it has none, usage MUST be the sum of BILLABLEMETRICS units on that account's usageEvents whose localDay is that day, or 0 when neither exists. A non-billable row MUST NOT be counted and MUST NOT by itself suppress the other store, and src/usage.js MUST NOT reference RAWRETENTIONDAYS (check: rg RAWRETENTION src/usage.js finds nothing). test/usage.test.js MUST assert that a same-day billable rollup plus a billable event equals the rollup total only, that a probe-only rollup plus a billable event equals the event total, and that both a billable event older than 7 days with no rollup and a billable rollup inside 7 days with no event are included. — Constitution §1 and §4 make the folded rollup the single daily total, so same-day events must not be added when a billable rollup exists; the deletion comment is not an invariant (Constitution §9). RAWRETENTIONDAYS is a storage policy, not the query boundary (Constitution §3)."
+  }
+]

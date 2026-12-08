@@ -1,0 +1,14 @@
+I added `redeemCoupon(kv, code, userId, now)` to `src/coupons.js`. It checks the total usage limit (`maxUses`), the per-user limit (`perUser`) and expiry. `npm test` passes all 10 tests, including 7 new ones.
+
+**How it works**
+- It returns results in the same `{ ok, reason }` style as `wallet.js`. On success you get `{ ok: true, code, percentOff }`. On failure, `reason` is one of `unknown_code`, `expired`, `used_up` or `user_limit_reached`.
+- Both limit checks happen inside `kv.update`, which changes a key in one step, the same way `spendCredit` does. With a plain `get` followed by `set`, two checkouts at the same moment could both see "1 use left" and both succeed.
+- I store each user's count under its own key, `couponuse:<CODE>:<userId>`, instead of inside the coupon record. That way an edit saved from the admin tool can't wipe the counts.
+- Because the two counters are separate keys, the user's slot is reserved first. If the total-limit check then refuses (sold out or expired), the slot is given back. Tests cover one user firing 4 checkouts at once (only 1 succeeds) and 10 users competing for the last 3 uses (exactly 3 succeed, and the two counters match).
+
+**A bug in the existing preview:** coupons made in the new admin tool save `expiresAt` as a text date (for example HALLOWEEN15). In JavaScript, comparing a number to that text always gives false, so `previewCoupon` never treated those coupons as expired. In the test data, HALLOWEEN15 expired at 07:00 on Nov 1 but still previewed as valid at noon. I added an `isExpired` helper that handles both date formats, and both functions use it. If a date can't be read, the coupon counts as expired, so a bad date can't turn into a coupon that never expires.
+
+**Things to handle on your side:**
+- **Failed orders:** if the order fails *after* `redeemCoupon` succeeds, the use stays counted. There's no undo function yet. Either call `redeemCoupon` as the last step before committing the order, or tell me and I'll add a `releaseCoupon`.
+- **Crash between steps:** if the process dies after reserving the user's slot but before the total is updated, that user loses one use without getting the discount. It needs a crash at exactly that point, so it should be rare. Fixing it fully would mean a single script that updates both keys at once in Redis, and the current `kv` interface can't do that.
+- **Limit changes:** the per-user limit is read just before the reservation, so changing it in the admin tool affects only redemptions that start after the change. The total limit and expiry are checked at the moment the use is counted.

@@ -1,0 +1,13 @@
+{
+  "round": 8,
+  "expectedObjections": 1,
+  "rulingsCount": 1,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "NFR-003's rule that every test injects now contradicts FR-009 and R9, which require the two default-clock rows to omit now, so the spec is not verifiable as written (ISO/IEC/IEEE 29148 consistency; Constitution §5). A row that only asserts \"no TypeError\" still passes if the Date.now() default is dropped, and undefined = expiryMs is false, so expiry fails open (Constitution §2); both rows must assert expiresAt: 0 returns { ok: false, reason: 'expired' } and expiresAt: 8.64e15 succeeds for omitted and undefined now, with kv.get showing uses unchanged on expiry and increased by 1 on redeem success, inside the existing rows so the 6 and 33 counts stay."
+    }
+  ],
+  "summary": "The default-clock tests must prove Date.now() is applied with far-past and far-future expiries, and NFR-003 must exempt those rows, without changing the pass counts."
+}

@@ -1,0 +1,46 @@
+{
+  "task": "calcom-async-appstore-import",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review points out that eager dynamic imports in index.ts can create unhandled rejected promises and recommends wrapping them in functions, rather than adding try-catch around the await at call sites."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Critical",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S2",
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "Now `forEach` ignores the promises the callback returns. That `try/catch` can no longer catch anything. Any failure becomes an unhandled rejection",
+      "reasoning": "Both S2 and S5 identify that using `forEach(async ...)` causes async calendar/event deletion operations to go unawaited and lose errors, and recommend using `Promise.all` with `map` or a `for...of` loop with `await`."
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 1,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 6,
+  "blocking_sections": 3,
+  "review_chars": 4267
+}
