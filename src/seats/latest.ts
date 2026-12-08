@@ -234,18 +234,21 @@ function splitEffort(id: string): { family: string; effort: string | null } {
   return { family: id, effort: null };
 }
 
-function ambiguousFamilies(provider: string, names: string[]): LatestResolution {
+function ambiguousFamilies(provider: string, names: string[], because = 'the CLI does not say which is newer'): LatestResolution {
   const listed = names.map(name => name.startsWith('"') ? name : `"${name}"`);
   return fail(
-    `latest is ambiguous for ${provider}: ${listed.join(' and ')} are different families at the same version, and the CLI does not say which is newer. Pin a model id.`,
+    `latest is ambiguous for ${provider}: ${listed.join(' and ')} are different families at the same version, and ${because}. Pin a model id.`,
     { ambiguous: true, needsDefaultProbe: true }
   );
 }
 
 /**
- * `agy changelog` is newest-first, as observed on the Mac. A line counts only when it is
- * `Added Gemini <version> <Family>` and the family name is the last word. A feature line
- * such as `Added Gemini 4 Carbon image sizes.` does not choose a family. No match returns null.
+ * `agy changelog` is newest-first. A family counts when a line announces
+ * `Added Gemini <version> <Family>` and the family name is not followed by another word.
+ * `Added Gemini 4 Neon`, `Added Gemini 4 Neon.`, and the real bullet
+ * `- Added Gemini 4 Neon (Low, Medium, High, and XHigh) ...` all count.
+ * `Added Gemini 4 Neon image sizes.` does not. The first announced family that is tied wins.
+ * No match returns null.
  */
 export function geminiFamilyFromChangelog(changelog: string, labels: string[]): string | null {
   const wanted = new Map<string, string>();
@@ -253,11 +256,15 @@ export function geminiFamilyFromChangelog(changelog: string, labels: string[]): 
     const match = label.match(/^gemini-(\d+(?:\.\d+)?)-([a-z][a-z0-9]*)$/i);
     if (match) wanted.set(`${match[1]}\0${match[2].toLowerCase()}`, label);
   }
+  const announced = /Added Gemini (\d+(?:\.\d+)?) ([A-Za-z][A-Za-z0-9]*)(?=\s*(?:[.(]|$))/gi;
   for (const raw of String(changelog || '').split(/\r?\n/)) {
-    const match = raw.trim().match(/^Added Gemini (\d+(?:\.\d+)?) ([A-Za-z][A-Za-z0-9]*)\.?$/i);
-    if (!match) continue;
-    const hit = wanted.get(`${match[1]}\0${match[2].toLowerCase()}`);
-    if (hit) return hit;
+    const text = raw.replace(/\u001b\[[0-9;]*m/g, '').replace(/^\s*[-*•]\s+/, '');
+    announced.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = announced.exec(text))) {
+      const hit = wanted.get(`${match[1]}\0${match[2].toLowerCase()}`);
+      if (hit) return hit;
+    }
   }
   return null;
 }
@@ -281,12 +288,17 @@ function resolveGemini(provider: string, offered: string[], changelog?: string):
     const best = chosen.reduce((top, group) => cmpTuple(group.version, top) > 0 ? group.version : top, chosen[0].version);
     const top = chosen.filter(group => cmpTuple(group.version, best) === 0);
     if (top.length > 1) {
+      const names = top.map(group => highId(group) || group.label);
       if (typeof changelog === 'string') {
         const label = geminiFamilyFromChangelog(changelog, top.map(group => group.label));
         const winner = top.find(group => group.label.toLowerCase() === (label || '').toLowerCase());
         if (winner) return pickFamily(provider, winner);
+        const because = changelog.trim()
+          ? 'agy changelog did not name which family is newer'
+          : 'agy changelog produced no text';
+        return ambiguousFamilies(provider, names, because);
       }
-      return ambiguousFamilies(provider, top.map(group => highId(group) || group.label));
+      return ambiguousFamilies(provider, names);
     }
     chosen = top;
   }

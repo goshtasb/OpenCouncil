@@ -296,6 +296,7 @@ run_one() { # idea arm n syc
   fi
   say "$arm $idea $n${suffix:+ sycophancy}"
   if [ "$arm" = council ]; then
+    # Each seat also writes seat-<provider>.raw.txt and seat-<provider>.meta.json into $out.
     with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$out/cli.log" 2>&1 || true
     local seats_json=""
     if ! seats_json=$(node "$BENCH/lib/validity.cjs" council "$out/vet.json" "$out/cli.log"); then

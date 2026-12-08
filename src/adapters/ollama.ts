@@ -1,5 +1,6 @@
 import execa from 'execa';
 import { AgentAdapter, AgentRunOptions, requireOutput } from './base.js';
+import { captureExec } from './trace.js';
 
 export class OllamaAdapter implements AgentAdapter {
   readonly name = 'ollama';
@@ -22,13 +23,13 @@ export class OllamaAdapter implements AgentAdapter {
       combinedPrompt = `System: ${options.systemPrompt}\n\nUser: ${prompt}`;
     }
 
-    const subprocess = execa('ollama', ['run', model], {
+    const { stdout } = await captureExec('ollama', ['run', model], {
       cwd: options.cwd,
       input: combinedPrompt,
-      timeout: (options.timeoutSeconds || 600) * 1000
+      timeout: (options.timeoutSeconds || 600) * 1000,
+      trace: options.trace,
+      prompt: combinedPrompt
     });
-
-    const { stdout } = await subprocess;
     return requireOutput(this.name, stdout);
   }
 }

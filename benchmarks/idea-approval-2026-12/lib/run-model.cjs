@@ -14,16 +14,19 @@ async function main() {
   const idea = fs.readFileSync(ideaFile, 'utf8');
   const adapter = new ClaudeCodeAdapter();
   const timeoutSeconds = Number(process.env.MODEL_TIMEOUT || 900);
-  const run = prompt => adapter.runPrompt(prompt, { cwd: outDir, model, permissionMode: 'research', timeoutSeconds });
+  fs.mkdirSync(outDir, { recursive: true });
+  const run = (prompt, name) => adapter.runPrompt(prompt, {
+    cwd: outDir, model, permissionMode: 'research', timeoutSeconds,
+    trace: { dir: outDir, name }
+  });
   let text;
   if (mode === 'opus3') {
     const answers = [];
-    for (let i = 0; i < 3; i++) answers.push(await run(researchPrompt(idea)));
-    text = await run(synthesisPrompt(idea, answers.map((t, i) => ({ label: String.fromCharCode(65 + i), text: t }))));
+    for (let i = 0; i < 3; i++) answers.push(await run(researchPrompt(idea), `opus3-${i + 1}`));
+    text = await run(synthesisPrompt(idea, answers.map((t, i) => ({ label: String.fromCharCode(65 + i), text: t }))), 'opus3-merge');
   } else {
-    text = await run(researchPrompt(idea));
+    text = await run(researchPrompt(idea), 'single');
   }
-  fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'answer.md'), text);
   const report = parseVetReport(text);
   if (!report) process.exit(2);

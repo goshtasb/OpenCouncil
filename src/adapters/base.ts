@@ -12,6 +12,8 @@ export interface AgentRunOptions {
    */
   permissionMode?: 'plan' | 'research' | 'exec' | 'auto';
   appendArgs?: string[];
+  /** When set, the adapter writes `seat-<name>.raw.txt` and `seat-<name>.meta.json` for every attempt. */
+  trace?: { dir: string; name: string };
 }
 
 export interface AgentAdapter {

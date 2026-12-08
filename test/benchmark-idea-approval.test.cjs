@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const bench = path.join(root, 'benchmarks', 'idea-approval-2026-12');
@@ -120,6 +121,18 @@ test('summary.md waits until every planned run, including the other arm, is OK',
   assert.deepEqual(summaryReady(dir, plan), []);
 });
 
+test('smoke.sh is a short live vet and does not score a run', () => {
+  const smoke = path.join(bench, 'smoke.sh');
+  const text = fs.readFileSync(smoke, 'utf8');
+  assert.match(text, /Quibi replay/);
+  assert.match(text, /--timeout 90/);
+  assert.match(text, /seat-/);
+  assert.equal(text.includes('summary.md'), false);
+  assert.ok(fs.statSync(smoke).mode & 0o111, 'smoke.sh is executable');
+  const check = spawnSync('bash', ['-n', smoke], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+});
+
 test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass Grok --tools none', () => {
   const sh = fs.readFileSync(path.join(bench, 'run.sh'), 'utf8');
   const commands = sh.split('\n').filter(line => !/^\s*#/.test(line)).join('\n');
@@ -129,6 +142,7 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   assert.match(sh, /PIN_ANTIGRAVITY/);
   assert.match(sh, /models: fresh\.models/);
   assert.match(sh, /council\.js" vet/);
+  assert.match(sh, /seat-<provider>\.raw\.txt/);
   assert.match(sh, /vet --preflight/);
   assert.match(sh, /PARALLEL=\$\{PARALLEL:-1\}/);
   assert.match(sh, /REUSE_FROM/);

@@ -2,6 +2,7 @@ import execa from 'execa';
 import { AgentAdapter, AgentRunOptions, requireOutput, withPreamble } from './base.js';
 import { AcpAdapter, AcpConfigOption, AcpPermissionAsk, AcpStartError, allowsResearchAsk } from './acp.js';
 import { isReadOnlyCommand } from './readonly-command.js';
+import { assistantText, captureExec, SeatTraceTarget } from './trace.js';
 
 /**
  * The concrete id a retired Antigravity pin is retried on once.
@@ -103,13 +104,20 @@ export function isQuotaNotice(text: string): boolean {
 
 // Google Antigravity CLI (`agy`), the successor client for Gemini subscriptions.
 //
-// Read-only seats (plan, and the no-tool seat) run over `agy acp` (issue #46). On the CLI path agy
+// Plan seats and the no-tool seat run over `agy acp` (issue #46). On the CLI path agy
 // ignores `--mode plan` whenever `--disable-slash-commands` is set (it says so on stderr), and plan
 // seats also had `--dangerously-skip-permissions`, so a "read-only" seat could write: on a real agy
 // it created a file it was told to create. Over ACP the seat runs in agy's plan mode and every write
 // agy asks for is refused; the same prompt that wrote on the CLI path wrote nothing there, while the
 // same prompt in agy's auto mode did write (so the prompt really asks for a write). Exec and auto
 // seats keep the CLI path unchanged.
+//
+// Research does not use that ACP session. Plan mode returned no `agent_message_chunk` on a web
+// search (an empty reply, then the same empty reply on the retry). agy's plan mode is an outline
+// step, and it is ignored when slash commands are disabled. Research uses print mode: the prompt
+// is the argv element immediately after `-p`, output is JSON, slash commands are disabled, and
+// `--dangerously-skip-permissions` is not passed. The working directory is an empty folder that
+// is deleted afterwards. Plan seats keep the ACP permission callback.
 //
 // Two side effects of agy's plan mode, both outside the workspace: it may save its plan as
 // implementation_plan.md under ~/.gemini/antigravity-cli/brain, and it keeps its own session state there.
@@ -129,11 +137,43 @@ export class AntigravityAdapter implements AgentAdapter {
   }
 
   async runPrompt(prompt: string, options: AgentRunOptions): Promise<string> {
-    const out = options.permissionMode === 'plan' || options.permissionMode === 'research' || options.permissionMode === undefined
-      ? await this.runReadOnly(prompt, options)
-      : await this.runCli(prompt, options);
+    const out = options.permissionMode === 'research'
+      ? await this.runResearch(prompt, options)
+      : options.permissionMode === 'plan' || options.permissionMode === undefined
+        ? await this.runReadOnly(prompt, options)
+        : await this.runCli(prompt, options);
     if (isQuotaNotice(out)) throw new Error(`antigravity hit its usage limit: agy answered "${out.trim().slice(0, 200)}"`);
     return out;
+  }
+
+  /**
+   * Web research via `agy -p`, not `agy acp`. The prompt is the next argv element after `-p`
+   * (`agy -p --model x` treats `--model` as the prompt). No skip-permissions and no `--add-dir`:
+   * the cwd is an empty temp directory, and a write is not pre-approved. Web search is the
+   * print-mode default when the prompt asks for it.
+   */
+  private async runResearch(prompt: string, options: AgentRunOptions): Promise<string> {
+    const timeoutSeconds = options.timeoutSeconds || 900;
+    const text = withPreamble(prompt, options.systemPrompt);
+    // The prompt is the argv element immediately after -p. `--disable-slash-commands` keeps an idea,
+    // or another model's report, from being expanded as a slash command. `--mode plan` is not passed:
+    // agy ignores that mode when slash commands are off, and plan mode is an outline step, not this search.
+    const base = ['-p', text, '--output-format', 'json', '--print-timeout', `${timeoutSeconds}s`, '--disable-slash-commands'];
+    const argsFor = (model?: string) => [...base, ...(model ? ['--model', model] : []), ...(options.appendArgs || [])];
+    const timeoutMs = (timeoutSeconds + 30) * 1000;
+    let stdout: string;
+    try {
+      stdout = await runForModel(argsFor(options.model), options.cwd, timeoutMs, options.model, options.trace, text);
+    } catch (err) {
+      if (!(err instanceof AntigravityModelError) || !options.model || !RETIRED_ANTIGRAVITY_MODELS.has(options.model)) throw err;
+      console.log(`[HARNESS] antigravity no longer offers "${options.model}"; retrying on "${ANTIGRAVITY_DEFAULT_MODEL}". Set that model in .council/config.yml to skip this retry.`);
+      stdout = await runForModel(argsFor(ANTIGRAVITY_DEFAULT_MODEL), options.cwd, timeoutMs, ANTIGRAVITY_DEFAULT_MODEL, options.trace, text);
+    }
+    const answer = assistantText(stdout);
+    if (/^\S+: no output produced/.test(answer.trim())) {
+      throw new Error(`antigravity produced no answer: ${answer.trim()}`);
+    }
+    return requireOutput(this.name, answer);
   }
 
   private async runReadOnly(prompt: string, options: AgentRunOptions): Promise<string> {
@@ -188,11 +228,13 @@ export class AntigravityAdapter implements AgentAdapter {
 
     let stdout: string;
     try {
-      stdout = await runForModel(argsFor(options.model), options.cwd, timeoutMs, options.model);
+      const sent = withPreamble(`${workspaceNote}\n\n${prompt}`, options.systemPrompt);
+      stdout = await runForModel(argsFor(options.model), options.cwd, timeoutMs, options.model, options.trace, sent);
     } catch (err) {
       if (!(err instanceof AntigravityModelError) || !options.model || !RETIRED_ANTIGRAVITY_MODELS.has(options.model)) throw err;
       console.log(`[HARNESS] antigravity no longer offers "${options.model}"; retrying on "${ANTIGRAVITY_DEFAULT_MODEL}". Set that model in .council/config.yml to skip this retry.`);
-      stdout = await runForModel(argsFor(ANTIGRAVITY_DEFAULT_MODEL), options.cwd, timeoutMs, ANTIGRAVITY_DEFAULT_MODEL);
+      const sent = withPreamble(`${workspaceNote}\n\n${prompt}`, options.systemPrompt);
+      stdout = await runForModel(argsFor(ANTIGRAVITY_DEFAULT_MODEL), options.cwd, timeoutMs, ANTIGRAVITY_DEFAULT_MODEL, options.trace, sent);
     }
     // agy exits 0 even when a denied tool call prevented any answer.
     if (/^\S+: no output produced/.test(stdout.trim())) {
@@ -203,10 +245,10 @@ export class AntigravityAdapter implements AgentAdapter {
 }
 
 /** Runs agy and turns a model rejection, whether agy exits 0 or not, into an AntigravityModelError. */
-async function runForModel(args: string[], cwd: string, timeoutMs: number, model: string | undefined): Promise<string> {
+async function runForModel(args: string[], cwd: string, timeoutMs: number, model: string | undefined, trace?: SeatTraceTarget, prompt?: string): Promise<string> {
   let stdout: string;
   try {
-    stdout = await runWithRetry(args, cwd, timeoutMs);
+    stdout = await runWithRetry(args, cwd, timeoutMs, trace, prompt);
   } catch (err: any) {
     const output = `${err.stderr || ''}\n${err.stdout || ''}`;
     // A timeout or an interruption is not a model rejection, even if a partial answer quotes the marker:
@@ -223,10 +265,10 @@ async function runForModel(args: string[], cwd: string, timeoutMs: number, model
 }
 
 // agy intermittently exits with "error: interrupted" (observed 2 of 3 attempts on identical input); retry once.
-async function runWithRetry(args: string[], cwd: string, timeoutMs: number): Promise<string> {
+async function runWithRetry(args: string[], cwd: string, timeoutMs: number, trace?: SeatTraceTarget, prompt?: string): Promise<string> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const { stdout } = await execa('agy', args, { cwd, timeout: timeoutMs });
+      const { stdout } = await captureExec('agy', args, { cwd, timeout: timeoutMs, trace, prompt });
       return stdout;
     } catch (err: any) {
       const transient = /error: interrupted/.test(`${err.stderr || ''}${err.stdout || ''}`) && !err.timedOut;
