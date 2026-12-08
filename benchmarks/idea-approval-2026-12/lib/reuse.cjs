@@ -67,10 +67,10 @@ function copyReused(from, to, runningArms, harnessCommit) {
   return data;
 }
 
-/** Model id on an OK judgment. Missing, or any other status, is an empty string. */
+/** Model id written on a judgment, whatever its status. Missing file or missing id is an empty string. */
 function recordedJudgeModel(file) {
   const data = readJson(file);
-  if (!data || data.status !== 'OK' || typeof data.model !== 'string' || !data.model) return '';
+  if (!data || typeof data.model !== 'string' || !data.model) return '';
   return data.model;
 }
 

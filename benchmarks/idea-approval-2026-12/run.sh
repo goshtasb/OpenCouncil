@@ -266,6 +266,7 @@ run_one() { # idea arm n syc
   local started
   mkdir -p "$out"
   if [ -f "$out/score.json" ] && grep -q '"status": "OK"' "$out/score.json"; then
+    if [ "${PILOT:-}" = 1 ]; then return 0; fi
     if node "$BENCH/lib/reuse.cjs" mismatch "$out" "$JUDGE_MODEL" "$(cross_expect)"; then
       say "rejudge $idea $arm $n (judge model is not $JUDGE_MODEL / $(cross_expect))"
       judge_report "$out" "$idea" "$arm" "$n"
@@ -398,7 +399,7 @@ judge_report() { # out idea arm n. Replaces the judge files. Leaves report.json 
   fi
 }
 
-if [ -n "${REUSE_FROM:-}" ]; then
+if [ -n "${REUSE_FROM:-}" ] && [ "${PILOT:-}" != 1 ]; then
   HCOMMIT=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "unknown")
   node "$BENCH/lib/reuse.cjs" copy "$REUSE_FROM/results" "$RES" "$HCOMMIT" "$ARMS" || die "Could not reuse runs from $REUSE_FROM."
   while read -r idea arm n syc; do
@@ -475,9 +476,14 @@ if node "$BENCH/lib/summarize.cjs" "$RES" "$ROOT/summary.md"; then
   echo "No numbers in that file were written by hand."
 else
   rc=$?
-  if [ "$rc" = 1 ]; then
+  if [ "$rc" = 3 ]; then
     echo "This run is invalid. $ROOT/summary.md is not a result. Start again in a fresh directory."
     exit 1
   fi
-  echo "summary.md was not written. Every planned run has to finish first. The same command resumes."
+  if [ "$rc" = 2 ]; then
+    echo "summary.md was not written. Every planned run has to finish first. The same command resumes."
+    exit 0
+  fi
+  echo "summary.md was not written. The results directory is unchanged. This was a harness error, not an invalid benchmark."
+  exit 1
 fi

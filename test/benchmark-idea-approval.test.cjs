@@ -150,6 +150,9 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   assert.match(sh, /GROK_JUDGE_MODEL=\$\{GROK_JUDGE_MODEL:-grok-4\.6-build\}/);
   assert.match(sh, /-m "\$GROK_JUDGE_MODEL"/);
   assert.match(sh, /list-rejudge/);
+  assert.match(sh, /PILOT:-\}" = 1 \]; then return 0/);
+  assert.match(sh, /REUSE_FROM:-\}" \] && \[ "\$\{PILOT:-\}" != 1 \]/);
+  assert.match(sh, /rc" = 3/);
   assert.match(readme, /43\.2/);
   assert.match(readme, /29\.8/);
   assert.match(readme, /arxiv\.org\/abs\/2506\.11763/);
@@ -232,6 +235,9 @@ test('a pilot picks a no-go idea with predecessors, and a single arm can be reus
   assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6-build').cross, false);
   assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6-build').length, 0);
   assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-xhigh', 'grok-4.6-build').primary, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'NOT_CROSS_JUDGED', model: 'grok-4.6-build', error: 'empty output' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6-build').cross, false);
+  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6-build').length, 0);
 });
 
 test('a grade records the judge model, and a summary refuses arms graded by different ids', () => {
@@ -266,4 +272,9 @@ test('a grade records the judge model, and a summary refuses arms graded by diff
     assert.equal(err.invalid.includes('False-approve'), false);
     return true;
   });
+  const { spawnSync } = require('child_process');
+  const mixedRun = spawnSync(process.execPath, [path.join(bench, 'lib', 'summarize.cjs'), mixed, path.join(mixed, 'summary.md')], { encoding: 'utf8' });
+  assert.equal(mixedRun.status, 3);
+  const crashed = spawnSync(process.execPath, [path.join(bench, 'lib', 'summarize.cjs'), fs.mkdtempSync(path.join(os.tmpdir(), 'idea-empty-'))], { encoding: 'utf8' });
+  assert.equal(crashed.status, 1);
 });

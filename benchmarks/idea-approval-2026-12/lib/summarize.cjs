@@ -257,7 +257,7 @@ function main() {
     if (err.invalid) {
       if (outFile) fs.writeFileSync(outFile, err.invalid);
       console.error('This run is invalid. summary.md is not a result.');
-      process.exit(1);
+      process.exit(3);
     }
     if (err.missing) {
       console.error(`summary.md waits for ${err.missing.length} run(s), first: ${err.missing[0]}`);
