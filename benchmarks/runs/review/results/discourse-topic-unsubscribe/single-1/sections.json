@@ -1,0 +1,98 @@
+[
+  {
+    "id": "S1",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 664
+  },
+  {
+    "id": "S2",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 954
+  },
+  {
+    "id": "S3",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 605
+  },
+  {
+    "id": "S4",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 238
+  },
+  {
+    "id": "S5",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 346
+  },
+  {
+    "id": "S6",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 223
+  },
+  {
+    "id": "S7",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 143
+  },
+  {
+    "id": "S8",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 133
+  },
+  {
+    "id": "S9",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 250
+  },
+  {
+    "id": "S10",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 393
+  },
+  {
+    "id": "S11",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 189
+  },
+  {
+    "id": "S12",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 236
+  }
+]

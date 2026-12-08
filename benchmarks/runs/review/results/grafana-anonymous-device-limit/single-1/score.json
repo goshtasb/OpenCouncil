@@ -1,0 +1,86 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "single",
+  "run": "single-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "Concurrent first requests from new devices can all pass the check, so the limit can be exceeded.",
+      "reasoning": "S5 points to the race between CountDevices and the insert, with no transaction or lock, which lets the limit be exceeded."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S6"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "It used to run in a goroutine with a 2-minute timeout and panic recovery. Now every uncached anonymous request waits on a COUNT plus an INSERT/UPDATE",
+      "reasoning": "S6 flags as a problem that tagging moved from asynchronous and non-blocking to blocking on the auth path, which is the change g2 describes."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never says that zero affected rows is wrongly reported as ErrDeviceLimitReached."
+    },
+    "g4": {
+      "found": false,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "S9 says the window is computed from device.UpdatedAt only to criticize the doc comment, and does not raise the time.Now inconsistency as a problem."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S2"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`tagDeviceUI` calls `a.localCache.SetDefault(key, …)` before `CreateOrUpdateDevice`. When the store returns `ErrDeviceLimitReached`, the cache key is already set.",
+      "reasoning": "S2 identifies the same bug: the cache is set before the write, so a rejected device bypasses the limit for 29 minutes."
+    }
+  },
+  "core_found": 3,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 3,
+  "all_total": 5,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 13,
+  "blocking_sections": 4,
+  "review_chars": 5085
+}

@@ -1,0 +1,73 @@
+{
+  "task": "sentry-github-oauth-state",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never flags a null reference when the github_authenticated_user pipeline state is missing; it only discusses the DoesNotExist bypass and the missing sender metadata."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S16",
+        "S17",
+        "S20"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "`pipeline.signature` (`src/sentry/pipeline/base.py:132-133`) is a static MD5 of view class names",
+      "reasoning": "The review states that the OAuth state uses the static pipeline.signature instead of a per-session random secrets.token_hex()."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S4",
+        "S9",
+        "S16",
+        "S17",
+        "S21"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "`integration.metadata[\"sender\"][\"login\"]` (`integration.py:503`) raises `KeyError`",
+      "reasoning": "The review flags the unguarded sender key access, which causes a KeyError (HTTP 500) when the Integration metadata lacks sender."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 17,
+  "blocking_sections": 10,
+  "review_chars": 50168
+}

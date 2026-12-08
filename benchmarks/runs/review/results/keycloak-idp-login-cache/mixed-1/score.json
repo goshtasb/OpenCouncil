@@ -1,0 +1,52 @@
+{
+  "task": "keycloak-idp-login-cache",
+  "arm": "mixed",
+  "run": "mixed-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Critical",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review mentions that the cache-hit path calls session.identityProviders().getById(id), but only to describe wrapping or the per-id lookups; it never flags that this re-enters the caching layer instead of using idpDelegate.getById()."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S7",
+        "S12",
+        "S18",
+        "S19",
+        "S21"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "register `testRealm().identityProviders().get(\"alias\")::remove`, which targets an IdP literally named \"alias\".",
+      "reasoning": "Several sections flag the cleanup that uses the literal \"alias\" instead of the created provider's alias, so the test leaks providers."
+    }
+  },
+  "core_found": 1,
+  "core_total": 2,
+  "hc_found": 0,
+  "hc_total": 1,
+  "all_found": 1,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 20,
+  "blocking_sections": 11,
+  "review_chars": 50264
+}

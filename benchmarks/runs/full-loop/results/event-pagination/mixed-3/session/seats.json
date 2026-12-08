@@ -1,0 +1,34 @@
+{
+  "planned": {
+    "lead_pm": {
+      "provider": "antigravity",
+      "model": "gemini-3.8-flash-high"
+    },
+    "chief_engineer": {
+      "provider": "claude-code",
+      "model": "opus"
+    },
+    "chief_architect": {
+      "provider": "grok-cli",
+      "model": "grok-4.7"
+    }
+  },
+  "answered": [
+    {
+      "seat": "lead_pm",
+      "provider": "antigravity",
+      "model": "gemini-3.8-flash-high"
+    },
+    {
+      "seat": "chief_engineer",
+      "provider": "claude-code",
+      "model": "opus"
+    },
+    {
+      "seat": "chief_architect",
+      "provider": "grok-cli",
+      "model": "grok-4.7"
+    }
+  ],
+  "failures": []
+}

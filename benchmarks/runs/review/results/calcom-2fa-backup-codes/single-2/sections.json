@@ -1,0 +1,146 @@
+[
+  {
+    "id": "S1",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 1031
+  },
+  {
+    "id": "S2",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 612
+  },
+  {
+    "id": "S3",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 797
+  },
+  {
+    "id": "S4",
+    "seat": "agent",
+    "kind": "blocking finding",
+    "blocking": true,
+    "summary": false,
+    "chars": 569
+  },
+  {
+    "id": "S5",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 368
+  },
+  {
+    "id": "S6",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 278
+  },
+  {
+    "id": "S7",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 454
+  },
+  {
+    "id": "S8",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 297
+  },
+  {
+    "id": "S9",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 292
+  },
+  {
+    "id": "S10",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 154
+  },
+  {
+    "id": "S11",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 161
+  },
+  {
+    "id": "S12",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 121
+  },
+  {
+    "id": "S13",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 132
+  },
+  {
+    "id": "S14",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 174
+  },
+  {
+    "id": "S15",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 322
+  },
+  {
+    "id": "S16",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 294
+  },
+  {
+    "id": "S17",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 256
+  },
+  {
+    "id": "S18",
+    "seat": "agent",
+    "kind": "non-blocking finding",
+    "blocking": false,
+    "summary": false,
+    "chars": 246
+  }
+]

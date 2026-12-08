@@ -1,0 +1,54 @@
+{
+  "task": "calcom-async-appstore-import",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review requires callers to await the dynamically imported appStore modules and notes that failed module evaluation at load time produces rejected promises in index.ts, but it never suggests wrapping the await import calls in try-catch blocks to handle import failures gracefully."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Critical",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1",
+        "S2",
+        "S4",
+        "S5",
+        "S13",
+        "S14",
+        "S16",
+        "S17"
+      ],
+      "seats": [
+        "lead",
+        "architect",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "Array.prototype.forEach discards returned promises in `handleCancelBooking.ts:460`, `bookings.tsx:553`, `vital/lib/reschedule.ts:125`, and `wipemycalother/lib/reschedule.ts:125`. *Mitigation*: Replace `.forEach(async ...)` with `await Promise.all(items.map(async ...))` or `for...of` loops pushing pr",
+      "reasoning": "The review extensively identifies that using .forEach with async callbacks across the booking cancellation and reschedule flows drops promises, bypasses enclosing try-catch blocks, causes unhandled promise rejections, and leaves apiDeletes unpopulated before Promise.all runs, requiring replacement w"
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 1,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 9,
+  "blocking_sections": 9,
+  "review_chars": 48969
+}

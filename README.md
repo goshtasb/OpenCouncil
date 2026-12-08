@@ -160,7 +160,7 @@ The council's code failed 7 hidden tests, and its own final plan had named all 7
 
 In both benchmarks the pre-registered Gemini model ran out of quota partway and a smaller Gemini model took the Lead PM seat; the results list that as a deviation.
 
-[run files: coming in this PR](benchmarks/runs/README.md)
+The run files are in [benchmarks/runs](benchmarks/runs/).
 
 Code has a ground truth: a bug is there or it isn't, and a test passes or fails. One strong agent that reads every file gets most of the way, and the extra seats mostly added text, rounds and cost. An idea has no test suite. There one model fails differently: it fills the gaps with confident, agreeable prose and skips the objection a skeptic would raise. A second and third independent opinion is what you want, and disagreement is the useful output, not a problem to settle. So `polish` keeps the three seats and drops the debate. The owner stopped using the council for code and now uses it only for polish (critiquing ideas). Polish has no benchmark, and it isn't in the 0.4.0 npm release (install from source).
 
@@ -184,7 +184,9 @@ It also handed back a bad idea. The merged version added a feature that doesn't 
 
 ## 📊 Benchmarks
 
-The code results are in [Why ideas, not code](#-why-ideas-not-code). The council lost both tests. [run files: coming in this PR](benchmarks/runs/README.md)
+The code results are in [Why ideas, not code](#-why-ideas-not-code). The council lost both tests.
+
+Run files: [benchmarks/runs](benchmarks/runs/).
 
 Polish (critiquing ideas) has no benchmark. It isn't in the 0.4.0 npm release (install from source).
 

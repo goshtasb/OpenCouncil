@@ -1,0 +1,122 @@
+[
+  {
+    "id": "S1",
+    "seat": "lead",
+    "kind": "Lead PM first draft (plan-v1.md)",
+    "blocking": false,
+    "summary": false,
+    "chars": 15807
+  },
+  {
+    "id": "S2",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, text before the objections",
+    "blocking": false,
+    "summary": false,
+    "chars": 45
+  },
+  {
+    "id": "S3",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 2134
+  },
+  {
+    "id": "S4",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 1104
+  },
+  {
+    "id": "S5",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 1186
+  },
+  {
+    "id": "S6",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, objection",
+    "blocking": true,
+    "summary": false,
+    "chars": 1035
+  },
+  {
+    "id": "S7",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-01, notes",
+    "blocking": false,
+    "summary": false,
+    "chars": 1485
+  },
+  {
+    "id": "S8",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-02 (no open objections)",
+    "blocking": false,
+    "summary": false,
+    "chars": 3094
+  },
+  {
+    "id": "S9",
+    "seat": "engineer",
+    "kind": "Chief Engineer round-02, notes",
+    "blocking": false,
+    "summary": false,
+    "chars": 596
+  },
+  {
+    "id": "S10",
+    "seat": "architect",
+    "kind": "Chief Architect tiebreak-01",
+    "blocking": false,
+    "summary": false,
+    "chars": 2994
+  },
+  {
+    "id": "S11",
+    "seat": "lead",
+    "kind": "Lead PM final draft (plan-v2.md)",
+    "blocking": false,
+    "summary": false,
+    "chars": 15914
+  },
+  {
+    "id": "S12",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 434
+  },
+  {
+    "id": "S13",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 290
+  },
+  {
+    "id": "S14",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 227
+  },
+  {
+    "id": "S15",
+    "seat": "engineer",
+    "kind": "council review summary, finding credited to Chief Engineer",
+    "blocking": false,
+    "summary": true,
+    "chars": 217
+  }
+]

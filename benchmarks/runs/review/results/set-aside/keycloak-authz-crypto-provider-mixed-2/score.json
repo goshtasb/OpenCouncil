@@ -1,0 +1,90 @@
+{
+  "task": "keycloak-authz-crypto-provider",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never says that getBouncyCastleProvider returns the wrong provider or the default keystore provider instead of BouncyCastle."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [
+        "S1",
+        "S8",
+        "S15",
+        "S16"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "delete the discarded ASN1Encoder results at AuthzClientCryptoProvider.java:114-115 as a review defect",
+      "reasoning": "Several sections flag the dead ASN1Encoder calls at lines 114-115 as discarded work that must be removed."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S10",
+        "S13",
+        "S16"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "the bytes already consumed are added back (`length = -1 + count`, where `count ≥ 2`), so the result is never negative",
+      "reasoning": "The review flags readLength returning -1 for indefinite length 0x80 and the length arithmetic that follows in readSequence and readNext as mishandling the encoded data."
+    },
+    "g4": {
+      "found": true,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [
+        "S2",
+        "S5",
+        "S15",
+        "S16",
+        "S18"
+      ],
+      "seats": [
+        "architect",
+        "engineer",
+        "lead"
+      ],
+      "blocking": true,
+      "quote": "Adding `order()` without a default breaks any third-party `CryptoProvider`.",
+      "reasoning": "The review explicitly says the new abstract order() causes AbstractMethodError in third-party implementations compiled against the old interface."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 0,
+  "hc_total": 1,
+  "all_found": 3,
+  "all_total": 4,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 14,
+  "blocking_sections": 8,
+  "review_chars": 47728
+}

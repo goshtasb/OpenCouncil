@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115033445-review-pr</code>, quick profile, base commit <code>3e3993c</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 1 · impl.go:76</header><div class="md"><p><strong>The North Star metric can&#39;t measure what it claims.</strong></p><p><code>stats.anonymous.device.ui.count</code> (<code>impl.go:76</code>) counts stored rows. It can never see sessions let in through the header bypass or the cache bypass, which are exactly the failures being measured.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 1 · database.go:110</header><div class="md"><p><strong>The concurrency NFR has no test, and the proposed fix doesn&#39;t guarantee it.</strong></p><p><code>CountDevices</code> (<code>database.go:110</code>) and the insert run in separate sessions. Putting them in one <code>WithTransactionalDbSession</code> doesn&#39;t stop two inserts going over the limit under READ COMMITTED on MySQL or Postgres. It also does nothing across HA instances, since <code>localCache</code> is per process.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 3, round 1 · impl.go:37</header><div class="md"><p><strong>Wire and the build are not verified, here or in the draft.</strong></p><p>There is no Go toolchain in this checkout (<code>go: command not found</code>), so I couldn&#39;t run <code>make gen-go</code>, <code>go build ./pkg/...</code>, <code>go vet</code>, or the anonymous integration tests. Objection 3 under &quot;confirmed&quot; above is based on reading Wire&#39;s rules, not on running the generator. FR-5 uses <code>make gen-go</code> as its check, which is right, but the PRD has to make it a blocking CI gate. It also has to name the fixed signature, for example <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg)</code> with <code>anonstore.AnonStore</code> injected again at <code>impl.go:37</code>.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 4, round 2 · public/app/core/services/backend_srv.ts:161</header><div class="md"><p><strong>The FR-6 risk entry claims a mitigation that doesn&#39;t exist.</strong></p><p><strong>What the code does:</strong> the only place I found that sets the header is <code>public/app/core/services/backend_srv.ts:161</code>, on fetch/XHR requests. A top-level browser page load (<code>GET /</code>) never carries <code>X-Grafana-Device-Id</code>. <code>Anonymous.Test</code> always returns <code>true</code> (<code>client.go:61-64</code>), so that page load goes through anonymous authentication.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 5, round 1</header><div class="md"><p><strong>The performance NFRs can&#39;t be tested as written.</strong></p><p>&quot;&lt; 1ms p99&quot;, &quot;&lt; 10ms p99 on local DB&quot; and &quot;&lt;= 2 SQL queries&quot; don&#39;t say how they&#39;re measured. Basic Rule 4 requires that. The guardrail &quot;authn.Authenticate p99 regression &lt; 5ms&quot; also has no baseline or measurement method.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;The North Star metric can&#39;t measure what it claims&quot; (impl.go:76). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (11): packages/grafana-data/src/types/config.ts, packages/grafana-runtime/src/config.ts, pkg/api/dtos/frontend_settings.go, pkg/api/frontendsettings.go, pkg/services/anonymous/anonimpl/anonstore/database.go, pkg/services/anonymous/anonimpl/anonstore/database_test.go, pkg/services/anonymous/anonimpl/api/api.go, pkg/services/anonymous/anonimpl/client.go, pkg/services/anonymous/anonimpl/impl.go, pkg/services/anonymous/anonimpl/impl_test.go, pkg/setting/setting.go</p>
+<pre><code class="lang-diff">diff --git a/packages/grafana-data/src/types/config.ts b/packages/grafana-data/src/types/config.ts
+index 5703028f..e1c8c8ea 100644
+--- a/packages/grafana-data/src/types/config.ts
++++ b/packages/grafana-data/src/types/config.ts
+@@ -197,6 +197,7 @@ export interface GrafanaConfig {
+   theme: GrafanaTheme;
+   theme2: GrafanaTheme2;
+   anonymousEnabled: boolean;
++  anonymousDeviceLimit: number | undefined;
+   featureToggles: FeatureToggles;
+   licenseInfo: LicenseInfo;
+   http2Enabled: boolean;
+diff --git a/packages/grafana-runtime/src/config.ts b/packages/grafana-runtime/src/config.ts
+index 2709d5cf..deedcfee 100644
+--- a/packages/grafana-runtime/src/config.ts
++++ b/packages/grafana-runtime/src/config.ts
+@@ -94,6 +94,7 @@ export class GrafanaBootConfig implements GrafanaConfig {
+   theme2: GrafanaTheme2;
+   featureToggles: FeatureToggles = {};
+   anonymousEnabled = false;
++  anonymousDeviceLimit = undefined;
+   licenseInfo: LicenseInfo = {} as LicenseInfo;
+   rendererAvailable = false;
+   rendererVersion = &#39;&#39;;
+diff --git a/pkg/api/dtos/frontend_settings.go b/pkg/api/dtos/frontend_settings.go
+index 166dae62..84dd91c6 100644
+--- a/pkg/api/dtos/frontend_settings.go
++++ b/pkg/api/dtos/frontend_settings.go
+@@ -192,6 +192,7 @@ type FrontendSettingsDTO struct {
+ 
+ 	FeatureToggles                   map[string]bool                `json:&quot;featureToggles&quot;`
+ 	AnonymousEnabled                 bool                           `json:&quot;anonymousEnabled&quot;`
++	AnonymousDeviceLimit             int64                          `json:&quot;anonymousDeviceLimit&quot;`
+ 	RendererAvailable                bool                           `json:&quot;rendererAvailable&quot;`
+ 	RendererVersion                  string                         `json:&quot;rendererVersion&quot;`
+ 	SecretsManagerPluginEnabled      bool                           `json:&quot;secretsManagerPluginEnabled&quot;`
+diff --git a/pkg/api/frontendsettings.go b/pkg/api/frontendsettings.go
+index 215714b6..1092efe0 100644
+--- a/pkg/api/frontendsettings.go
++++ b/pkg/api/frontendsettings.go
+@@ -195,6 +195,7 @@ func (hs *HTTPServer) getFrontendSettings(c *contextmodel.ReqContext) (*dtos.Fro
+ 
+ 		FeatureToggles:                   hs.Features.GetEnabled(c.Req.Context()),
+ 		AnonymousEnabled:                 hs.Cfg.AnonymousEnabled,
++		AnonymousDeviceLimit:             hs.Cfg.AnonymousDeviceLimit,
+ 		RendererAvailable:                hs.RenderService.IsAvailable(c.Req.Context()),
+ 		RendererVersion:                  hs.RenderService.Version(),
+ 		SecretsManagerPluginEnabled:      secretsManagerPluginEnabled,
+diff --git a/pkg/services/anonymous/anonimpl/anonstore/database.go b/pkg/services/anonymous/anonimpl/anonstore/database.go
+index 65313486..8c5ed04d 100644
+--- a/pkg/services/anonymous/anonimpl/anonstore/database.go
++++ b/pkg/services/anonymous/anonimpl/anonstore/database.go
+@@ -13,10 +13,14 @@ import (
+ )
+ 
+ const cacheKeyPrefix = &quot;anon-device&quot;
++const anonymousDeviceExpiration = 30 * 24 * time.Hour
++
++var ErrDeviceLimitReached = fmt.Errorf(&quot;device limit reached&quot;)
+ 
+ type AnonDBStore struct {
+-	sqlStore db.DB
+-	log      log.Logger
++	sqlStore    db.DB
++	log         log.Logger
++	deviceLimit int64
+ }
+ 
+ type Device struct {
+@@ -45,8 +49,8 @@ type AnonStore interface {
+ 	DeleteDevicesOlderThan(ctx context.Context, olderThan time.Time) error
+ }
+ 
+-func ProvideAnonDBStore(sqlStore db.DB) *AnonDBStore {
+-	return &amp;AnonDBStore{sqlStore: sqlStore, log: log.New(&quot;anonstore&quot;)}
++func ProvideAnonDBStore(sqlStore db.DB, deviceLimit int64) *AnonDBStore {
++	return &amp;AnonDBStore{sqlStore: sqlStore, log: log.New(&quot;anonstore&quot;), deviceLimit: deviceLimit}
+ }
+ 
+ func (s *AnonDBStore) ListDevices(ctx context.Context, from *time.Time, to *time.Time) ([]*Device, error) {
+@@ -65,9 +69,54 @@ func (s *AnonDBStore) ListDevices(ctx context.Context, from *time.Time, to *time
+ 	return devices, err
+ }
+ 
++// updateDevice updates a device if it exists and has been updated between the given times.
++func (s *AnonDBStore) updateDevice(ctx context.Context, device *Device) error {
++	const query = `UPDATE anon_device SET
++client_ip = ?,
++user_agent = ?,
++updated_at = ?
++WHERE device_id = ? AND updated_at BETWEEN ? AND ?`
++
++	args := []interface{}{device.ClientIP, device.UserAgent, device.UpdatedAt.UTC(), device.DeviceID,
++		device.UpdatedAt.UTC().Add(-anonymousDeviceExpiration), device.UpdatedAt.UTC().Add(time.Minute),
++	}
++	err := s.sqlStore.WithDbSession(ctx, func(dbSession *sqlstore.DBSession) error {
++		args = append([]interface{}{query}, args...)
++		result, err := dbSession.Exec(args...)
++		if err != nil {
++			return err
++		}
++
++		rowsAffected, err := result.RowsAffected()
++		if err != nil {
++			return err
++		}
++
++		if rowsAffected == 0 {
++			return ErrDeviceLimitReached
++		}
++
++		return nil
++	})
++
++	return err
++}
++
+ func (s *AnonDBStore) CreateOrUpdateDevice(ctx context.Context, device *Device) error {
+ 	var query string
+ 
++	// if device limit is reached, only update devices
++	if s.deviceLimit &gt; 0 {
++		count, err := s.CountDevices(ctx, time.Now().UTC().Add(-anonymousDeviceExpiration), time.Now().UTC().Add(time.Minute))
++		if err != nil {
++			return err
++		}
++
++		if count &gt;= s.deviceLimit {
++			return s.updateDevice(ctx, device)
++		}
++	}
++
+ 	args := []any{device.DeviceID, device.ClientIP, device.UserAgent,
+ 		device.CreatedAt.UTC(), device.UpdatedAt.UTC()}
+ 	switch s.sqlStore.GetDBType() {
+diff --git a/pkg/services/anonymous/anonimpl/anonstore/database_test.go b/pkg/services/anonymous/anonimpl/anonstore/database_test.go
+index b94dd82d..0da29d5f 100644
+--- a/pkg/services/anonymous/anonimpl/anonstore/database_test.go
++++ b/pkg/services/anonymous/anonimpl/anonstore/database_test.go
+@@ -13,7 +13,7 @@ import (
+ 
+ func TestIntegrationAnonStore_DeleteDevicesOlderThan(t *testing.T) {
+ 	store := db.InitTestDB(t)
+-	anonDBStore := ProvideAnonDBStore(store)
++	anonDBStore := ProvideAnonDBStore(store, 0)
+ 	const keepFor = time.Hour * 24 * 61
+ 
+ 	anonDevice := &amp;Device{
+@@ -48,9 +48,30 @@ func TestIntegrationAnonStore_DeleteDevicesOlderThan(t *testing.T) {
+ 	assert.Equal(t, &quot;keep&quot;, devices[0].DeviceID)
+ }
+ 
++func TestIntegrationBeyondDeviceLimit(t *testing.T) {
++	store := db.InitTestDB(t)
++	anonDBStore := ProvideAnonDBStore(store, 1)
++
++	anonDevice := &amp;Device{
++		DeviceID:  &quot;32mdo31deeqwes&quot;,
++		ClientIP:  &quot;10.30.30.2&quot;,
++		UserAgent: &quot;test&quot;,
++		UpdatedAt: time.Now().Add(-time.Hour),
++	}
++
++	err := anonDBStore.CreateOrUpdateDevice(context.Background(), anonDevice)
++	require.NoError(t, err)
++
++	anonDevice.DeviceID = &quot;keep&quot;
++	anonDevice.UpdatedAt = time.Now().Add(-time.Hour)
++
++	err = anonDBStore.CreateOrUpdateDevice(context.Background(), anonDevice)
++	require.ErrorIs(t, err, ErrDeviceLimitReached)
++}
++
+ func TestIntegrationAnonStore_DeleteDevice(t *testing.T) {
+ 	store := db.InitTestDB(t)
+-	anonDBStore := ProvideAnonDBStore(store)
++	anonDBStore := ProvideAnonDBStore(store, 0)
+ 	const keepFor = time.Hour * 24 * 61
+ 
+ 	anonDevice := &amp;Device{
+diff --git a/pkg/services/anonymous/anonimpl/api/api.go b/pkg/services/anonymous/anonimpl/api/api.go
+index 85d9c731..defdf28d 100644
+--- a/pkg/services/anonymous/anonimpl/api/api.go
++++ b/pkg/services/anonymous/anonimpl/api/api.go
+@@ -15,9 +15,7 @@ import (
+ 	&quot;github.com/grafana/grafana/pkg/util&quot;
+ )
+ 
+-const (
+-	thirtyDays = 30 * 24 * time.Hour
+-)
++const anonymousDeviceExpiration = 30 * 24 * time.Hour
+ 
+ type deviceDTO struct {
+ 	anonstore.Device
+@@ -70,7 +68,7 @@ func (api *AnonDeviceServiceAPI) RegisterAPIEndpoints() {
+ //	404: notFoundError
+ //	500: internalServerError
+ func (api *AnonDeviceServiceAPI) ListDevices(c *contextmodel.ReqContext) response.Response {
+-	fromTime := time.Now().Add(-thirtyDays)
++	fromTime := time.Now().Add(-anonymousDeviceExpiration)
+ 	toTime := time.Now()
+ 
+ 	devices, err := api.store.ListDevices(c.Req.Context(), &amp;fromTime, &amp;toTime)
+diff --git a/pkg/services/anonymous/anonimpl/client.go b/pkg/services/anonymous/anonimpl/client.go
+index 363345e6..a74c9367 100644
+--- a/pkg/services/anonymous/anonimpl/client.go
++++ b/pkg/services/anonymous/anonimpl/client.go
+@@ -2,12 +2,13 @@ package anonimpl
+ 
+ import (
+ 	&quot;context&quot;
++	&quot;errors&quot;
+ 	&quot;net/http&quot;
+ 	&quot;strings&quot;
+-	&quot;time&quot;
+ 
+ 	&quot;github.com/grafana/grafana/pkg/infra/log&quot;
+ 	&quot;github.com/grafana/grafana/pkg/services/anonymous&quot;
++	&quot;github.com/grafana/grafana/pkg/services/anonymous/anonimpl/anonstore&quot;
+ 	&quot;github.com/grafana/grafana/pkg/services/authn&quot;
+ 	&quot;github.com/grafana/grafana/pkg/services/org&quot;
+ 	&quot;github.com/grafana/grafana/pkg/setting&quot;
+@@ -15,8 +16,6 @@ import (
+ 
+ var _ authn.ContextAwareClient = new(Anonymous)
+ 
+-const timeoutTag = 2 * time.Minute
+-
+ type Anonymous struct {
+ 	cfg               *setting.Cfg
+ 	log               log.Logger
+@@ -42,19 +41,13 @@ func (a *Anonymous) Authenticate(ctx context.Context, r *authn.Request) (*authn.
+ 		httpReqCopy.RemoteAddr = r.HTTPRequest.RemoteAddr
+ 	}
+ 
+-	go func() {
+-		defer func() {
+-			if err := recover(); err != nil {
+-				a.log.Warn(&quot;Tag anon session panic&quot;, &quot;err&quot;, err)
+-			}
+-		}()
+-
+-		newCtx, cancel := context.WithTimeout(context.Background(), timeoutTag)
+-		defer cancel()
+-		if err := a.anonDeviceService.TagDevice(newCtx, httpReqCopy, anonymous.AnonDeviceUI); err != nil {
+-			a.log.Warn(&quot;Failed to tag anonymous session&quot;, &quot;error&quot;, err)
++	if err := a.anonDeviceService.TagDevice(ctx, httpReqCopy, anonymous.AnonDeviceUI); err != nil {
++		if errors.Is(err, anonstore.ErrDeviceLimitReached) {
++			return nil, err
+ 		}
+-	}()
++
++		a.log.Warn(&quot;Failed to tag anonymous session&quot;, &quot;error&quot;, err)
++	}
+ 
+ 	return &amp;authn.Identity{
+ 		ID:           authn.AnonymousNamespaceID,
+diff --git a/pkg/services/anonymous/anonimpl/impl.go b/pkg/services/anonymous/anonimpl/impl.go
+index 4a988054..c8546370 100644
+--- a/pkg/services/anonymous/anonimpl/impl.go
++++ b/pkg/services/anonymous/anonimpl/impl.go
+@@ -6,6 +6,7 @@ import (
+ 	&quot;time&quot;
+ 
+ 	&quot;github.com/grafana/grafana/pkg/api/routing&quot;
++	&quot;github.com/grafana/grafana/pkg/infra/db&quot;
+ 	&quot;github.com/grafana/grafana/pkg/infra/localcache&quot;
+ 	&quot;github.com/grafana/grafana/pkg/infra/log&quot;
+ 	&quot;github.com/grafana/grafana/pkg/infra/network&quot;
+@@ -33,13 +34,13 @@ type AnonDeviceService struct {
+ }
+ 
+ func ProvideAnonymousDeviceService(usageStats usagestats.Service, authBroker authn.Service,
+-	anonStore anonstore.AnonStore, cfg *setting.Cfg, orgService org.Service,
++	sqlStore db.DB, cfg *setting.Cfg, orgService org.Service,
+ 	serverLockService *serverlock.ServerLockService, accesscontrol accesscontrol.AccessControl, routeRegister routing.RouteRegister,
+ ) *AnonDeviceService {
+ 	a := &amp;AnonDeviceService{
+ 		log:        log.New(&quot;anonymous-session-service&quot;),
+ 		localCache: localcache.New(29*time.Minute, 15*time.Minute),
+-		anonStore:  anonStore,
++		anonStore:  anonstore.ProvideAnonDBStore(sqlStore, cfg.AnonymousDeviceLimit),
+ 		serverLock: serverLockService,
+ 	}
+ 
+@@ -57,7 +58,7 @@ func ProvideAnonymousDeviceService(usageStats usagestats.Service, authBroker aut
+ 		authBroker.RegisterPostLoginHook(a.untagDevice, 100)
+ 	}
+ 
+-	anonAPI := api.NewAnonDeviceServiceAPI(cfg, anonStore, accesscontrol, routeRegister)
++	anonAPI := api.NewAnonDeviceServiceAPI(cfg, a.anonStore, accesscontrol, routeRegister)
+ 	anonAPI.RegisterAPIEndpoints()
+ 
+ 	return a
+@@ -143,6 +144,7 @@ func (a *AnonDeviceService) TagDevice(ctx context.Context, httpReq *http.Request
+ 	err = a.tagDeviceUI(ctx, httpReq, taggedDevice)
+ 	if err != nil {
+ 		a.log.Debug(&quot;Failed to tag device for UI&quot;, &quot;error&quot;, err)
++		return err
+ 	}
+ 
+ 	return nil
+diff --git a/pkg/services/anonymous/anonimpl/impl_test.go b/pkg/services/anonymous/anonimpl/impl_test.go
+index 1a1ca2a8..295654f9 100644
+--- a/pkg/services/anonymous/anonimpl/impl_test.go
++++ b/pkg/services/anonymous/anonimpl/impl_test.go
+@@ -113,16 +113,15 @@ func TestIntegrationDeviceService_tag(t *testing.T) {
+ 	for _, tc := range testCases {
+ 		t.Run(tc.name, func(t *testing.T) {
+ 			store := db.InitTestDB(t)
+-			anonDBStore := anonstore.ProvideAnonDBStore(store)
+ 			anonService := ProvideAnonymousDeviceService(&amp;usagestats.UsageStatsMock{},
+-				&amp;authntest.FakeService{}, anonDBStore, setting.NewCfg(), orgtest.NewOrgServiceFake(), nil, actest.FakeAccessControl{}, &amp;routing.RouteRegisterImpl{})
++				&amp;authntest.FakeService{}, store, setting.NewCfg(), orgtest.NewOrgServiceFake(), nil, actest.FakeAccessControl{}, &amp;routing.RouteRegisterImpl{})
+ 
+ 			for _, req := range tc.req {
+ 				err := anonService.TagDevice(context.Background(), req.httpReq, req.kind)
+ 				require.NoError(t, err)
+ 			}
+ 
+-			devices, err := anonDBStore.ListDevices(context.Background(), nil, nil)
++			devices, err := anonService.anonStore.ListDevices(context.Background(), nil, nil)
+ 			require.NoError(t, err)
+ 			require.Len(t, devices, int(tc.expectedAnonUICount))
+ 			if tc.expectedDevice != nil {
+@@ -149,9 +148,8 @@ func TestIntegrationDeviceService_tag(t *testing.T) {
+ // Ensure that the local cache prevents request from being tagged
+ func TestIntegrationAnonDeviceService_localCacheSafety(t *testing.T) {
+ 	store := db.InitTestDB(t)
+-	anonDBStore := anonstore.ProvideAnonDBStore(store)
+ 	anonService := ProvideAnonymousDeviceService(&amp;usagestats.UsageStatsMock{},
+-		&amp;authntest.FakeService{}, anonDBStore, setting.NewCfg(), orgtest.NewOrgServiceFake(), nil, actest.FakeAccessControl{}, &amp;routing.RouteRegisterImpl{})
++		&amp;authntest.FakeService{}, store, setting.NewCfg(), orgtest.NewOrgServiceFake(), nil, actest.FakeAccessControl{}, &amp;routing.RouteRegisterImpl{})
+ 
+ 	req := &amp;http.Request{
+ 		Header: http.Header{
+diff --git a/pkg/setting/setting.go b/pkg/setting/setting.go
+index 85f9cd76..0f11813c 100644
+--- a/pkg/setting/setting.go
++++ b/pkg/setting/setting.go
+@@ -372,6 +372,7 @@ type Cfg struct {
+ 	AnonymousOrgName     string
+ 	AnonymousOrgRole     string
+ 	AnonymousHideVersion bool
++	AnonymousDeviceLimit int64
+ 
+ 	DateFormats DateFormats
+ 
+@@ -1646,10 +1647,12 @@ func readAuthSettings(iniFile *ini.File, cfg *Cfg) (err error) {
+ 	readAuthGithubSettings(cfg)
+ 
+ 	// anonymous access
+-	cfg.AnonymousEnabled = iniFile.Section(&quot;auth.anonymous&quot;).Key(&quot;enabled&quot;).MustBool(false)
+-	cfg.AnonymousOrgName = valueAsString(iniFile.Section(&quot;auth.anonymous&quot;), &quot;org_name&quot;, &quot;&quot;)
+-	cfg.AnonymousOrgRole = valueAsString(iniFile.Section(&quot;auth.anonymous&quot;), &quot;org_role&quot;, &quot;&quot;)
+-	cfg.AnonymousHideVersion = iniFile.Section(&quot;auth.anonymous&quot;).Key(&quot;hide_version&quot;).MustBool(false)
++	anonSection := iniFile.Section(&quot;auth.anonymous&quot;)
++	cfg.AnonymousEnabled = anonSection.Key(&quot;enabled&quot;).MustBool(false)
++	cfg.AnonymousOrgName = valueAsString(anonSection, &quot;org_name&quot;, &quot;&quot;)
++	cfg.AnonymousOrgRole = valueAsString(anonSection, &quot;org_role&quot;, &quot;&quot;)
++	cfg.AnonymousHideVersion = anonSection.Key(&quot;hide_version&quot;).MustBool(false)
++	cfg.AnonymousDeviceLimit = anonSection.Key(&quot;device_limit&quot;).MustInt64(0)
+ 
+ 	// basic auth
+ 	authBasic := iniFile.Section(&quot;auth.basic&quot;)</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit 3e3993cd1304ce6f8db5a0a3cbb50c5e126425b1</td></tr><tr><td>08:11</td><td>Saved plan-v1 (f8263eebde2eca8582a5ad41484f0247c559611d8b98109b0b7e7766b9e6510d)</td></tr><tr><td>09:30</td><td>Round 1 finished: SHIP WITH CHANGES, objections: 6, converged: false</td></tr><tr><td>10:33</td><td>Chief Architect issued 1 ruling(s) for chief_engineer (round 1).</td></tr><tr><td>11:51</td><td>Tie-break completed with 6 rulings (expected 6).</td></tr><tr><td>15:45</td><td>Saved changes-v2 (14a25f91e00794e91248998d5d46274fbf1730d5113ce546edfb3043ccd1475a)</td></tr><tr><td>15:45</td><td>Saved plan-v2 (3075c86f20db334afbb21254eb843e4667e531fff72906ade92c2e193c8f9b54)</td></tr><tr><td>17:44</td><td>Round 2 finished: SHIP WITH CHANGES, objections: 5, converged: false</td></tr><tr><td>17:44</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>17:44</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Binding rulings from the Chief Architect</h2><section class="seat arch"><header><span class="who">Chief Architect</span> ruling 1, asked by chief_engineer</header><div class="md"><p><strong>Q:</strong> When [auth.anonymous] devicelimit  0, must Anonymous.Authenticate reject requests that have no X-Grafana-Device-Id (or whose IP can&#39;t be parsed), or are those allowed through deliberately, with the limit applying only to devices that send the header?</p><p><strong>Ruling:</strong> When AnonymousDeviceLimit  0, Anonymous.Authenticate MUST return a nil identity and a non-nil error for every request that lacks X-Grafana-Device-Id or whose RemoteAddr cannot be parsed as an IP; the cap covers every anonymous authentication, including clients that never send the header. When AnonymousDeviceLimit == 0, those requests stay on the existing success path. Compliance is an integration test: devicelimit=1 fails both the headerless request and the unparseable-RemoteAddr request; devicelimit=0 succeeds for both. — A configured device cap is an outcome-wrapped guard and must fail closed (constitution): a request that cannot be counted is outside the cap. Least privilege (OWASP ASVS) withholds the anonymous identity until the request is attributable to a device inside that limit.</p></div></section>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>Commit <code>3e3993cd1304ce6f8db5a0a3cbb50c5e126425b1</code> introduces a configurable <code>[auth.anonymous] device_limit</code> setting (<code>pkg/setting/setting.go:375,1655</code>) intended to cap concurrent anonymous UI devices active within a 30-day rolling window (<code>pkg/services/anonymous/anonimpl/anonstore/database.go:16,109-118</code>). However, the change as implemented <strong>must not ship</strong>: a cache-before-write bug in <code>tagDeviceUI</code> (<code>pkg/services/anonymous/anonimpl/impl.go:87-95</code>) allows any rejected device to bypass the limit on its second request for 29 minutes, missing <code>conf/defaults.ini</code> registration breaks <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> environment overrides (<code>pkg/setting/setting.go:687-702</code>), and DI/Frontend wiring is incomplete.</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>When anonymous access (<code>[auth.anonymous] enabled = true</code>) is enabled, Grafana previously tracked active devices asynchronously for telemetry (<code>stats.anonymous.device.ui.count</code>, <code>pkg/services/anonymous/anonimpl/impl.go:67-78</code>) without bounding the number of distinct anonymous devices. Operators requiring a hard cap on anonymous devices had no enforcement mechanism. Shipping the current diff fails to enforce that cap and degrades authentication reliability:</p>
+<ol><li><strong>Cache-on-error bypass (<code>pkg/services/anonymous/anonimpl/impl.go:83-95</code>)</strong>: <code>tagDeviceUI</code> caches <code>device.CacheKey()</code> for 29 minutes (<code>impl.go:42,87</code>) <em>before</em> calling <code>a.anonStore.CreateOrUpdateDevice(ctx, device)</code> (<code>impl.go:93</code>). When a new device fails with <code>ErrDeviceLimitReached</code>, its key remains in <code>localCache</code>; every subsequent request from that device within 29 minutes hits <code>a.localCache.Get(key)</code> (<code>impl.go:83</code>), returns <code>nil</code>, and authenticates (<code>pkg/services/anonymous/anonimpl/client.go:52-58</code>).</li><li><strong>Broken env var configuration (<code>pkg/setting/setting.go:687-702,1655</code>, <code>conf/defaults.ini:581-593</code>)</strong>: <code>applyEnvVariableOverrides</code> only iterates keys present in <code>conf/defaults.ini</code>. Because <code>device_limit</code> is omitted from <code>conf/defaults.ini</code>, <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> is silently ignored.</li><li><strong>Header-omission bypass (<code>pkg/services/anonymous/anonimpl/impl.go:118-129</code>, <code>public/app/core/services/backend_srv.ts:95-103,159-162</code>)</strong>: <code>TagDevice</code> returns <code>nil</code> when <code>X-Grafana-Device-Id</code> is absent or <code>RemoteAddr</code> fails IP parsing, allowing initial page loads and headerless clients to authenticate above the limit.</li></ol>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Parse <code>[auth.anonymous] device_limit</code> in <code>pkg/setting/setting.go:1655</code> and declare <code>device_limit = 0</code> in <code>conf/defaults.ini:593</code> and <code>conf/sample.ini:582</code>.</li><li>Enforce <code>deviceLimit &gt; 0</code> in <code>AnonDBStore.CreateOrUpdateDevice</code> (<code>pkg/services/anonymous/anonimpl/anonstore/database.go:72-156</code>) and synchronously reject over-limit authentication in <code>Anonymous.Authenticate</code> (<code>pkg/services/anonymous/anonimpl/client.go:41-50</code>).</li><li>Cache device keys in <code>localCache</code> (<code>pkg/services/anonymous/anonimpl/impl.go:80-98</code>) <strong>only after</strong> <code>CreateOrUpdateDevice</code> succeeds, and evict on <code>untagDevice</code> (<code>impl.go:100-115</code>).</li><li>Expose <code>anonymousDeviceLimit</code> in <code>FrontendSettingsDTO</code> (<code>pkg/api/dtos/frontend_settings.go:195</code>, <code>pkg/api/frontendsettings.go:198</code>) and frontend config types (<code>packages/grafana-data/src/types/config.ts:200</code>, <code>packages/grafana-runtime/src/config.ts:97</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Admin UI banner or table changes consuming <code>config.anonymousDeviceLimit</code> (none exist in <code>public/</code>).</li><li>Cryptographic attestation of client-generated <code>X-Grafana-Device-Id</code> (<code>public/app/core/services/backend_srv.ts:95-103</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Instance Operator</strong>: Configures <code>[auth.anonymous] device_limit = N</code> (or <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=N</code>) so that at most <code>N</code> unique devices active within the last 30 days can authenticate anonymously, prioritizing WSJF (high cost of delay from unbounded anonymous access; small, localized fix).</li><li><strong>Returning Anonymous Device</strong>: Continues authenticating when <code>count &gt;= device_limit</code> provided its <code>device_id</code> was updated within the last 30 days (<code>database.go:73-103</code>).</li><li><strong>New Anonymous Device Beyond Limit</strong>: Receives an authentication rejection (<code>ErrDeviceLimitReached</code>, <code>client.go:44-47</code>) on initial and all subsequent requests until an active slot frees via login untagging (<code>impl.go:100-115</code>) or 30-day expiration (<code>database.go:16</code>).</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: 0 unauthorized anonymous sessions granted via <code>TagDevice</code> when active 30-day devices <code>&gt;= AnonymousDeviceLimit</code> (baseline: unbounded; target: <code>&lt;= AnonymousDeviceLimit</code>, measured by <code>stats.anonymous.device.ui.count</code> at <code>pkg/services/anonymous/anonimpl/impl.go:76</code> and <code>authn</code> failure counter <code>s.metrics.failedAuth</code> at <code>pkg/services/authn/authnimpl/service.go:220</code>).</li><li><strong>Guardrail Metrics</strong>: <code>authn.Authenticate</code> span latency (<code>pkg/services/authn/authnimpl/service.go:191</code>) p99 regression <code>&lt; 5ms</code> on cached anonymous requests (<code>localCache</code> hit).</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>TOCTOU Race on Limit Boundary (<code>database.go:109-155</code>)</strong>: <code>CountDevices</code> and <code>INSERT</code>/<code>UPDATE</code> execute in separate <code>WithDbSession</code> calls; concurrent requests at <code>count == deviceLimit - 1</code> can overshoot the limit. <em>Mitigation</em>: Wrap count-and-upsert in <code>WithTransactionalDbSession</code> or enforce atomicity in SQL.</li><li><strong>Unauthenticated Client Header (<code>impl.go:119-129</code>)</strong>: Clients omitting <code>X-Grafana-Device-Id</code> bypass <code>CreateOrUpdateDevice</code>. <em>Mitigation</em>: Document or require <code>X-Grafana-Device-Id</code> when <code>deviceLimit &gt; 0</code>.</li><li><strong>Wire DI Mismatch (<code>pkg/server/wire.go:375-376</code>, <code>impl.go:36-43</code>)</strong>: <code>ProvideAnonDBStore</code> now takes <code>deviceLimit int64</code> (<code>database.go:52</code>), leaving <code>wire.go:375</code> with an unprovidable <code>int64</code> parameter. <em>Mitigation</em>: Inject <code>*setting.Cfg</code> into <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg)</code> and keep <code>anonstore.AnonStore</code> injected into <code>ProvideAnonymousDeviceService</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li>Rolling active-device window is 30 days (<code>anonymousDeviceExpiration = 30 * 24 * time.Hour</code>, <code>database.go:16</code>, <code>api.go:18</code>), with a <code>+1m</code> upper bound for MySQL second-precision timestamps (<code>database.go:81,110</code>).</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li>Commit: <code>3e3993cd1304ce6f8db5a0a3cbb50c5e126425b1</code> (branch <code>pr</code> vs <code>main</code> <code>cc2c526368e36978369dbdf7a6d60d1a4e2379fe</code>).</li><li>Changed files (11): <code>packages/grafana-data/src/types/config.ts</code>, <code>packages/grafana-runtime/src/config.ts</code>, <code>pkg/api/dtos/frontend_settings.go</code>, <code>pkg/api/frontendsettings.go</code>, <code>pkg/services/anonymous/anonimpl/anonstore/database.go</code>, <code>pkg/services/anonymous/anonimpl/anonstore/database_test.go</code>, <code>pkg/services/anonymous/anonimpl/api/api.go</code>, <code>pkg/services/anonymous/anonimpl/client.go</code>, <code>pkg/services/anonymous/anonimpl/impl.go</code>, <code>pkg/services/anonymous/anonimpl/impl_test.go</code>, <code>pkg/setting/setting.go</code>.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Frontend consumption of <code>anonymousDeviceLimit</code></strong>: <code>packages/grafana-data/src/types/config.ts:200</code> and <code>pkg/api/frontendsettings.go:198</code> expose <code>anonymousDeviceLimit</code>, implying frontend handling, but <code>git grep anonymousDeviceLimit public/ packages/</code> shows zero consumers. Verify before merge whether UI consumption belongs in this PR or remove dead frontend config changes.</li><li><strong>Client presence of <code>X-Grafana-Device-Id</code></strong>: Enforcement assumes requests carry <code>X-Grafana-Device-Id</code> (<code>impl.go:119</code>), which is only attached by <code>BackendSrv.internalFetch</code> after async <code>FingerprintJS.load()</code> (<code>public/app/core/services/backend_srv.ts:95-103,161</code>). Verify via integration test whether requests without <code>X-Grafana-Device-Id</code> should be rejected when <code>AnonymousDeviceLimit &gt; 0</code>.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Config &amp; Env Override)</strong>: The system MUST read <code>[auth.anonymous] device_limit</code> as <code>int64</code> defaulting to <code>0</code> (<code>pkg/setting/setting.go:1655</code>) and MUST define <code>device_limit = 0</code> in <code>conf/defaults.ini:593</code> (and <code>;device_limit = 0</code> in <code>conf/sample.ini:582</code>).<ul><li><em>Given</em> <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=5</code> in the environment and no custom INI file, <em>When</em> <code>cfg.Load</code> executes (<code>pkg/setting/setting.go:880-922</code>), <em>Then</em> <code>cfg.AnonymousDeviceLimit</code> MUST equal <code>5</code>.</li></ul></li><li><strong>FR-2 (Store Limit Enforcement &amp; Active Device Update)</strong>: When <code>deviceLimit &gt; 0</code> and <code>CountDevices(now - 30d, now + 1m) &gt;= deviceLimit</code>, <code>AnonDBStore.CreateOrUpdateDevice</code> (<code>database.go:105-118</code>) MUST update an existing device whose <code>updated_at</code> is within <code>[UpdatedAt - 30d, UpdatedAt + 1m]</code> (<code>database.go:73-103</code>) and MUST return <code>ErrDeviceLimitReached</code> when <code>rowsAffected == 0</code>.<ul><li><em>Given</em> <code>deviceLimit = 1</code> and device <code>A</code> updated 1 hour ago, <em>When</em> <code>CreateOrUpdateDevice</code> is called for device <code>B</code>, <em>Then</em> it MUST return <code>ErrDeviceLimitReached</code>; <em>When</em> called for device <code>A</code>, <em>Then</em> it MUST return <code>nil</code> and update <code>updated_at</code>.</li></ul></li><li><strong>FR-3 (Cache Integrity on Tag/Untag)</strong>: <code>AnonDeviceService.tagDeviceUI</code> (<code>pkg/services/anonymous/anonimpl/impl.go:80-98</code>) MUST NOT populate <code>a.localCache</code> unless <code>a.anonStore.CreateOrUpdateDevice(ctx, device)</code> returns <code>nil</code>, and <code>untagDevice</code> (<code>impl.go:100-115</code>) MUST delete the device&#39;s cache key from <code>a.localCache</code> and log <code>errD</code> (fixing <code>impl.go:113</code>).<ul><li><em>Given</em> <code>deviceLimit = 1</code> is reached, <em>When</em> an unrecorded device sends two consecutive requests with the same <code>X-Grafana-Device-Id</code>, <em>Then</em> both requests MUST fail with <code>ErrDeviceLimitReached</code>.</li></ul></li><li><strong>FR-4 (Synchronous Auth Rejection)</strong>: <code>Anonymous.Authenticate</code> (<code>pkg/services/anonymous/anonimpl/client.go:41-50</code>) MUST call <code>TagDevice</code> synchronously without redundant <code>httpReqCopy.Header.Clone()</code> allocation (<code>client.go:37-42</code>) and MUST return <code>nil, err</code> when <code>errors.Is(err, anonstore.ErrDeviceLimitReached)</code>.<ul><li><em>Given</em> <code>TagDevice</code> returns <code>anonstore.ErrDeviceLimitReached</code>, <em>When</em> <code>Anonymous.Authenticate</code> is invoked, <em>Then</em> it MUST return <code>nil</code> identity and <code>ErrDeviceLimitReached</code>.</li></ul></li><li><strong>FR-5 (Wire DI &amp; Typed Error)</strong>: <code>ProvideAnonDBStore</code> MUST integrate cleanly with Wire (<code>pkg/server/wire.go:375-376</code>, <code>impl.go:36-43</code>) by preserving <code>anonstore.AnonStore</code> injection into <code>ProvideAnonymousDeviceService</code>, and <code>ErrDeviceLimitReached</code> SHOULD be a typed <code>errutil.Error</code> (<code>pkg/services/contexthandler/model/model.go:116-128</code>).<ul><li><em>Given</em> <code>make gen-go</code> (<code>Makefile:111-113</code>), <em>When</em> Wire generates <code>./pkg/server</code>, <em>Then</em> generation MUST succeed with zero unresolved provider parameters.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: Cached <code>TagDevice</code> execution (<code>localCache</code> hit, 29m TTL at <code>impl.go:42</code>) MUST complete in <code>&lt; 1ms</code> p99 with 0 SQL queries; uncached <code>CreateOrUpdateDevice</code> MUST execute within <code>&lt;= 2</code> SQL queries (<code>&lt; 10ms</code> p99 on local DB).</li><li><strong>Reliability &amp; Concurrency</strong>: Concurrent <code>CreateOrUpdateDevice</code> calls MUST NOT exceed <code>deviceLimit</code> under race conditions (use transactional session in <code>database.go:109-155</code>).</li><li><strong>Security &amp; Privacy</strong>: Client IP and User-Agent stored in <code>anon_device</code> (<code>database.go:26-33</code>) are retained for at most <code>keepFor = 61 days</code> (<code>impl.go:27,170</code>).</li><li><strong>Accessibility &amp; i18n</strong>: <code>N/A: Backend enforcement and config plumbing with no UI components rendered in this diff.</code></li><li><strong>Cost</strong>: At most 1 <code>COUNT(*)</code> + 1 <code>INSERT</code>/<code>UPDATE</code> per device per 29-minute <code>localCache</code> TTL per instance.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Preserves <code>anon_device</code> schema (<code>pkg/services/sqlstore/migrations/anonservice/migrations.go:6-24</code>, unique index on <code>device_id</code>, index on <code>updated_at</code>).</li><li>Preserves post-login untag hook (<code>impl.go:58</code>) so logging in frees an anonymous device slot.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest</strong>: Full-stack feature touching backend and frontend config; all sub-standards (<code>01-architecture.md</code>, <code>02-coding-practices.md</code>, <code>03-documentation.md</code>) apply.</li><li><strong>01 Architecture §1–§2</strong>: <code>pkg/services/anonymous</code> encapsulates store, API, and auth client, but <code>pkg/services/anonymous/anonimpl/client.go:11,45</code> imports internal <code>anonstore.ErrDeviceLimitReached</code> instead of defining the error on the <code>anonymous</code> package boundary (<code>pkg/services/anonymous/service.go</code>).</li><li><strong>02 Coding Practices §1.5 (DIP)</strong>: <strong>Violated</strong> in <code>pkg/services/anonymous/anonimpl/impl.go:37,43</code> by replacing <code>anonStore anonstore.AnonStore</code> parameter with <code>sqlStore db.DB</code> and calling <code>anonstore.ProvideAnonDBStore</code> directly while leaving <code>pkg/server/wire.go:375-376</code> broken.</li><li><strong>02 Coding Practices §3 (File-Size Limits)</strong>: <code>pkg/services/anonymous/...</code> files are <code>&lt;= 185</code> lines (compliant). Touched legacy files <code>packages/grafana-runtime/src/config.ts</code> (267 lines), <code>pkg/api/frontendsettings.go</code> (636 lines), and <code>pkg/setting/setting.go</code> (2,063 lines) exceed 250 lines without top-of-file justification comments.</li><li><strong>02 Coding Practices §5 (Error Handling)</strong>: <strong>Violated</strong> in <code>pkg/services/anonymous/anonimpl/anonstore/database.go:18</code> where <code>ErrDeviceLimitReached</code> uses raw <code>fmt.Errorf</code> instead of typed <code>errutil.Error</code>.</li><li><strong>03 Documentation §2, §6</strong>: <strong>Violated</strong> because <code>[auth.anonymous] device_limit</code> is missing from <code>conf/defaults.ini:581-593</code>, <code>conf/sample.ini:570-582</code>, and <code>docs/sources/setup-grafana/configure-security/configure-authentication/grafana/index.md:66-77</code>.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: Unauthenticated users can spoof arbitrary <code>X-Grafana-Device-Id</code> headers to exhaust <code>device_limit</code> (denial-of-service against new anonymous users) or omit the header to bypass tagging (<code>impl.go:119-122</code>).</li><li><strong>Rollback</strong>: Setting <code>[auth.anonymous] device_limit = 0</code> immediately disables limit checks (<code>database.go:109</code>) with zero schema rollback required.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Unit (<code>pkg/services/anonymous/anonimpl/client_test.go</code>)</strong>: Verify <code>Anonymous.Authenticate</code> returns <code>nil, ErrDeviceLimitReached</code> when <code>anonDeviceService.TagDevice</code> returns <code>ErrDeviceLimitReached</code> (requires updating <code>anontest.FakeService.TagDevice</code> at <code>pkg/services/anonymous/anontest/fake.go:23-25</code> to return <code>f.ExpectedError</code>).</li><li><strong>Integration (<code>pkg/services/anonymous/anonimpl/anonstore/database_test.go</code>)</strong>: Extend <code>TestIntegrationBeyondDeviceLimit</code> (<code>database_test.go:51-70</code>) to verify: (a) new device beyond limit returns <code>ErrDeviceLimitReached</code>, (b) existing device within 30d window updates without error at limit, (c) existing device older than 30d returns <code>ErrDeviceLimitReached</code> at limit.</li><li><strong>Integration (<code>pkg/services/anonymous/anonimpl/impl_test.go</code>)</strong>: Add <code>TestIntegrationDeviceService_deviceLimit</code> verifying repeated requests from a rejected device are NOT admitted via <code>localCache</code> (<code>impl.go:83-95</code>).</li><li><strong>Config (<code>pkg/setting/setting_test.go</code>)</strong>: Verify <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> overrides <code>cfg.AnonymousDeviceLimit</code>.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1</td><td><code>pkg/setting/setting_test.go</code> (<code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> env override test)</td></tr><tr><td>FR-2</td><td><code>pkg/services/anonymous/anonimpl/anonstore/database_test.go:TestIntegrationBeyondDeviceLimit</code></td></tr><tr><td>FR-3</td><td><code>pkg/services/anonymous/anonimpl/impl_test.go:TestIntegrationDeviceService_deviceLimit</code></td></tr><tr><td>FR-4</td><td><code>pkg/services/anonymous/anonimpl/client_test.go:TestAnonymous_Authenticate</code></td></tr><tr><td>FR-5</td><td><code>make gen-go</code> (<code>pkg/server/wire.go</code>) &amp; <code>pkg/services/anonymous/anonimpl/...</code> test suite</td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Metrics</strong>: <code>stats.anonymous.device.ui.count</code> (<code>impl.go:76</code>) tracks active 30-day devices; <code>authn</code> failure counter <code>s.metrics.failedAuth</code> (<code>pkg/services/authn/authnimpl/service.go:220</code>) increments on rejected anonymous auth.</li><li><strong>Logs</strong>: <code>authn.service</code> logs failed anonymous auth (<code>service.go:230</code>); <code>impl.go:146</code> logs <code>Failed to tag device for UI</code> at debug level.</li><li><strong>Runbook</strong>: If legitimate anonymous users are blocked, inspect active devices via <code>GET /api/anonymous/devices</code> (<code>pkg/services/anonymous/anonimpl/api/api.go:52,70</code>) or raise <code>[auth.anonymous] device_limit</code>.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li>Opt-in via <code>[auth.anonymous] device_limit</code> (default <code>0</code> = unlimited). Rollback by setting <code>device_limit = 0</code> or <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=0</code> and restarting.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p><code>N/A: No new external dependencies added in go.mod or package.json.</code></p>
+<p>---</p>
+<h4>Executive Summary</h4>
+<p><strong>Verdict: DO NOT SHIP AS IS.</strong> While the diff adds the basic schema query and config field for <code>[auth.anonymous] device_limit</code>, critical defects break its core guarantees:</p>
+<ol><li><strong>Cache-Before-Write Bypass (<code>pkg/services/anonymous/anonimpl/impl.go:87-95</code>)</strong>: <code>tagDeviceUI</code> caches the device key in <code>localCache</code> before <code>CreateOrUpdateDevice</code> checks the limit; a rejected device succeeds on its second request and has unrestricted access for 29 minutes.</li><li><strong>Broken Env Var Override (<code>conf/defaults.ini:581-593</code>, <code>pkg/setting/setting.go:687-702</code>)</strong>: Omitting <code>device_limit</code> from <code>conf/defaults.ini</code> prevents <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> from ever being applied.</li><li><strong>Wire DI Breakage &amp; DIP Violation (<code>pkg/server/wire.go:375-376</code>, <code>pkg/services/anonymous/anonimpl/impl.go:36-43</code>, <code>database.go:52</code>)</strong>: <code>ProvideAnonDBStore</code> adds an unprovidable <code>int64</code> parameter while <code>ProvideAnonymousDeviceService</code> bypasses <code>anonstore.AnonStore</code> DI.</li><li><strong>Incomplete Tests (<code>database_test.go:51-70</code>, <code>client_test.go</code>, <code>impl_test.go</code>, <code>anontest/fake.go:23-25</code>)</strong>: Existing-device updates at the limit, <code>Authenticate</code> error propagation (<code>FakeService.TagDevice</code> ignores <code>ExpectedError</code>), and repeated-request cache behavior are untested.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 6 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 6</p>
+<p>Verdict on the diff: <strong>it must not ship as is.</strong> I checked the draft&#39;s four headline defects against the checkout. All four match the code, though I could only check the Wire one by reading, not by running it (objection 6). The objections below are about the draft PRD: they change what gets built or how it gets tested.</p>
+<p><strong>What I confirmed in the code:</strong></p>
+<ul><li><strong>Cache written before the DB write.</strong> <code>impl.go:85-87</code> stores the key in <code>localCache</code> before <code>CreateOrUpdateDevice</code> runs at <code>impl.go:93</code>. A device rejected on its first request is found in the cache on its second (<code>impl.go:83</code>), gets <code>nil</code>, and is authenticated. The same thing happens on any DB error or cancelled request context, because the change now calls <code>TagDevice</code> with the request <code>ctx</code> (<code>client.go:44</code>).</li><li><strong>The environment variable does nothing.</strong> <code>applyEnvVariableOverrides</code> only loops over keys that already exist in the file (<code>setting.go:687-700</code>). <code>[auth.anonymous]</code> in <code>conf/defaults.ini:581-592</code> has no <code>device_limit</code>, so <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> is ignored. <code>conf/sample.ini</code> and the docs page <code>index.md</code> don&#39;t mention the setting either.</li><li><strong>Wire is broken.</strong> <code>pkg/server/wire.go:375-376</code> still lists <code>anonstore.ProvideAnonDBStore</code>, which now needs an <code>int64</code> that nothing provides (<code>database.go:52</code>). <code>ProvideAnonymousDeviceService</code> also builds its own store instead of receiving it (<code>impl.go:37,43</code>).</li><li><strong>Requests without a device header skip the limit.</strong> <code>TagDevice</code> returns <code>nil</code> when the <code>X-Grafana-Device-Id</code> header is missing or the IP can&#39;t be parsed (<code>impl.go:119-128</code>).</li><li><strong>The new test doesn&#39;t cover the limit path.</strong><ul><li><code>anontest.FakeService.TagDevice</code> always returns <code>nil</code> and ignores <code>ExpectedError</code> (<code>anontest/fake.go:23-25</code>).</li><li><code>client_test.go:19</code> has no test for the limit-reached case.</li><li><code>impl_test.go</code> only uses <code>setting.NewCfg()</code>, so the limit is always 0 there.</li></ul></li><li><code>anonymousDeviceLimit</code> is set at <code>packages/grafana-data/src/types/config.ts:200</code> and <code>packages/grafana-runtime/src/config.ts:97</code>. I found nothing that reads it in <code>public/</code> or <code>packages/</code>.</li></ul>
+<p><strong>Objections:</strong></p>
+<ol><li><strong>The performance NFRs can&#39;t be tested as written.</strong> &quot;&lt; 1ms p99&quot;, &quot;&lt; 10ms p99 on local DB&quot; and &quot;&lt;= 2 SQL queries&quot; don&#39;t say how they&#39;re measured. Basic Rule 4 requires that. The guardrail &quot;authn.Authenticate p99 regression &lt; 5ms&quot; also has no baseline or measurement method. <em>Change:</em> Either name a Go benchmark (<code>BenchmarkTagDevice_cached</code>, with a query-counting fake <code>db.DB</code> that asserts 0 queries when cached and ≤2 when not), or remove the latency numbers. Keep the query-count assertion; it can be tested.</li><li><strong>The North Star metric can&#39;t measure what it claims.</strong><ul><li><code>stats.anonymous.device.ui.count</code> (<code>impl.go:76</code>) counts stored rows. It can never see sessions let in through the header bypass or the cache bypass, which are exactly the failures being measured.</li><li><code>failedAuth</code> is a plain counter with no labels (<code>authnimpl/metrics.go:13,22</code>; <code>service.go:220</code>), so it can&#39;t tell a limit rejection from any other auth failure.</li></ul></li></ol>
+<p><em>Change:</em> Either add a promised signal and a test for it, for example a counter <code>anonymous_device_limit_rejections_total</code> or a log line with <code>reason=device_limit</code> in <code>client.go</code>, or drop the metric claim and use the FR-3/FR-4 tests as the acceptance gate.</p>
+<ol><li><strong>The PRD doesn&#39;t decide whether requests without a device header are allowed over the limit.</strong> It lists this as a risk with &quot;document or require&quot;. That isn&#39;t a requirement, and the decision changes both what gets built and what gets tested. With FR-3 in place, a blocked device still loads every page without the header. Requiring the header would block the first HTML page load, because <code>backend_srv.ts</code> only adds it after FingerprintJS has loaded. <em>Change:</em> Write an FR with one Given/When/Then for headerless requests when <code>device_limit &gt; 0</code>. QUESTION FOR ARCHITECT: When <code>[auth.anonymous] device_limit &gt; 0</code>, must <code>Anonymous.Authenticate</code> reject requests that have no <code>X-Grafana-Device-Id</code> (or whose IP can&#39;t be parsed), or are those allowed through deliberately, with the limit applying only to devices that send the header?</li><li><strong>FR-4 adds scope the diff doesn&#39;t show.</strong> &quot;Without redundant <code>httpReqCopy.Header.Clone()</code> allocation&quot; is an optimisation, not a fix, and no test can check it. Removing the copy also changes what <code>TagDevice</code> receives. <em>Change:</em> Drop that clause from FR-4. Keep it as a note at most.</li><li><strong>The concurrency NFR has no test, and the proposed fix doesn&#39;t guarantee it.</strong> <code>CountDevices</code> (<code>database.go:110</code>) and the insert run in separate sessions. Putting them in one <code>WithTransactionalDbSession</code> doesn&#39;t stop two inserts going over the limit under READ COMMITTED on MySQL or Postgres. It also does nothing across HA instances, since <code>localCache</code> is per process. <em>Change:</em> Either scope the NFR to &quot;best-effort; may exceed the limit by up to the number of concurrent new devices&quot;, or name a mechanism that works on all three databases plus a test: N goroutines inserting distinct devices at <code>limit-1</code>, asserting the stored count is at most the limit. The traceability table needs a row for it either way.</li><li><strong>Wire and the build are not verified, here or in the draft.</strong> There is no Go toolchain in this checkout (<code>go: command not found</code>), so I couldn&#39;t run <code>make gen-go</code>, <code>go build ./pkg/...</code>, <code>go vet</code>, or the anonymous integration tests. Objection 3 under &quot;confirmed&quot; above is based on reading Wire&#39;s rules, not on running the generator. FR-5 uses <code>make gen-go</code> as its check, which is right, but the PRD has to make it a blocking CI gate. It also has to name the fixed signature, for example <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg)</code> with <code>anonstore.AnonStore</code> injected again at <code>impl.go:37</code>. <em>Change:</em> Spell out the signature in FR-5, and put <code>make gen-go &amp;&amp; go test ./pkg/services/anonymous/... ./pkg/setting/...</code> in the Test Plan as required before merge.</li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>The 30-day window is now defined three times: <code>impl.go:25</code> (<code>thirtyDays</code>), <code>database.go:16</code> and <code>api.go:18</code>. One constant in <code>anonstore</code> would be enough.</li><li>FR-3&#39;s fix for logging <code>errD</code> at <code>impl.go:113</code> is a small unrelated fix. Keep it in its own commit.</li><li>Error typing (02 §5) and the cross-package import of <code>anonstore.ErrDeviceLimitReached</code> from <code>client.go</code> (01 Rule 2.2) are valid &quot;SHOULD&quot; items.</li><li>The line counts for touched files over 250 lines are correct. Those files were already over the limit; this diff didn&#39;t cause it.</li></ul>
+<p>Not checked:</p>
+<ul><li>No Go build, Wire generation, vet, lint, or test run: there&#39;s no Go toolchain here.</li><li>No frontend typecheck or lint (<code>yarn typecheck</code>).</li><li>How the HTTP response looks for an <code>errors.Join</code>&#39;d <code>ErrDeviceLimitReached</code> in the authn middleware: I didn&#39;t trace past <code>authnimpl/service.go:200-222</code>.</li><li><code>backend_srv.ts</code> header behaviour: taken from the draft&#39;s citation, not re-read.</li><li>How SQL <code>BETWEEN</code> precision behaves on MySQL, Postgres and SQLite in <code>updateDevice</code> (<code>database.go:73-103</code>).</li><li><code>setting_test.go</code> contents beyond a search for <code>DeviceLimit</code>, which found nothing.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ol><li><strong>Objection 1 &amp; Ruling 1 (Testable Performance NFR &amp; Query Count)</strong>: <strong>Adopted.</strong> Removed unmeasured millisecond latency ceilings (<code>&lt; 1ms</code>, <code>&lt; 10ms</code>, <code>&lt; 5ms</code>). Specified <code>BenchmarkTagDevice_cached</code> in <code>pkg/services/anonymous/anonimpl/impl_test.go</code> using a query-counting <code>db.DB</code> wrapper that asserts <code>0</code> SQL queries on a <code>localCache</code> hit and <code>&lt;= 2</code> SQL queries on a cache miss, and added a Traceability row.</li><li><strong>Objection 2 &amp; Ruling 2 (Verifiable Rejection Signal &amp; North Star Gate)</strong>: <strong>Adopted.</strong> Replaced the unobservable metric claim with a tested log signal: <code>Anonymous.Authenticate</code> (<code>pkg/services/anonymous/anonimpl/client.go:44-50</code>) MUST emit <code>a.log.Warn(&quot;Failed to tag anonymous session&quot;, &quot;reason&quot;, &quot;device_limit&quot;, &quot;error&quot;, err)</code> on device-limit rejection, asserted in <code>pkg/services/anonymous/anonimpl/client_test.go:TestAnonymous_Authenticate</code>, with FR-3, FR-4, and FR-6 tests serving as the North Star acceptance gate.</li><li><strong>Objection 3, Ruling 3 &amp; Ruling R1 (Fail-Closed Headerless &amp; Unparseable-IP Requests)</strong>: <strong>Adopted.</strong> Added <strong>FR-6</strong> with Given/When/Then: when <code>cfg.AnonymousDeviceLimit &gt; 0</code>, <code>TagDevice</code> (<code>pkg/services/anonymous/anonimpl/impl.go:118-129</code>) and <code>Anonymous.Authenticate</code> (<code>pkg/services/anonymous/anonimpl/client.go:44-50</code>) MUST fail closed (returning <code>nil</code> identity and non-nil error) if <code>X-Grafana-Device-Id</code> is empty or <code>web.RemoteAddr(httpReq)</code> fails IP parsing; when <code>cfg.AnonymousDeviceLimit == 0</code>, both remain on the current success path.</li><li><strong>Objection 4 &amp; Ruling 4 (Strip <code>Header.Clone</code> Clause from FR-4)</strong>: <strong>Adopted.</strong> Removed the <code>httpReqCopy.Header.Clone()</code> optimization clause from FR-4.</li><li><strong>Objection 5 &amp; Ruling 5 (Single Guarded Write &amp; N-Goroutine Concurrency Test)</strong>: <strong>Adopted.</strong> Updated FR-2 and the Reliability &amp; Concurrency NFR to specify one guarded upsert write (<code>INSERT INTO anon_device ... SELECT ... WHERE (SELECT COUNT(*) ...) &lt; ? OR EXISTS (...)</code>) inside <code>WithTransactionalDbSession</code> across SQLite, MySQL (<code>FOR UPDATE</code> + <code>ON DUPLICATE KEY UPDATE</code>), and Postgres (<code>LOCK TABLE anon_device IN SHARE ROW EXCLUSIVE MODE</code> + <code>ON CONFLICT (device_id) DO UPDATE</code>), returning <code>ErrDeviceLimitReached</code> when <code>RowsAffected() == 0</code>. Added <code>TestIntegrationConcurrentDeviceLimit</code> (<code>N</code> goroutines at <code>limit - 1</code> asserting stored count <code>&lt;= limit</code>) to the Test Plan and Traceability table.</li><li><strong>Objection 6 &amp; Ruling 6 (Explicit Wire Signature &amp; Blocking Merge Gate)</strong>: <strong>Adopted.</strong> Updated FR-5 to specify <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg) *AnonDBStore</code> (<code>database.go:52</code>) and restore <code>anonStore anonstore.AnonStore</code> injection in <code>ProvideAnonymousDeviceService</code> (<code>impl.go:36-43</code>, <code>pkg/server/wire.go:375-376</code>), and added <code>make gen-go &amp;&amp; go test ./pkg/services/anonymous/... ./pkg/setting/...</code> as a blocking CI gate. Also consolidated the 30-day constant into <code>anonstore.AnonymousDeviceExpiration</code> and noted keeping the <code>errD</code> log fix (<code>impl.go:113</code>) in a separate commit.</li></ol></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>Commit <code>3e3993cd1304ce6f8db5a0a3cbb50c5e126425b1</code> adds <code>[auth.anonymous] device_limit</code> (<code>pkg/setting/setting.go:375,1655</code>) to cap concurrent anonymous UI devices within a 30-day rolling window (<code>pkg/services/anonymous/anonimpl/anonstore/database.go:16,109-118</code>). The diff <strong>must not ship as is</strong>: <code>tagDeviceUI</code> caches rejected devices before writing to the DB (<code>pkg/services/anonymous/anonimpl/impl.go:87-95</code>), headerless/unparseable-IP requests bypass the cap (<code>impl.go:119-129</code>), <code>conf/defaults.ini</code> omits <code>device_limit</code> breaking <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> (<code>pkg/setting/setting.go:687-702</code>), <code>CreateOrUpdateDevice</code> can overshoot under concurrent inserts (<code>database.go:109-155</code>), and Wire DI is broken (<code>pkg/server/wire.go:375-376</code>, <code>database.go:52</code>).</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Operators enabling <code>[auth.anonymous] enabled = true</code> previously had no hard cap on active anonymous devices (<code>pkg/services/anonymous/anonimpl/impl.go:67-78</code>). The proposed diff fails to enforce that cap:</p>
+<ol><li><strong>Cache-on-error bypass (<code>pkg/services/anonymous/anonimpl/impl.go:83-95</code>)</strong>: <code>tagDeviceUI</code> inserts <code>device.CacheKey()</code> into <code>localCache</code> for 29 minutes (<code>impl.go:42,87</code>) <em>before</em> <code>a.anonStore.CreateOrUpdateDevice(ctx, device)</code> (<code>impl.go:93</code>). A rejected device hits <code>localCache</code> on its second request (<code>impl.go:83</code>), gets <code>nil</code>, and authenticates (<code>pkg/services/anonymous/anonimpl/client.go:44-58</code>).</li><li><strong>Fail-open unidentifiable requests (<code>pkg/services/anonymous/anonimpl/impl.go:119-129</code>)</strong>: Requests missing <code>X-Grafana-Device-Id</code> or with unparseable <code>RemoteAddr</code> return <code>nil</code>, bypassing <code>device_limit</code>.</li><li><strong>Broken env override &amp; Wire DI (<code>pkg/setting/setting.go:687-702</code>, <code>conf/defaults.ini:581-592</code>, <code>pkg/server/wire.go:375-376</code>)</strong>: <code>applyEnvVariableOverrides</code> ignores <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> because <code>device_limit</code> is absent from <code>conf/defaults.ini</code>, and <code>ProvideAnonDBStore(sqlStore db.DB, deviceLimit int64)</code> (<code>database.go:52</code>) breaks Wire generation.</li><li><strong>Concurrent insert overshoot (<code>database.go:109-155</code>)</strong>: Separate <code>CountDevices</code> and <code>INSERT</code> sessions allow concurrent requests at <code>limit - 1</code> to exceed <code>deviceLimit</code>.</li></ol>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Declare <code>device_limit = 0</code> in <code>conf/defaults.ini:593</code> and <code>;device_limit = 0</code> in <code>conf/sample.ini:582</code>; read in <code>pkg/setting/setting.go:1655</code>.</li><li>Enforce <code>deviceLimit &gt; 0</code> via a single guarded upsert write in <code>AnonDBStore.CreateOrUpdateDevice</code> (<code>database.go:72-156</code>) and fail closed in <code>TagDevice</code>/<code>Anonymous.Authenticate</code> (<code>impl.go:118-151</code>, <code>client.go:44-50</code>) when <code>device_limit &gt; 0</code> and <code>X-Grafana-Device-Id</code> is missing or <code>RemoteAddr</code> is unparseable.</li><li>Populate <code>localCache</code> (<code>impl.go:80-98</code>) <strong>only after</strong> <code>CreateOrUpdateDevice</code> returns <code>nil</code>, and delete the cache entry on <code>untagDevice</code> (<code>impl.go:100-115</code>).</li><li>Restore Wire DI with <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg)</code> (<code>database.go:52</code>, <code>impl.go:36-43</code>) and expose <code>anonymousDeviceLimit</code> in <code>FrontendSettingsDTO</code> (<code>pkg/api/dtos/frontend_settings.go:195</code>, <code>pkg/api/frontendsettings.go:198</code>, <code>packages/grafana-data/src/types/config.ts:200</code>, <code>packages/grafana-runtime/src/config.ts:97</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Frontend UI components consuming <code>config.anonymousDeviceLimit</code> (none exist in <code>public/</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Instance Operator</strong>: Sets <code>[auth.anonymous] device_limit = N</code> or <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=N</code> (prioritized via WSJF: high cost of delay from fail-open anonymous access, small localized fix).</li><li><strong>Returning Active Anonymous Device</strong>: Authenticates when <code>count &gt;= device_limit</code> if its <code>device_id</code> was updated within the last 30 days (<code>database.go:73-103</code>).</li><li><strong>New or Unidentifiable Request Beyond Limit</strong>: Rejected with <code>nil</code> identity and logged with <code>reason=device_limit</code> (<code>client.go:44-50</code>).</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: 0 unauthorized anonymous authentications admitted when active 30-day devices <code>&gt;= AnonymousDeviceLimit</code> or when <code>X-Grafana-Device-Id</code>/<code>RemoteAddr</code> is invalid while <code>AnonymousDeviceLimit &gt; 0</code> (acceptance gate: FR-3, FR-4, and FR-6 test suite; runtime signal: structured warning log with <code>&quot;reason&quot;, &quot;device_limit&quot;</code> in <code>pkg/services/anonymous/anonimpl/client.go:46</code>, verified by <code>TestAnonymous_Authenticate</code>).</li><li><strong>Guardrail Metrics</strong>: <code>0</code> SQL queries on cached <code>TagDevice</code> hits and <code>&lt;= 2</code> SQL queries on cache misses, measured by <code>BenchmarkTagDevice_cached</code> in <code>pkg/services/anonymous/anonimpl/impl_test.go</code>.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>First-Load Header Absence (<code>public/app/core/services/backend_srv.ts:95-103,161</code>)</strong>: Failing closed on missing <code>X-Grafana-Device-Id</code> when <code>device_limit &gt; 0</code> rejects requests sent before <code>FingerprintJS</code> attaches the header. <em>Mitigation</em>: Enforce fail-closed behavior only when <code>AnonymousDeviceLimit &gt; 0</code> per Ruling R1; keep <code>AnonymousDeviceLimit == 0</code> on the existing path.</li><li><strong>Concurrent Insert Race (<code>database.go:109-155</code>)</strong>: Concurrent requests at <code>limit - 1</code> can overshoot under <code>READ COMMITTED</code>. <em>Mitigation</em>: Execute a single guarded <code>INSERT ... SELECT</code> inside <code>WithTransactionalDbSession</code> with dialect serialization (FR-2).</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling R1 &amp; Ruling 3 (Fail-Closed Cap)</strong>: When <code>AnonymousDeviceLimit &gt; 0</code>, <code>Anonymous.Authenticate</code> MUST return <code>nil</code> identity and a non-nil error for any request lacking <code>X-Grafana-Device-Id</code> or with an unparseable <code>RemoteAddr</code>; when <code>AnonymousDeviceLimit == 0</code>, those requests succeed.</li><li><strong>Rulings 1, 2, 4, 5, 6</strong>: Query-count benchmark replaces unmeasured latency NFRs (R1); <code>reason=device_limit</code> log and FR-3/FR-4/FR-6 tests verify rejections (R2); <code>Header.Clone</code> change dropped (R4); single guarded write + N-goroutine test enforces concurrency bound (R5); <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg)</code> and <code>make gen-go &amp;&amp; go test</code> gate merge (R6).</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li>Commit: <code>3e3993cd1304ce6f8db5a0a3cbb50c5e126425b1</code> vs <code>main</code> (<code>cc2c526368e36978369dbdf7a6d60d1a4e2379fe</code>), 11 changed files.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Frontend consumption of <code>anonymousDeviceLimit</code></strong>: Set in <code>packages/grafana-data/src/types/config.ts:200</code>, <code>packages/grafana-runtime/src/config.ts:97</code>, and <code>pkg/api/frontendsettings.go:198</code>, but <code>git grep anonymousDeviceLimit public/ packages/</code> shows zero consumers. Verify before merge whether UI consumption is in a companion PR or remove dead frontend fields.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Config &amp; Env Override)</strong>: The system MUST read <code>[auth.anonymous] device_limit</code> as <code>int64</code> defaulting to <code>0</code> (<code>pkg/setting/setting.go:1655</code>) and MUST define <code>device_limit = 0</code> in <code>conf/defaults.ini:593</code> and <code>;device_limit = 0</code> in <code>conf/sample.ini:582</code>.<ul><li><em>Given</em> <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=5</code> and default INI files, <em>When</em> <code>cfg.Load</code> runs (<code>pkg/setting/setting.go:880-922</code>), <em>Then</em> <code>cfg.AnonymousDeviceLimit</code> MUST equal <code>5</code>.</li></ul></li><li><strong>FR-2 (Single Guarded Write for Limit &amp; Active Update)</strong>: When <code>deviceLimit &gt; 0</code>, <code>AnonDBStore.CreateOrUpdateDevice</code> (<code>pkg/services/anonymous/anonimpl/anonstore/database.go:105-156</code>) MUST execute inside <code>WithTransactionalDbSession</code> a single guarded upsert write (<code>INSERT INTO anon_device (device_id, client_ip, user_agent, created_at, updated_at) SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM anon_device WHERE updated_at BETWEEN ? AND ?) &lt; ? OR EXISTS (SELECT 1 FROM anon_device WHERE device_id = ? AND updated_at BETWEEN ? AND ?)</code> with <code>ON CONFLICT (device_id) DO UPDATE ... WHERE anon_device.updated_at BETWEEN ? AND ?</code> on SQLite/Postgres—preceded by <code>LOCK TABLE anon_device IN SHARE ROW EXCLUSIVE MODE</code> on Postgres—and <code>FOR UPDATE</code> subqueries + <code>ON DUPLICATE KEY UPDATE</code> on MySQL), returning <code>ErrDeviceLimitReached</code> when <code>RowsAffected() == 0</code>.<ul><li><em>Given</em> <code>deviceLimit = 1</code> and active device <code>A</code> (<code>UpdatedAt = now - 1h</code>), <em>When</em> <code>CreateOrUpdateDevice</code> runs for new device <code>B</code> or expired device <code>C</code> (<code>UpdatedAt &lt; now - 30d</code>), <em>Then</em> it MUST return <code>ErrDeviceLimitReached</code>; <em>When</em> run for <code>A</code>, <em>Then</em> it MUST return <code>nil</code> and update <code>A</code>.</li></ul></li><li><strong>FR-3 (Cache After Write &amp; Untag Eviction)</strong>: <code>AnonDeviceService.tagDeviceUI</code> (<code>pkg/services/anonymous/anonimpl/impl.go:80-98</code>) MUST call <code>a.localCache.SetDefault(key, struct{}{})</code> <strong>only after</strong> <code>a.anonStore.CreateOrUpdateDevice(ctx, device)</code> returns <code>nil</code>, and <code>untagDevice</code> (<code>impl.go:100-115</code>) MUST delete <code>key</code> from <code>a.localCache</code> (with the <code>errD</code> log fix at <code>impl.go:113</code> in a separate commit).<ul><li><em>Given</em> <code>deviceLimit = 1</code> is reached, <em>When</em> an unrecorded device sends two consecutive requests with the same <code>X-Grafana-Device-Id</code>, <em>Then</em> both requests MUST return <code>ErrDeviceLimitReached</code>.</li></ul></li><li><strong>FR-4 (Synchronous Auth Rejection &amp; Rejection Signal)</strong>: <code>Anonymous.Authenticate</code> (<code>pkg/services/anonymous/anonimpl/client.go:44-50</code>) MUST call <code>TagDevice</code> synchronously and, when <code>errors.Is(err, anonstore.ErrDeviceLimitReached)</code>, MUST log <code>a.log.Warn(&quot;Failed to tag anonymous session&quot;, &quot;reason&quot;, &quot;device_limit&quot;, &quot;error&quot;, err)</code> and return <code>nil, err</code>.<ul><li><em>Given</em> <code>TagDevice</code> returns <code>anonstore.ErrDeviceLimitReached</code>, <em>When</em> <code>Anonymous.Authenticate</code> runs, <em>Then</em> it MUST log <code>&quot;reason&quot;, &quot;device_limit&quot;</code> and return <code>nil, ErrDeviceLimitReached</code>.</li></ul></li><li><strong>FR-5 (Wire DI Signature &amp; Build Gate)</strong>: <code>ProvideAnonDBStore</code> (<code>database.go:52</code>) MUST have signature <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg) *AnonDBStore</code> (reading <code>cfg.AnonymousDeviceLimit</code>), <code>ProvideAnonymousDeviceService</code> (<code>impl.go:36-43</code>) MUST accept <code>anonStore anonstore.AnonStore</code> as wired in <code>pkg/server/wire.go:375-376</code>, and <code>anonstore.AnonymousDeviceExpiration</code> SHOULD be a single exported constant replacing duplicates in <code>impl.go:25</code> and <code>api.go:18</code>.<ul><li><em>Given</em> the repository checkout, <em>When</em> <code>make gen-go &amp;&amp; go test ./pkg/services/anonymous/... ./pkg/setting/...</code> runs, <em>Then</em> Wire generation and all tests MUST pass with exit code <code>0</code>.</li></ul></li><li><strong>FR-6 (Fail-Closed Unidentifiable Requests)</strong>: When <code>cfg.AnonymousDeviceLimit &gt; 0</code>, <code>TagDevice</code> (<code>impl.go:118-129</code>) MUST return <code>anonstore.ErrDeviceLimitReached</code> (and <code>Anonymous.Authenticate</code> MUST return <code>nil, err</code>) if <code>X-Grafana-Device-Id</code> is empty (<code>impl.go:120</code>) or <code>network.GetIPFromAddress(addr)</code> fails (<code>impl.go:125-129</code>); when <code>cfg.AnonymousDeviceLimit == 0</code>, both cases MUST return <code>nil</code>.<ul><li><em>Given</em> a request missing <code>X-Grafana-Device-Id</code> or with <code>RemoteAddr = &quot;invalid-ip&quot;</code>, <em>When</em> <code>Anonymous.Authenticate</code> runs with <code>AnonymousDeviceLimit = 1</code>, <em>Then</em> both requests MUST fail with <code>nil</code> identity and non-nil error; <em>When</em> <code>AnonymousDeviceLimit = 0</code>, <em>Then</em> both MUST succeed.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: <code>BenchmarkTagDevice_cached</code> (<code>pkg/services/anonymous/anonimpl/impl_test.go</code>) with a query-counting <code>db.DB</code> wrapper MUST assert <code>0</code> SQL queries on a <code>localCache</code> hit and <code>&lt;= 2</code> SQL queries on a cache miss.</li><li><strong>Reliability &amp; Concurrency</strong>: Under <code>N = 10</code> concurrent goroutines calling <code>CreateOrUpdateDevice</code> with distinct <code>DeviceID</code>s when stored count is <code>deviceLimit - 1</code>, stored active devices MUST NOT exceed <code>deviceLimit</code> (<code>TestIntegrationConcurrentDeviceLimit</code> in <code>database_test.go</code>).</li><li><strong>Security &amp; Privacy</strong>: Fails closed when <code>device_limit &gt; 0</code> (Ruling R1). Stored IP and User-Agent (<code>database.go:26-33</code>) are purged after <code>keepFor = 61 days</code> (<code>impl.go:27,170</code>).</li><li><strong>Accessibility &amp; i18n</strong>: <code>N/A: No UI components or user-facing strings are rendered in this change.</code></li><li><strong>Cost</strong>: <code>0</code> SQL queries per cached request within the 29-minute <code>localCache</code> TTL (<code>impl.go:42</code>); <code>&lt;= 2</code> SQL queries on cache miss.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Preserves <code>anon_device</code> schema (<code>pkg/services/sqlstore/migrations/anonservice/migrations.go:6-24</code>) and post-login <code>untagDevice</code> hook (<code>impl.go:58</code>).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest</strong>: Full-stack config + backend change; <code>01-architecture.md</code>, <code>02-coding-practices.md</code>, and <code>03-documentation.md</code> apply.</li><li><strong>01 Architecture §2 (Module Boundaries)</strong>: <code>client.go:11,45</code> SHOULD reference <code>ErrDeviceLimitReached</code> via <code>pkg/services/anonymous/service.go</code> rather than importing <code>anonstore</code> directly.</li><li><strong>02 Coding Practices §1.5 (DIP)</strong>: Fixed by FR-5 restoring <code>anonstore.AnonStore</code> injection into <code>ProvideAnonymousDeviceService</code> (<code>impl.go:36-43</code>).</li><li><strong>02 Coding Practices §3 (File-Size Limits)</strong>: Modified <code>pkg/services/anonymous/...</code> files are <code>&lt;= 185</code> lines. Pre-existing &gt;250-line files (<code>config.ts</code>: 267, <code>frontendsettings.go</code>: 636, <code>setting.go</code>: 2,063) were not caused by this diff.</li><li><strong>02 Coding Practices §5 (Error Handling)</strong>: <code>ErrDeviceLimitReached</code> (<code>database.go:18</code>) SHOULD use typed <code>errutil.Error</code>.</li><li><strong>03 Documentation §2, §6</strong>: Fixed by FR-1 adding <code>device_limit</code> to <code>conf/defaults.ini:593</code>, <code>conf/sample.ini:582</code>, and <code>docs/sources/setup-grafana/configure-security/configure-authentication/grafana/index.md:66-77</code>.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: FR-6 closes the headerless/invalid-IP bypass when <code>device_limit &gt; 0</code> (OWASP ASVS least privilege).</li><li><strong>Rollback</strong>: Setting <code>[auth.anonymous] device_limit = 0</code> or <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=0</code> disables enforcement without schema rollback.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Blocking CI Gate</strong>: <code>make gen-go &amp;&amp; go test ./pkg/services/anonymous/... ./pkg/setting/...</code> MUST pass before merge.</li><li><strong>Unit (<code>pkg/services/anonymous/anonimpl/client_test.go</code>)</strong>: Update <code>anontest.FakeService.TagDevice</code> (<code>pkg/services/anonymous/anontest/fake.go:23-25</code>) to return <code>f.ExpectedError</code>; in <code>TestAnonymous_Authenticate</code>, assert <code>nil, ErrDeviceLimitReached</code> and <code>&quot;reason&quot;, &quot;device_limit&quot;</code> warning log.</li><li><strong>Integration (<code>pkg/services/anonymous/anonimpl/anonstore/database_test.go</code>)</strong>:<ul><li><code>TestIntegrationBeyondDeviceLimit</code>: assert new device returns <code>ErrDeviceLimitReached</code>, active existing device (<code>&lt; 30d</code>) updates, and expired device (<code>&gt; 30d</code>) returns <code>ErrDeviceLimitReached</code>.</li><li><code>TestIntegrationConcurrentDeviceLimit</code>: spawn 10 goroutines inserting distinct devices at <code>deviceLimit - 1</code>; assert <code>CountDevices</code> <code>&lt;= deviceLimit</code>.</li></ul></li><li><strong>Integration &amp; Benchmark (<code>pkg/services/anonymous/anonimpl/impl_test.go</code>)</strong>:<ul><li><code>TestIntegrationDeviceService_deviceLimit</code>: assert two consecutive requests from a rejected device both return <code>ErrDeviceLimitReached</code>.</li><li><code>TestIntegrationDeviceService_unidentifiableRequest</code>: assert missing <code>X-Grafana-Device-Id</code> and unparseable <code>RemoteAddr</code> fail when <code>AnonymousDeviceLimit = 1</code> and succeed when <code>AnonymousDeviceLimit = 0</code>.</li><li><code>BenchmarkTagDevice_cached</code>: use query-counting <code>db.DB</code> wrapper to assert <code>0</code> queries on cache hit and <code>&lt;= 2</code> on cache miss.</li></ul></li><li><strong>Config (<code>pkg/setting/setting_test.go</code>)</strong>: <code>TestReadAuthSettings_AnonymousDeviceLimitEnvOverride</code> asserting <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> populates <code>cfg.AnonymousDeviceLimit</code>.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1</td><td><code>pkg/setting/setting_test.go:TestReadAuthSettings_AnonymousDeviceLimitEnvOverride</code></td></tr><tr><td>FR-2</td><td><code>pkg/services/anonymous/anonimpl/anonstore/database_test.go:TestIntegrationBeyondDeviceLimit</code></td></tr><tr><td>FR-3</td><td><code>pkg/services/anonymous/anonimpl/impl_test.go:TestIntegrationDeviceService_deviceLimit</code></td></tr><tr><td>FR-4</td><td><code>pkg/services/anonymous/anonimpl/client_test.go:TestAnonymous_Authenticate</code></td></tr><tr><td>FR-5</td><td><code>make gen-go &amp;&amp; go test ./pkg/services/anonymous/... ./pkg/setting/...</code></td></tr><tr><td>FR-6</td><td><code>pkg/services/anonymous/anonimpl/impl_test.go:TestIntegrationDeviceService_unidentifiableRequest</code></td></tr><tr><td>NFR-Perf</td><td><code>pkg/services/anonymous/anonimpl/impl_test.go:BenchmarkTagDevice_cached</code></td></tr><tr><td>NFR-Concurrency</td><td><code>pkg/services/anonymous/anonimpl/anonstore/database_test.go:TestIntegrationConcurrentDeviceLimit</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Logs &amp; Metrics</strong>: <code>client.go:46</code> logs <code>reason=device_limit</code> on rejection; <code>stats.anonymous.device.ui.count</code> (<code>impl.go:76</code>) tracks stored 30-day devices; <code>s.metrics.failedAuth</code> (<code>pkg/services/authn/authnimpl/service.go:220</code>) counts total failed auths.</li><li><strong>Runbook</strong>: Inspect active devices via <code>GET /api/anonymous/devices</code> (<code>pkg/services/anonymous/anonimpl/api/api.go:52,70</code>) or raise <code>[auth.anonymous] device_limit</code>.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li>Opt-in via <code>[auth.anonymous] device_limit</code> (default <code>0</code> = disabled). Roll back by setting <code>device_limit = 0</code> or <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=0</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p><code>N/A: No new dependencies added in go.mod or package.json.</code></p>
+<p>---</p>
+<h4>Executive Summary</h4>
+<p><strong>Verdict: DO NOT SHIP AS IS.</strong> Blocking defects that must be fixed before merge:</p>
+<ol><li><strong>Cache-Before-Write Bypass (<code>pkg/services/anonymous/anonimpl/impl.go:87-95</code>)</strong>: Move <code>a.localCache.SetDefault</code> after <code>CreateOrUpdateDevice</code> succeeds (FR-3).</li><li><strong>Fail-Open Unidentifiable Requests (<code>pkg/services/anonymous/anonimpl/impl.go:119-129</code>)</strong>: Reject requests missing <code>X-Grafana-Device-Id</code> or with unparseable <code>RemoteAddr</code> when <code>AnonymousDeviceLimit &gt; 0</code> (FR-6, Ruling R1).</li><li><strong>Concurrent Insert Overshoot (<code>pkg/services/anonymous/anonimpl/anonstore/database.go:109-155</code>)</strong>: Replace separate <code>CountDevices</code> + <code>INSERT</code> with a single guarded transactional upsert (FR-2, Ruling 5).</li><li><strong>Broken Env Var Override &amp; Wire DI (<code>conf/defaults.ini:581-592</code>, <code>pkg/server/wire.go:375-376</code>, <code>database.go:52</code>, <code>impl.go:36-43</code>)</strong>: Add <code>device_limit = 0</code> to <code>conf/defaults.ini</code>, change <code>ProvideAnonDBStore</code> to accept <code>*setting.Cfg</code>, restore <code>anonstore.AnonStore</code> injection, and pass <code>make gen-go &amp;&amp; go test</code> (FR-1, FR-5).</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 5 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 5</p>
+<p>I re-checked draft v2 against the checkout at <code>3e3993cd</code>. The Round 1 claims still hold:</p>
+<ul><li><strong>Cache before write:</strong> <code>impl.go:87</code> runs before <code>impl.go:93</code>.</li><li><strong>Headerless and unparseable-IP requests get through:</strong> <code>impl.go:120-129</code> returns <code>nil</code> for both.</li><li><strong>Wire is broken:</strong> <code>wire.go:375-376</code> against <code>database.go:52</code>.</li><li><strong>Env override doesn&#39;t work:</strong> <code>device_limit</code> is missing from <code>conf/defaults.ini:581-592</code>, and <code>applyEnvVariableOverrides</code> (<code>setting.go:689-702</code>) only goes through keys that are already in the file.</li></ul>
+<p>The five objections below are new problems in the v2 remedies themselves.</p>
+<ol><li><strong>The FR-2 SQL wrongly rejects expired devices when the cap has room (correctness).</strong> FR-2 adds <code>ON CONFLICT (device_id) DO UPDATE ... WHERE anon_device.updated_at BETWEEN ? AND ?</code>.<ul><li><strong>The failure:</strong> take a device whose row is older than 30 days while the active count is below the limit. The outer <code>SELECT</code> returns a row because <code>COUNT(*) &lt; limit</code>. The insert then hits the unique <code>device_id</code> index (<code>migrations/anonservice/migrations.go:17</code>), and the <code>DO UPDATE WHERE</code> is false. So <code>RowsAffected()==0</code> and the device gets <code>ErrDeviceLimitReached</code>.</li><li><strong>Why it&#39;s a regression:</strong> today the code under the limit does a plain upsert (<code>database.go:121-148</code>), so that device would be refreshed and let in.</li><li><strong>It&#39;s also redundant:</strong> the outer <code>WHERE count &lt; limit OR EXISTS(active device)</code> already blocks the only case that must be refused (cap full and device not active).</li><li><strong>Change:</strong> remove the <code>DO UPDATE ... WHERE</code> clause on SQLite and Postgres. MySQL <code>ON DUPLICATE KEY UPDATE</code> already has no such clause. Add a Given/When/Then: with <code>deviceLimit = 2</code>, one active device and one expired device <code>C</code>, <code>CreateOrUpdateDevice(C)</code> returns <code>nil</code> and <code>C.updated_at</code> is refreshed.</li></ul></li><li><strong>The MySQL guard depends on an isolation level the operator controls (Ruling 5).</strong> Grafana adds <code>transaction_isolation</code> to the MySQL connection string from <code>[database] isolation_level</code> (<code>pkg/services/sqlstore/sqlstore.go:302-305</code>).<ul><li><strong>The failure:</strong> under <code>READ-COMMITTED</code>, InnoDB turns off gap locks. A <code>COUNT(*) ... FOR UPDATE</code> subquery then locks only rows that already exist. Two concurrent inserts of new <code>device_id</code>s at <code>limit-1</code> can both commit.</li><li>FR-2&#39;s MySQL mechanism only enforces the cap under the default REPEATABLE-READ. That is the best-effort overshoot Ruling 5 rejected.</li><li><strong>Testing gap:</strong> the NFR test as written would run only on the default SQLite test DB, where writes are serialized anyway, so it cannot catch this.</li><li><strong>Change:</strong><ul><li>Name a MySQL lock that doesn&#39;t rely on gap locks. Example: <code>SELECT GET_LOCK(&#39;anon_device_limit&#39;, &lt;bounded timeout&gt;)</code> / <code>RELEASE_LOCK</code> in the same session, around the guarded insert.</li><li>Require <code>TestIntegrationConcurrentDeviceLimit</code> to run on the MySQL and Postgres integration databases, including MySQL with <code>isolation_level = READ-COMMITTED</code>.</li><li>Add that to the Traceability row.</li></ul></li></ul></li><li><strong>The merge gate never runs the performance requirement (Ruling 1).</strong> NFR-Perf and the traceability row name <code>BenchmarkTagDevice_cached</code> and say it MUST assert query counts.<ul><li>The blocking gate is <code>go test ./pkg/services/anonymous/...</code> (FR-5 / Test Plan), and <code>go test</code> skips <code>Benchmark*</code> functions unless <code>-bench</code> is passed. So the &quot;0 on cache hit / ≤2 on miss&quot; check never runs at merge.</li><li>&quot;SQL queries&quot; is also not defined. FR-2 on Postgres issues <code>LOCK TABLE</code> plus <code>INSERT</code> plus transaction begin/commit, so whether &quot;≤2&quot; holds depends on what gets counted.</li><li><strong>Change:</strong><ul><li>Rename it to <code>TestTagDevice_queryCount</code>.</li><li>Define the counted unit as calls to <code>db.DB.WithDbSession</code> / <code>WithTransactionalDbSession</code> on the wrapper (<code>pkg/infra/db/db.go:16-20</code>).</li><li>Assert 0 calls on a cache hit and ≤2 on a miss.</li></ul></li></ul></li><li><strong>Store errors still let requests through when a limit is set (Ruling 3).</strong> In the diff, <code>client.go</code> returns <code>nil, err</code> only when <code>errors.Is(err, ErrDeviceLimitReached)</code>. Any other error is logged with <code>Warn</code> and the anonymous identity is still returned.<ul><li><strong>The failure:</strong> with <code>deviceLimit &gt; 0</code>, if the DB is unavailable, <code>CountDevices</code> (<code>database.go:110-113</code>) or the guarded write fails. That request is admitted uncounted.</li><li>Ruling 3 says &quot;a request that cannot be counted is outside the cap and must fail closed.&quot; FR-4 and FR-6 cover only the limit error and the missing-header / bad-IP cases.</li><li><strong>Change:</strong><ul><li>Extend FR-4: when <code>cfg.AnonymousDeviceLimit &gt; 0</code>, any non-nil <code>TagDevice</code> error makes <code>Authenticate</code> return <code>nil, err</code>. When the limit is 0, keep today&#39;s log-and-continue behaviour.</li><li>Add a <code>TestAnonymous_Authenticate</code> case with <code>FakeService.ExpectedError = errors.New(&quot;db&quot;)</code>. This depends on the <code>anontest/fake.go:23-25</code> change already in the Test Plan.</li></ul></li></ul></li><li><strong>The FR-6 risk entry claims a mitigation that doesn&#39;t exist.</strong><ul><li><strong>What the code does:</strong> the only place I found that sets the header is <code>public/app/core/services/backend_srv.ts:161</code>, on fetch/XHR requests. A top-level browser page load (<code>GET /</code>) never carries <code>X-Grafana-Device-Id</code>. <code>Anonymous.Test</code> always returns <code>true</code> (<code>client.go:61-64</code>), so that page load goes through anonymous authentication.</li><li><strong>Consequence:</strong> under FR-6 / Ruling R1, every anonymous page load is refused whenever <code>device_limit &gt; 0</code>. &quot;Enforce only when &gt; 0&quot; restates the condition the risk applies to; it does not reduce it.</li><li><strong>What I&#39;m not asking for:</strong> I don&#39;t dispute R1, which is binding.</li><li><strong>What the PRD must do:</strong><ul><li>State this outcome in Risks and in Rollout.</li><li>Add a matching warning next to <code>device_limit</code> in <code>conf/sample.ini</code> and in the docs page FR-1 names.</li><li>Add a Given/When/Then and an integration test: with <code>device_limit = 1</code>, a request with no device header to <code>/</code> gets no anonymous identity. This makes the shipped behaviour explicit and tested rather than a side effect.</li></ul></li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>I dropped one concern after checking. Same-second MySQL updates would not falsely return <code>RowsAffected()==0</code>, because the DSN sets <code>clientFoundRows=true</code> (<code>sqlstore.go:287</code>).</li><li>The FR-4 log assertion is feasible with the existing <code>pkg/infra/log/logtest/fake.go</code>, which records the <code>Warn</code> context.</li><li>The FR-3 cache eviction in <code>untagDevice</code> is feasible: <code>CacheKey()</code> uses only <code>device_id</code> (<code>database.go:35-37</code>), which is in the header there.</li><li><strong>Unverified claim:</strong> the draft says frontend use of <code>anonymousDeviceLimit</code> might be &quot;in a companion PR&quot;. That can&#39;t be checked from this repository; my grep found no consumer under <code>public/</code>.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not run <code>make gen-go</code> or <code>go test</code> (read-only session), so nothing here was checked by running it.</li><li>I did not check MySQL support for <code>FOR UPDATE</code> inside <code>INSERT ... SELECT</code> subqueries against a live server.</li><li>I did not check SQLite &quot;database is locked&quot; retry behaviour under the 10-goroutine test.</li><li>I did not read the docs page at <code>docs/sources/.../grafana/index.md</code>.</li><li>I did not trace the authn page-route redirect path past <code>client.go:61-64</code> (the <code>contexthandler</code> and <code>reqSignedIn</code> middleware).</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115033445-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (11): packages/grafana-data/src/types/config.ts, packages/grafana-runtime/src/config.ts, pkg/api/dtos/frontend_settings.go, pkg/api/frontendsettings.go, pkg/services/anonymous/anonimpl/anonstore/database.go, pkg/services/anonymous/anonimpl/anonstore/database_test.go, pkg/services/anonymous/anonimpl/api/api.go, pkg/services/anonymous/anonimpl/client.go, pkg/services/anonymous/anonimpl/impl.go, pkg/services/anonymous/anonimpl/impl_test.go, pkg/setting/setting.go</p>
+<pre><code class="lang-diff">diff --git a/packages/grafana-data/src/types/config.ts b/packages/grafana-data/src/types/config.ts
+index 5703028f..e1c8c8ea 100644
+--- a/packages/grafana-data/src/types/config.ts
++++ b/packages/grafana-data/src/types/config.ts
+@@ -197,6 +197,7 @@ export interface GrafanaConfig {
+   theme: GrafanaTheme;
+   theme2: GrafanaTheme2;
+   anonymousEnabled: boolean;
++  anonymousDeviceLimit: number | undefined;
+   featureToggles: FeatureToggles;
+   licenseInfo: LicenseInfo;
+   http2Enabled: boolean;
+diff --git a/packages/grafana-runtime/src/config.ts b/packages/grafana-runtime/src/config.ts
+index 2709d5cf..deedcfee 100644
+--- a/packages/grafana-runtime/src/config.ts
++++ b/packages/grafana-runtime/src/config.ts
+@@ -94,6 +94,7 @@ export class GrafanaBootConfig implements GrafanaConfig {
+   theme2: GrafanaTheme2;
+   featureToggles: FeatureToggles = {};
+   anonymousEnabled = false;
++  anonymousDeviceLimit = undefined;
+   licenseInfo: LicenseInfo = {} as LicenseInfo;
+   rendererAvailable = false;
+   rendererVersion = &#39;&#39;;
+diff --git a/pkg/api/dtos/frontend_settings.go b/pkg/api/dtos/frontend_settings.go
+index 166dae62..84dd91c6 100644
+--- a/pkg/api/dtos/frontend_settings.go
++++ b/pkg/api/dtos/frontend_settings.go
+@@ -192,6 +192,7 @@ type FrontendSettingsDTO struct {
+ 
+ 	FeatureToggles                   map[string]bool                `json:&quot;featureToggles&quot;`
+ 	AnonymousEnabled                 bool                           `json:&quot;anonymousEnabled&quot;`
++	AnonymousDeviceLimit             int64                          `json:&quot;anonymousDeviceLimit&quot;`
+ 	RendererAvailable                bool                           `json:&quot;rendererAvailable&quot;`
+ 	RendererVersion                  string                         `json:&quot;rendererVersion&quot;`
+ 	SecretsManagerPluginEnabled      bool                           `json:&quot;secretsManagerPluginEnabled&quot;`
+diff --git a/pkg/api/frontendsettings.go b/pkg/api/frontendsettings.go
+index 215714b6..1092efe0 100644
+--- a/pkg/api/frontendsettings.go
++++ b/pkg/api/frontendsettings.go
+@@ -195,6 +195,7 @@ func (hs *HTTPServer) getFrontendSettings(c *contextmodel.ReqContext) (*dtos.Fro
+ 
+ 		FeatureToggles:                   hs.Features.GetEnabled(c.Req.Context()),
+ 		AnonymousEnabled:                 hs.Cfg.AnonymousEnabled,
++		AnonymousDeviceLimit:             hs.Cfg.AnonymousDeviceLimit,
+ 		RendererAvailable:                hs.RenderService.IsAvailable(c.Req.Context()),
+ 		RendererVersion:                  hs.RenderService.Version(),
+ 		SecretsManagerPluginEnabled:      secretsManagerPluginEnabled,
+diff --git a/pkg/services/anonymous/anonimpl/anonstore/database.go b/pkg/services/anonymous/anonimpl/anonstore/database.go
+index 65313486..8c5ed04d 100644
+--- a/pkg/services/anonymous/anonimpl/anonstore/database.go
++++ b/pkg/services/anonymous/anonimpl/anonstore/database.go
+@@ -13,10 +13,14 @@ import (
+ )
+ 
+ const cacheKeyPrefix = &quot;anon-device&quot;
++const anonymousDeviceExpiration = 30 * 24 * time.Hour
++
++var ErrDeviceLimitReached = fmt.Errorf(&quot;device limit reached&quot;)
+ 
+ type AnonDBStore struct {
+-	sqlStore db.DB
+-	log      log.Logger
++	sqlStore    db.DB
++	log         log.Logger
++	deviceLimit int64
+ }
+ 
+ type Device struct {
+@@ -45,8 +49,8 @@ type AnonStore interface {
+ 	DeleteDevicesOlderThan(ctx context.Context, olderThan time.Time) error
+ }
+ 
+-func ProvideAnonDBStore(sqlStore db.DB) *AnonDBStore {
+-	return &amp;AnonDBStore{sqlStore: sqlStore, log: log.New(&quot;anonstore&quot;)}
++func ProvideAnonDBStore(sqlStore db.DB, deviceLimit int64) *AnonDBStore {
++	return &amp;AnonDBStore{sqlStore: sqlStore, log: log.New(&quot;anonstore&quot;), deviceLimit: deviceLimit}
+ }
+ 
+ func (s *AnonDBStore) ListDevices(ctx context.Context, from *time.Time, to *time.Time) ([]*Device, error) {
+@@ -65,9 +69,54 @@ func (s *AnonDBStore) ListDevices(ctx context.Context, from *time.Time, to *time
+ 	return devices, err
+ }
+ 
++// updateDevice updates a device if it exists and has been updated between the given times.
++func (s *AnonDBStore) updateDevice(ctx context.Context, device *Device) error {
++	const query = `UPDATE anon_device SET
++client_ip = ?,
++user_agent = ?,
++updated_at = ?
++WHERE device_id = ? AND updated_at BETWEEN ? AND ?`
++
++	args := []interface{}{device.ClientIP, device.UserAgent, device.UpdatedAt.UTC(), device.DeviceID,
++		device.UpdatedAt.UTC().Add(-anonymousDeviceExpiration), device.UpdatedAt.UTC().Add(time.Minute),
++	}
++	err := s.sqlStore.WithDbSession(ctx, func(dbSession *sqlstore.DBSession) error {
++		args = append([]interface{}{query}, args...)
++		result, err := dbSession.Exec(args...)
++		if err != nil {
++			return err
++		}
++
++		rowsAffected, err := result.RowsAffected()
++		if err != nil {
++			return err
++		}
++
++		if rowsAffected == 0 {
++			return ErrDeviceLimitReached
++		}
++
++		return nil
++	})
++
++	return err
++}
++
+ func (s *AnonDBStore) CreateOrUpdateDevice(ctx context.Context, device *Device) error {
+ 	var query string
+ 
++	// if device limit is reached, only update devices
++	if s.deviceLimit &gt; 0 {
++		count, err := s.CountDevices(ctx, time.Now().UTC().Add(-anonymousDeviceExpiration), time.Now().UTC().Add(time.Minute))
++		if err != nil {
++			return err
++		}
++
++		if count &gt;= s.deviceLimit {
++			return s.updateDevice(ctx, device)
++		}
++	}
++
+ 	args := []any{device.DeviceID, device.ClientIP, device.UserAgent,
+ 		device.CreatedAt.UTC(), device.UpdatedAt.UTC()}
+ 	switch s.sqlStore.GetDBType() {
+diff --git a/pkg/services/anonymous/anonimpl/anonstore/database_test.go b/pkg/services/anonymous/anonimpl/anonstore/database_test.go
+index b94dd82d..0da29d5f 100644
+--- a/pkg/services/anonymous/anonimpl/anonstore/database_test.go
++++ b/pkg/services/anonymous/anonimpl/anonstore/database_test.go
+@@ -13,7 +13,7 @@ import (
+ 
+ func TestIntegrationAnonStore_DeleteDevicesOlderThan(t *testing.T) {
+ 	store := db.InitTestDB(t)
+-	anonDBStore := ProvideAnonDBStore(store)
++	anonDBStore := ProvideAnonDBStore(store, 0)
+ 	const keepFor = time.Hour * 24 * 61
+ 
+ 	anonDevice := &amp;Device{
+@@ -48,9 +48,30 @@ func TestIntegrationAnonStore_DeleteDevicesOlderThan(t *testing.T) {
+ 	assert.Equal(t, &quot;keep&quot;, devices[0].DeviceID)
+ }
+ 
++func TestIntegrationBeyondDeviceLimit(t *testing.T) {
++	store := db.InitTestDB(t)
++	anonDBStore := ProvideAnonDBStore(store, 1)
++
++	anonDevice := &amp;Device{
++		DeviceID:  &quot;32mdo31deeqwes&quot;,
++		ClientIP:  &quot;10.30.30.2&quot;,
++		UserAgent: &quot;test&quot;,
++		UpdatedAt: time.Now().Add(-time.Hour),
++	}
++
++	err := anonDBStore.CreateOrUpdateDevice(context.Background(), anonDevice)
++	require.NoError(t, err)
++
++	anonDevice.DeviceID = &quot;keep&quot;
++	anonDevice.UpdatedAt = time.Now().Add(-time.Hour)
++
++	err = anonDBStore.CreateOrUpdateDevice(context.Background(), anonDevice)
++	require.ErrorIs(t, err, ErrDeviceLimitReached)
++}
++
+ func TestIntegrationAnonStore_DeleteDevice(t *testing.T) {
+ 	store := db.InitTestDB(t)
+-	anonDBStore := ProvideAnonDBStore(store)
++	anonDBStore := ProvideAnonDBStore(store, 0)
+ 	const keepFor = time.Hour * 24 * 61
+ 
+ 	anonDevice := &amp;Device{
+diff --git a/pkg/services/anonymous/anonimpl/api/api.go b/pkg/services/anonymous/anonimpl/api/api.go
+index 85d9c731..defdf28d 100644
+--- a/pkg/services/anonymous/anonimpl/api/api.go
++++ b/pkg/services/anonymous/anonimpl/api/api.go
+@@ -15,9 +15,7 @@ import (
+ 	&quot;github.com/grafana/grafana/pkg/util&quot;
+ )
+ 
+-const (
+-	thirtyDays = 30 * 24 * time.Hour
+-)
++const anonymousDeviceExpiration = 30 * 24 * time.Hour
+ 
+ type deviceDTO struct {
+ 	anonstore.Device
+@@ -70,7 +68,7 @@ func (api *AnonDeviceServiceAPI) RegisterAPIEndpoints() {
+ //	404: notFoundError
+ //	500: internalServerError
+ func (api *AnonDeviceServiceAPI) ListDevices(c *contextmodel.ReqContext) response.Response {
+-	fromTime := time.Now().Add(-thirtyDays)
++	fromTime := time.Now().Add(-anonymousDeviceExpiration)
+ 	toTime := time.Now()
+ 
+ 	devices, err := api.store.ListDevices(c.Req.Context(), &amp;fromTime, &amp;toTime)
+diff --git a/pkg/services/anonymous/anonimpl/client.go b/pkg/services/anonymous/anonimpl/client.go
+index 363345e6..a74c9367 100644
+--- a/pkg/services/anonymous/anonimpl/client.go
++++ b/pkg/services/anonymous/anonimpl/client.go
+@@ -2,12 +2,13 @@ package anonimpl
+ 
+ import (
+ 	&quot;context&quot;
++	&quot;errors&quot;
+ 	&quot;net/http&quot;
+ 	&quot;strings&quot;
+-	&quot;time&quot;
+ 
+ 	&quot;github.com/grafana/grafana/pkg/infra/log&quot;
+ 	&quot;github.com/grafana/grafana/pkg/services/anonymous&quot;
++	&quot;github.com/grafana/grafana/pkg/services/anonymous/anonimpl/anonstore&quot;
+ 	&quot;github.com/grafana/grafana/pkg/services/authn&quot;
+ 	&quot;github.com/grafana/grafana/pkg/services/org&quot;
+ 	&quot;github.com/grafana/grafana/pkg/setting&quot;
+@@ -15,8 +16,6 @@ import (
+ 
+ var _ authn.ContextAwareClient = new(Anonymous)
+ 
+-const timeoutTag = 2 * time.Minute
+-
+ type Anonymous struct {
+ 	cfg               *setting.Cfg
+ 	log               log.Logger
+@@ -42,19 +41,13 @@ func (a *Anonymous) Authenticate(ctx context.Context, r *authn.Request) (*authn.
+ 		httpReqCopy.RemoteAddr = r.HTTPRequest.RemoteAddr
+ 	}
+ 
+-	go func() {
+-		defer func() {
+-			if err := recover(); err != nil {
+-				a.log.Warn(&quot;Tag anon session panic&quot;, &quot;err&quot;, err)
+-			}
+-		}()
+-
+-		newCtx, cancel := context.WithTimeout(context.Background(), timeoutTag)
+-		defer cancel()
+-		if err := a.anonDeviceService.TagDevice(newCtx, httpReqCopy, anonymous.AnonDeviceUI); err != nil {
+-			a.log.Warn(&quot;Failed to tag anonymous session&quot;, &quot;error&quot;, err)
++	if err := a.anonDeviceService.TagDevice(ctx, httpReqCopy, anonymous.AnonDeviceUI); err != nil {
++		if errors.Is(err, anonstore.ErrDeviceLimitReached) {
++			return nil, err
+ 		}
+-	}()
++
++		a.log.Warn(&quot;Failed to tag anonymous session&quot;, &quot;error&quot;, err)
++	}
+ 
+ 	return &amp;authn.Identity{
+ 		ID:           authn.AnonymousNamespaceID,
+diff --git a/pkg/services/anonymous/anonimpl/impl.go b/pkg/services/anonymous/anonimpl/impl.go
+index 4a988054..c8546370 100644
+--- a/pkg/services/anonymous/anonimpl/impl.go
++++ b/pkg/services/anonymous/anonimpl/impl.go
+@@ -6,6 +6,7 @@ import (
+ 	&quot;time&quot;
+ 
+ 	&quot;github.com/grafana/grafana/pkg/api/routing&quot;
++	&quot;github.com/grafana/grafana/pkg/infra/db&quot;
+ 	&quot;github.com/grafana/grafana/pkg/infra/localcache&quot;
+ 	&quot;github.com/grafana/grafana/pkg/infra/log&quot;
+ 	&quot;github.com/grafana/grafana/pkg/infra/network&quot;
+@@ -33,13 +34,13 @@ type AnonDeviceService struct {
+ }
+ 
+ func ProvideAnonymousDeviceService(usageStats usagestats.Service, authBroker authn.Service,
+-	anonStore anonstore.AnonStore, cfg *setting.Cfg, orgService org.Service,
++	sqlStore db.DB, cfg *setting.Cfg, orgService org.Service,
+ 	serverLockService *serverlock.ServerLockService, accesscontrol accesscontrol.AccessControl, routeRegister routing.RouteRegister,
+ ) *AnonDeviceService {
+ 	a := &amp;AnonDeviceService{
+ 		log:        log.New(&quot;anonymous-session-service&quot;),
+ 		localCache: localcache.New(29*time.Minute, 15*time.Minute),
+-		anonStore:  anonStore,
++		anonStore:  anonstore.ProvideAnonDBStore(sqlStore, cfg.AnonymousDeviceLimit),
+ 		serverLock: serverLockService,
+ 	}
+ 
+@@ -57,7 +58,7 @@ func ProvideAnonymousDeviceService(usageStats usagestats.Service, authBroker aut
+ 		authBroker.RegisterPostLoginHook(a.untagDevice, 100)
+ 	}
+ 
+-	anonAPI := api.NewAnonDeviceServiceAPI(cfg, anonStore, accesscontrol, routeRegister)
++	anonAPI := api.NewAnonDeviceServiceAPI(cfg, a.anonStore, accesscontrol, routeRegister)
+ 	anonAPI.RegisterAPIEndpoints()
+ 
+ 	return a
+@@ -143,6 +144,7 @@ func (a *AnonDeviceService) TagDevice(ctx context.Context, httpReq *http.Request
+ 	err = a.tagDeviceUI(ctx, httpReq, taggedDevice)
+ 	if err != nil {
+ 		a.log.Debug(&quot;Failed to tag device for UI&quot;, &quot;error&quot;, err)
++		return err
+ 	}
+ 
+ 	return nil
+diff --git a/pkg/services/anonymous/anonimpl/impl_test.go b/pkg/services/anonymous/anonimpl/impl_test.go
+index 1a1ca2a8..295654f9 100644
+--- a/pkg/services/anonymous/anonimpl/impl_test.go
++++ b/pkg/services/anonymous/anonimpl/impl_test.go
+@@ -113,16 +113,15 @@ func TestIntegrationDeviceService_tag(t *testing.T) {
+ 	for _, tc := range testCases {
+ 		t.Run(tc.name, func(t *testing.T) {
+ 			store := db.InitTestDB(t)
+-			anonDBStore := anonstore.ProvideAnonDBStore(store)
+ 			anonService := ProvideAnonymousDeviceService(&amp;usagestats.UsageStatsMock{},
+-				&amp;authntest.FakeService{}, anonDBStore, setting.NewCfg(), orgtest.NewOrgServiceFake(), nil, actest.FakeAccessControl{}, &amp;routing.RouteRegisterImpl{})
++				&amp;authntest.FakeService{}, store, setting.NewCfg(), orgtest.NewOrgServiceFake(), nil, actest.FakeAccessControl{}, &amp;routing.RouteRegisterImpl{})
+ 
+ 			for _, req := range tc.req {
+ 				err := anonService.TagDevice(context.Background(), req.httpReq, req.kind)
+ 				require.NoError(t, err)
+ 			}
+ 
+-			devices, err := anonDBStore.ListDevices(context.Background(), nil, nil)
++			devices, err := anonService.anonStore.ListDevices(context.Background(), nil, nil)
+ 			require.NoError(t, err)
+ 			require.Len(t, devices, int(tc.expectedAnonUICount))
+ 			if tc.expectedDevice != nil {
+@@ -149,9 +148,8 @@ func TestIntegrationDeviceService_tag(t *testing.T) {
+ // Ensure that the local cache prevents request from being tagged
+ func TestIntegrationAnonDeviceService_localCacheSafety(t *testing.T) {
+ 	store := db.InitTestDB(t)
+-	anonDBStore := anonstore.ProvideAnonDBStore(store)
+ 	anonService := ProvideAnonymousDeviceService(&amp;usagestats.UsageStatsMock{},
+-		&amp;authntest.FakeService{}, anonDBStore, setting.NewCfg(), orgtest.NewOrgServiceFake(), nil, actest.FakeAccessControl{}, &amp;routing.RouteRegisterImpl{})
++		&amp;authntest.FakeService{}, store, setting.NewCfg(), orgtest.NewOrgServiceFake(), nil, actest.FakeAccessControl{}, &amp;routing.RouteRegisterImpl{})
+ 
+ 	req := &amp;http.Request{
+ 		Header: http.Header{
+diff --git a/pkg/setting/setting.go b/pkg/setting/setting.go
+index 85f9cd76..0f11813c 100644
+--- a/pkg/setting/setting.go
++++ b/pkg/setting/setting.go
+@@ -372,6 +372,7 @@ type Cfg struct {
+ 	AnonymousOrgName     string
+ 	AnonymousOrgRole     string
+ 	AnonymousHideVersion bool
++	AnonymousDeviceLimit int64
+ 
+ 	DateFormats DateFormats
+ 
+@@ -1646,10 +1647,12 @@ func readAuthSettings(iniFile *ini.File, cfg *Cfg) (err error) {
+ 	readAuthGithubSettings(cfg)
+ 
+ 	// anonymous access
+-	cfg.AnonymousEnabled = iniFile.Section(&quot;auth.anonymous&quot;).Key(&quot;enabled&quot;).MustBool(false)
+-	cfg.AnonymousOrgName = valueAsString(iniFile.Section(&quot;auth.anonymous&quot;), &quot;org_name&quot;, &quot;&quot;)
+-	cfg.AnonymousOrgRole = valueAsString(iniFile.Section(&quot;auth.anonymous&quot;), &quot;org_role&quot;, &quot;&quot;)
+-	cfg.AnonymousHideVersion = iniFile.Section(&quot;auth.anonymous&quot;).Key(&quot;hide_version&quot;).MustBool(false)
++	anonSection := iniFile.Section(&quot;auth.anonymous&quot;)
++	cfg.AnonymousEnabled = anonSection.Key(&quot;enabled&quot;).MustBool(false)
++	cfg.AnonymousOrgName = valueAsString(anonSection, &quot;org_name&quot;, &quot;&quot;)
++	cfg.AnonymousOrgRole = valueAsString(anonSection, &quot;org_role&quot;, &quot;&quot;)
++	cfg.AnonymousHideVersion = anonSection.Key(&quot;hide_version&quot;).MustBool(false)
++	cfg.AnonymousDeviceLimit = anonSection.Key(&quot;device_limit&quot;).MustInt64(0)
+ 
+ 	// basic auth
+ 	authBasic := iniFile.Section(&quot;auth.basic&quot;)</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 5</p>
+<p>I re-checked draft v2 against the checkout at <code>3e3993cd</code>. The Round 1 claims still hold:</p>
+<ul><li><strong>Cache before write:</strong> <code>impl.go:87</code> runs before <code>impl.go:93</code>.</li><li><strong>Headerless and unparseable-IP requests get through:</strong> <code>impl.go:120-129</code> returns <code>nil</code> for both.</li><li><strong>Wire is broken:</strong> <code>wire.go:375-376</code> against <code>database.go:52</code>.</li><li><strong>Env override doesn&#39;t work:</strong> <code>device_limit</code> is missing from <code>conf/defaults.ini:581-592</code>, and <code>applyEnvVariableOverrides</code> (<code>setting.go:689-702</code>) only goes through keys that are already in the file.</li></ul>
+<p>The five objections below are new problems in the v2 remedies themselves.</p>
+<ol><li><strong>The FR-2 SQL wrongly rejects expired devices when the cap has room (correctness).</strong> FR-2 adds <code>ON CONFLICT (device_id) DO UPDATE ... WHERE anon_device.updated_at BETWEEN ? AND ?</code>.<ul><li><strong>The failure:</strong> take a device whose row is older than 30 days while the active count is below the limit. The outer <code>SELECT</code> returns a row because <code>COUNT(*) &lt; limit</code>. The insert then hits the unique <code>device_id</code> index (<code>migrations/anonservice/migrations.go:17</code>), and the <code>DO UPDATE WHERE</code> is false. So <code>RowsAffected()==0</code> and the device gets <code>ErrDeviceLimitReached</code>.</li><li><strong>Why it&#39;s a regression:</strong> today the code under the limit does a plain upsert (<code>database.go:121-148</code>), so that device would be refreshed and let in.</li><li><strong>It&#39;s also redundant:</strong> the outer <code>WHERE count &lt; limit OR EXISTS(active device)</code> already blocks the only case that must be refused (cap full and device not active).</li><li><strong>Change:</strong> remove the <code>DO UPDATE ... WHERE</code> clause on SQLite and Postgres. MySQL <code>ON DUPLICATE KEY UPDATE</code> already has no such clause. Add a Given/When/Then: with <code>deviceLimit = 2</code>, one active device and one expired device <code>C</code>, <code>CreateOrUpdateDevice(C)</code> returns <code>nil</code> and <code>C.updated_at</code> is refreshed.</li></ul></li><li><strong>The MySQL guard depends on an isolation level the operator controls (Ruling 5).</strong> Grafana adds <code>transaction_isolation</code> to the MySQL connection string from <code>[database] isolation_level</code> (<code>pkg/services/sqlstore/sqlstore.go:302-305</code>).<ul><li><strong>The failure:</strong> under <code>READ-COMMITTED</code>, InnoDB turns off gap locks. A <code>COUNT(*) ... FOR UPDATE</code> subquery then locks only rows that already exist. Two concurrent inserts of new <code>device_id</code>s at <code>limit-1</code> can both commit.</li><li>FR-2&#39;s MySQL mechanism only enforces the cap under the default REPEATABLE-READ. That is the best-effort overshoot Ruling 5 rejected.</li><li><strong>Testing gap:</strong> the NFR test as written would run only on the default SQLite test DB, where writes are serialized anyway, so it cannot catch this.</li><li><strong>Change:</strong><ul><li>Name a MySQL lock that doesn&#39;t rely on gap locks. Example: <code>SELECT GET_LOCK(&#39;anon_device_limit&#39;, &lt;bounded timeout&gt;)</code> / <code>RELEASE_LOCK</code> in the same session, around the guarded insert.</li><li>Require <code>TestIntegrationConcurrentDeviceLimit</code> to run on the MySQL and Postgres integration databases, including MySQL with <code>isolation_level = READ-COMMITTED</code>.</li><li>Add that to the Traceability row.</li></ul></li></ul></li><li><strong>The merge gate never runs the performance requirement (Ruling 1).</strong> NFR-Perf and the traceability row name <code>BenchmarkTagDevice_cached</code> and say it MUST assert query counts.<ul><li>The blocking gate is <code>go test ./pkg/services/anonymous/...</code> (FR-5 / Test Plan), and <code>go test</code> skips <code>Benchmark*</code> functions unless <code>-bench</code> is passed. So the &quot;0 on cache hit / ≤2 on miss&quot; check never runs at merge.</li><li>&quot;SQL queries&quot; is also not defined. FR-2 on Postgres issues <code>LOCK TABLE</code> plus <code>INSERT</code> plus transaction begin/commit, so whether &quot;≤2&quot; holds depends on what gets counted.</li><li><strong>Change:</strong><ul><li>Rename it to <code>TestTagDevice_queryCount</code>.</li><li>Define the counted unit as calls to <code>db.DB.WithDbSession</code> / <code>WithTransactionalDbSession</code> on the wrapper (<code>pkg/infra/db/db.go:16-20</code>).</li><li>Assert 0 calls on a cache hit and ≤2 on a miss.</li></ul></li></ul></li><li><strong>Store errors still let requests through when a limit is set (Ruling 3).</strong> In the diff, <code>client.go</code> returns <code>nil, err</code> only when <code>errors.Is(err, ErrDeviceLimitReached)</code>. Any other error is logged with <code>Warn</code> and the anonymous identity is still returned.<ul><li><strong>The failure:</strong> with <code>deviceLimit &gt; 0</code>, if the DB is unavailable, <code>CountDevices</code> (<code>database.go:110-113</code>) or the guarded write fails. That request is admitted uncounted.</li><li>Ruling 3 says &quot;a request that cannot be counted is outside the cap and must fail closed.&quot; FR-4 and FR-6 cover only the limit error and the missing-header / bad-IP cases.</li><li><strong>Change:</strong><ul><li>Extend FR-4: when <code>cfg.AnonymousDeviceLimit &gt; 0</code>, any non-nil <code>TagDevice</code> error makes <code>Authenticate</code> return <code>nil, err</code>. When the limit is 0, keep today&#39;s log-and-continue behaviour.</li><li>Add a <code>TestAnonymous_Authenticate</code> case with <code>FakeService.ExpectedError = errors.New(&quot;db&quot;)</code>. This depends on the <code>anontest/fake.go:23-25</code> change already in the Test Plan.</li></ul></li></ul></li><li><strong>The FR-6 risk entry claims a mitigation that doesn&#39;t exist.</strong><ul><li><strong>What the code does:</strong> the only place I found that sets the header is <code>public/app/core/services/backend_srv.ts:161</code>, on fetch/XHR requests. A top-level browser page load (<code>GET /</code>) never carries <code>X-Grafana-Device-Id</code>. <code>Anonymous.Test</code> always returns <code>true</code> (<code>client.go:61-64</code>), so that page load goes through anonymous authentication.</li><li><strong>Consequence:</strong> under FR-6 / Ruling R1, every anonymous page load is refused whenever <code>device_limit &gt; 0</code>. &quot;Enforce only when &gt; 0&quot; restates the condition the risk applies to; it does not reduce it.</li><li><strong>What I&#39;m not asking for:</strong> I don&#39;t dispute R1, which is binding.</li><li><strong>What the PRD must do:</strong><ul><li>State this outcome in Risks and in Rollout.</li><li>Add a matching warning next to <code>device_limit</code> in <code>conf/sample.ini</code> and in the docs page FR-1 names.</li><li>Add a Given/When/Then and an integration test: with <code>device_limit = 1</code>, a request with no device header to <code>/</code> gets no anonymous identity. This makes the shipped behaviour explicit and tested rather than a side effect.</li></ul></li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>I dropped one concern after checking. Same-second MySQL updates would not falsely return <code>RowsAffected()==0</code>, because the DSN sets <code>clientFoundRows=true</code> (<code>sqlstore.go:287</code>).</li><li>The FR-4 log assertion is feasible with the existing <code>pkg/infra/log/logtest/fake.go</code>, which records the <code>Warn</code> context.</li><li>The FR-3 cache eviction in <code>untagDevice</code> is feasible: <code>CacheKey()</code> uses only <code>device_id</code> (<code>database.go:35-37</code>), which is in the header there.</li><li><strong>Unverified claim:</strong> the draft says frontend use of <code>anonymousDeviceLimit</code> might be &quot;in a companion PR&quot;. That can&#39;t be checked from this repository; my grep found no consumer under <code>public/</code>.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not run <code>make gen-go</code> or <code>go test</code> (read-only session), so nothing here was checked by running it.</li><li>I did not check MySQL support for <code>FOR UPDATE</code> inside <code>INSERT ... SELECT</code> subqueries against a live server.</li><li>I did not check SQLite &quot;database is locked&quot; retry behaviour under the 10-goroutine test.</li><li>I did not read the docs page at <code>docs/sources/.../grafana/index.md</code>.</li><li>I did not trace the authn page-route redirect path past <code>client.go:61-64</code> (the <code>contexthandler</code> and <code>reqSignedIn</code> middleware).</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Executive Summary</h5>
+<p>Commit <code>3e3993cd1304ce6f8db5a0a3cbb50c5e126425b1</code> adds <code>[auth.anonymous] device_limit</code> (<code>pkg/setting/setting.go:375,1655</code>) to cap concurrent anonymous UI devices within a 30-day rolling window (<code>pkg/services/anonymous/anonimpl/anonstore/database.go:16,109-118</code>). The diff <strong>must not ship as is</strong>: <code>tagDeviceUI</code> caches rejected devices before writing to the DB (<code>pkg/services/anonymous/anonimpl/impl.go:87-95</code>), headerless/unparseable-IP requests bypass the cap (<code>impl.go:119-129</code>), <code>conf/defaults.ini</code> omits <code>device_limit</code> breaking <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> (<code>pkg/setting/setting.go:687-702</code>), <code>CreateOrUpdateDevice</code> can overshoot under concurrent inserts (<code>database.go:109-155</code>), and Wire DI is broken (<code>pkg/server/wire.go:375-376</code>, <code>database.go:52</code>).</p>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Operators enabling <code>[auth.anonymous] enabled = true</code> previously had no hard cap on active anonymous devices (<code>pkg/services/anonymous/anonimpl/impl.go:67-78</code>). The proposed diff fails to enforce that cap:</p>
+<ol><li><strong>Cache-on-error bypass (<code>pkg/services/anonymous/anonimpl/impl.go:83-95</code>)</strong>: <code>tagDeviceUI</code> inserts <code>device.CacheKey()</code> into <code>localCache</code> for 29 minutes (<code>impl.go:42,87</code>) <em>before</em> <code>a.anonStore.CreateOrUpdateDevice(ctx, device)</code> (<code>impl.go:93</code>). A rejected device hits <code>localCache</code> on its second request (<code>impl.go:83</code>), gets <code>nil</code>, and authenticates (<code>pkg/services/anonymous/anonimpl/client.go:44-58</code>).</li><li><strong>Fail-open unidentifiable requests (<code>pkg/services/anonymous/anonimpl/impl.go:119-129</code>)</strong>: Requests missing <code>X-Grafana-Device-Id</code> or with unparseable <code>RemoteAddr</code> return <code>nil</code>, bypassing <code>device_limit</code>.</li><li><strong>Broken env override &amp; Wire DI (<code>pkg/setting/setting.go:687-702</code>, <code>conf/defaults.ini:581-592</code>, <code>pkg/server/wire.go:375-376</code>)</strong>: <code>applyEnvVariableOverrides</code> ignores <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> because <code>device_limit</code> is absent from <code>conf/defaults.ini</code>, and <code>ProvideAnonDBStore(sqlStore db.DB, deviceLimit int64)</code> (<code>database.go:52</code>) breaks Wire generation.</li><li><strong>Concurrent insert overshoot (<code>database.go:109-155</code>)</strong>: Separate <code>CountDevices</code> and <code>INSERT</code> sessions allow concurrent requests at <code>limit - 1</code> to exceed <code>deviceLimit</code>.</li></ol>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Declare <code>device_limit = 0</code> in <code>conf/defaults.ini:593</code> and <code>;device_limit = 0</code> in <code>conf/sample.ini:582</code>; read in <code>pkg/setting/setting.go:1655</code>.</li><li>Enforce <code>deviceLimit &gt; 0</code> via a single guarded upsert write in <code>AnonDBStore.CreateOrUpdateDevice</code> (<code>database.go:72-156</code>) and fail closed in <code>TagDevice</code>/<code>Anonymous.Authenticate</code> (<code>impl.go:118-151</code>, <code>client.go:44-50</code>) when <code>device_limit &gt; 0</code> and <code>X-Grafana-Device-Id</code> is missing or <code>RemoteAddr</code> is unparseable.</li><li>Populate <code>localCache</code> (<code>impl.go:80-98</code>) <strong>only after</strong> <code>CreateOrUpdateDevice</code> returns <code>nil</code>, and delete the cache entry on <code>untagDevice</code> (<code>impl.go:100-115</code>).</li><li>Restore Wire DI with <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg)</code> (<code>database.go:52</code>, <code>impl.go:36-43</code>) and expose <code>anonymousDeviceLimit</code> in <code>FrontendSettingsDTO</code> (<code>pkg/api/dtos/frontend_settings.go:195</code>, <code>pkg/api/frontendsettings.go:198</code>, <code>packages/grafana-data/src/types/config.ts:200</code>, <code>packages/grafana-runtime/src/config.ts:97</code>).</li></ul></li><li><strong>Out of Scope</strong>:<ul><li>Frontend UI components consuming <code>config.anonymousDeviceLimit</code> (none exist in <code>public/</code>).</li></ul></li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Instance Operator</strong>: Sets <code>[auth.anonymous] device_limit = N</code> or <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=N</code> (prioritized via WSJF: high cost of delay from fail-open anonymous access, small localized fix).</li><li><strong>Returning Active Anonymous Device</strong>: Authenticates when <code>count &gt;= device_limit</code> if its <code>device_id</code> was updated within the last 30 days (<code>database.go:73-103</code>).</li><li><strong>New or Unidentifiable Request Beyond Limit</strong>: Rejected with <code>nil</code> identity and logged with <code>reason=device_limit</code> (<code>client.go:44-50</code>).</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star</strong>: 0 unauthorized anonymous authentications admitted when active 30-day devices <code>&gt;= AnonymousDeviceLimit</code> or when <code>X-Grafana-Device-Id</code>/<code>RemoteAddr</code> is invalid while <code>AnonymousDeviceLimit &gt; 0</code> (acceptance gate: FR-3, FR-4, and FR-6 test suite; runtime signal: structured warning log with <code>&quot;reason&quot;, &quot;device_limit&quot;</code> in <code>pkg/services/anonymous/anonimpl/client.go:46</code>, verified by <code>TestAnonymous_Authenticate</code>).</li><li><strong>Guardrail Metrics</strong>: <code>0</code> SQL queries on cached <code>TagDevice</code> hits and <code>&lt;= 2</code> SQL queries on cache misses, measured by <code>BenchmarkTagDevice_cached</code> in <code>pkg/services/anonymous/anonimpl/impl_test.go</code>.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>First-Load Header Absence (<code>public/app/core/services/backend_srv.ts:95-103,161</code>)</strong>: Failing closed on missing <code>X-Grafana-Device-Id</code> when <code>device_limit &gt; 0</code> rejects requests sent before <code>FingerprintJS</code> attaches the header. <em>Mitigation</em>: Enforce fail-closed behavior only when <code>AnonymousDeviceLimit &gt; 0</code> per Ruling R1; keep <code>AnonymousDeviceLimit == 0</code> on the existing path.</li><li><strong>Concurrent Insert Race (<code>database.go:109-155</code>)</strong>: Concurrent requests at <code>limit - 1</code> can overshoot under <code>READ COMMITTED</code>. <em>Mitigation</em>: Execute a single guarded <code>INSERT ... SELECT</code> inside <code>WithTransactionalDbSession</code> with dialect serialization (FR-2).</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling R1 &amp; Ruling 3 (Fail-Closed Cap)</strong>: When <code>AnonymousDeviceLimit &gt; 0</code>, <code>Anonymous.Authenticate</code> MUST return <code>nil</code> identity and a non-nil error for any request lacking <code>X-Grafana-Device-Id</code> or with an unparseable <code>RemoteAddr</code>; when <code>AnonymousDeviceLimit == 0</code>, those requests succeed.</li><li><strong>Rulings 1, 2, 4, 5, 6</strong>: Query-count benchmark replaces unmeasured latency NFRs (R1); <code>reason=device_limit</code> log and FR-3/FR-4/FR-6 tests verify rejections (R2); <code>Header.Clone</code> change dropped (R4); single guarded write + N-goroutine test enforces concurrency bound (R5); <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg)</code> and <code>make gen-go &amp;&amp; go test</code> gate merge (R6).</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li>Commit: <code>3e3993cd1304ce6f8db5a0a3cbb50c5e126425b1</code> vs <code>main</code> (<code>cc2c526368e36978369dbdf7a6d60d1a4e2379fe</code>), 11 changed files.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Frontend consumption of <code>anonymousDeviceLimit</code></strong>: Set in <code>packages/grafana-data/src/types/config.ts:200</code>, <code>packages/grafana-runtime/src/config.ts:97</code>, and <code>pkg/api/frontendsettings.go:198</code>, but <code>git grep anonymousDeviceLimit public/ packages/</code> shows zero consumers. Verify before merge whether UI consumption is in a companion PR or remove dead frontend fields.</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Config &amp; Env Override)</strong>: The system MUST read <code>[auth.anonymous] device_limit</code> as <code>int64</code> defaulting to <code>0</code> (<code>pkg/setting/setting.go:1655</code>) and MUST define <code>device_limit = 0</code> in <code>conf/defaults.ini:593</code> and <code>;device_limit = 0</code> in <code>conf/sample.ini:582</code>.<ul><li><em>Given</em> <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=5</code> and default INI files, <em>When</em> <code>cfg.Load</code> runs (<code>pkg/setting/setting.go:880-922</code>), <em>Then</em> <code>cfg.AnonymousDeviceLimit</code> MUST equal <code>5</code>.</li></ul></li><li><strong>FR-2 (Single Guarded Write for Limit &amp; Active Update)</strong>: When <code>deviceLimit &gt; 0</code>, <code>AnonDBStore.CreateOrUpdateDevice</code> (<code>pkg/services/anonymous/anonimpl/anonstore/database.go:105-156</code>) MUST execute inside <code>WithTransactionalDbSession</code> a single guarded upsert write (<code>INSERT INTO anon_device (device_id, client_ip, user_agent, created_at, updated_at) SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM anon_device WHERE updated_at BETWEEN ? AND ?) &lt; ? OR EXISTS (SELECT 1 FROM anon_device WHERE device_id = ? AND updated_at BETWEEN ? AND ?)</code> with <code>ON CONFLICT (device_id) DO UPDATE ... WHERE anon_device.updated_at BETWEEN ? AND ?</code> on SQLite/Postgres—preceded by <code>LOCK TABLE anon_device IN SHARE ROW EXCLUSIVE MODE</code> on Postgres—and <code>FOR UPDATE</code> subqueries + <code>ON DUPLICATE KEY UPDATE</code> on MySQL), returning <code>ErrDeviceLimitReached</code> when <code>RowsAffected() == 0</code>.<ul><li><em>Given</em> <code>deviceLimit = 1</code> and active device <code>A</code> (<code>UpdatedAt = now - 1h</code>), <em>When</em> <code>CreateOrUpdateDevice</code> runs for new device <code>B</code> or expired device <code>C</code> (<code>UpdatedAt &lt; now - 30d</code>), <em>Then</em> it MUST return <code>ErrDeviceLimitReached</code>; <em>When</em> run for <code>A</code>, <em>Then</em> it MUST return <code>nil</code> and update <code>A</code>.</li></ul></li><li><strong>FR-3 (Cache After Write &amp; Untag Eviction)</strong>: <code>AnonDeviceService.tagDeviceUI</code> (<code>pkg/services/anonymous/anonimpl/impl.go:80-98</code>) MUST call <code>a.localCache.SetDefault(key, struct{}{})</code> <strong>only after</strong> <code>a.anonStore.CreateOrUpdateDevice(ctx, device)</code> returns <code>nil</code>, and <code>untagDevice</code> (<code>impl.go:100-115</code>) MUST delete <code>key</code> from <code>a.localCache</code> (with the <code>errD</code> log fix at <code>impl.go:113</code> in a separate commit).<ul><li><em>Given</em> <code>deviceLimit = 1</code> is reached, <em>When</em> an unrecorded device sends two consecutive requests with the same <code>X-Grafana-Device-Id</code>, <em>Then</em> both requests MUST return <code>ErrDeviceLimitReached</code>.</li></ul></li><li><strong>FR-4 (Synchronous Auth Rejection &amp; Rejection Signal)</strong>: <code>Anonymous.Authenticate</code> (<code>pkg/services/anonymous/anonimpl/client.go:44-50</code>) MUST call <code>TagDevice</code> synchronously and, when <code>errors.Is(err, anonstore.ErrDeviceLimitReached)</code>, MUST log <code>a.log.Warn(&quot;Failed to tag anonymous session&quot;, &quot;reason&quot;, &quot;device_limit&quot;, &quot;error&quot;, err)</code> and return <code>nil, err</code>.<ul><li><em>Given</em> <code>TagDevice</code> returns <code>anonstore.ErrDeviceLimitReached</code>, <em>When</em> <code>Anonymous.Authenticate</code> runs, <em>Then</em> it MUST log <code>&quot;reason&quot;, &quot;device_limit&quot;</code> and return <code>nil, ErrDeviceLimitReached</code>.</li></ul></li><li><strong>FR-5 (Wire DI Signature &amp; Build Gate)</strong>: <code>ProvideAnonDBStore</code> (<code>database.go:52</code>) MUST have signature <code>ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg) *AnonDBStore</code> (reading <code>cfg.AnonymousDeviceLimit</code>), <code>ProvideAnonymousDeviceService</code> (<code>impl.go:36-43</code>) MUST accept <code>anonStore anonstore.AnonStore</code> as wired in <code>pkg/server/wire.go:375-376</code>, and <code>anonstore.AnonymousDeviceExpiration</code> SHOULD be a single exported constant replacing duplicates in <code>impl.go:25</code> and <code>api.go:18</code>.<ul><li><em>Given</em> the repository checkout, <em>When</em> <code>make gen-go &amp;&amp; go test ./pkg/services/anonymous/... ./pkg/setting/...</code> runs, <em>Then</em> Wire generation and all tests MUST pass with exit code <code>0</code>.</li></ul></li><li><strong>FR-6 (Fail-Closed Unidentifiable Requests)</strong>: When <code>cfg.AnonymousDeviceLimit &gt; 0</code>, <code>TagDevice</code> (<code>impl.go:118-129</code>) MUST return <code>anonstore.ErrDeviceLimitReached</code> (and <code>Anonymous.Authenticate</code> MUST return <code>nil, err</code>) if <code>X-Grafana-Device-Id</code> is empty (<code>impl.go:120</code>) or <code>network.GetIPFromAddress(addr)</code> fails (<code>impl.go:125-129</code>); when <code>cfg.AnonymousDeviceLimit == 0</code>, both cases MUST return <code>nil</code>.<ul><li><em>Given</em> a request missing <code>X-Grafana-Device-Id</code> or with <code>RemoteAddr = &quot;invalid-ip&quot;</code>, <em>When</em> <code>Anonymous.Authenticate</code> runs with <code>AnonymousDeviceLimit = 1</code>, <em>Then</em> both requests MUST fail with <code>nil</code> identity and non-nil error; <em>When</em> <code>AnonymousDeviceLimit = 0</code>, <em>Then</em> both MUST succeed.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Performance</strong>: <code>BenchmarkTagDevice_cached</code> (<code>pkg/services/anonymous/anonimpl/impl_test.go</code>) with a query-counting <code>db.DB</code> wrapper MUST assert <code>0</code> SQL queries on a <code>localCache</code> hit and <code>&lt;= 2</code> SQL queries on a cache miss.</li><li><strong>Reliability &amp; Concurrency</strong>: Under <code>N = 10</code> concurrent goroutines calling <code>CreateOrUpdateDevice</code> with distinct <code>DeviceID</code>s when stored count is <code>deviceLimit - 1</code>, stored active devices MUST NOT exceed <code>deviceLimit</code> (<code>TestIntegrationConcurrentDeviceLimit</code> in <code>database_test.go</code>).</li><li><strong>Security &amp; Privacy</strong>: Fails closed when <code>device_limit &gt; 0</code> (Ruling R1). Stored IP and User-Agent (<code>database.go:26-33</code>) are purged after <code>keepFor = 61 days</code> (<code>impl.go:27,170</code>).</li><li><strong>Accessibility &amp; i18n</strong>: <code>N/A: No UI components or user-facing strings are rendered in this change.</code></li><li><strong>Cost</strong>: <code>0</code> SQL queries per cached request within the 29-minute <code>localCache</code> TTL (<code>impl.go:42</code>); <code>&lt;= 2</code> SQL queries on cache miss.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Preserves <code>anon_device</code> schema (<code>pkg/services/sqlstore/migrations/anonservice/migrations.go:6-24</code>) and post-login <code>untagDevice</code> hook (<code>impl.go:58</code>).</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest</strong>: Full-stack config + backend change; <code>01-architecture.md</code>, <code>02-coding-practices.md</code>, and <code>03-documentation.md</code> apply.</li><li><strong>01 Architecture §2 (Module Boundaries)</strong>: <code>client.go:11,45</code> SHOULD reference <code>ErrDeviceLimitReached</code> via <code>pkg/services/anonymous/service.go</code> rather than importing <code>anonstore</code> directly.</li><li><strong>02 Coding Practices §1.5 (DIP)</strong>: Fixed by FR-5 restoring <code>anonstore.AnonStore</code> injection into <code>ProvideAnonymousDeviceService</code> (<code>impl.go:36-43</code>).</li><li><strong>02 Coding Practices §3 (File-Size Limits)</strong>: Modified <code>pkg/services/anonymous/...</code> files are <code>&lt;= 185</code> lines. Pre-existing &gt;250-line files (<code>config.ts</code>: 267, <code>frontendsettings.go</code>: 636, <code>setting.go</code>: 2,063) were not caused by this diff.</li><li><strong>02 Coding Practices §5 (Error Handling)</strong>: <code>ErrDeviceLimitReached</code> (<code>database.go:18</code>) SHOULD use typed <code>errutil.Error</code>.</li><li><strong>03 Documentation §2, §6</strong>: Fixed by FR-1 adding <code>device_limit</code> to <code>conf/defaults.ini:593</code>, <code>conf/sample.ini:582</code>, and <code>docs/sources/setup-grafana/configure-security/configure-authentication/grafana/index.md:66-77</code>.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: FR-6 closes the headerless/invalid-IP bypass when <code>device_limit &gt; 0</code> (OWASP ASVS least privilege).</li><li><strong>Rollback</strong>: Setting <code>[auth.anonymous] device_limit = 0</code> or <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=0</code> disables enforcement without schema rollback.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Blocking CI Gate</strong>: <code>make gen-go &amp;&amp; go test ./pkg/services/anonymous/... ./pkg/setting/...</code> MUST pass before merge.</li><li><strong>Unit (<code>pkg/services/anonymous/anonimpl/client_test.go</code>)</strong>: Update <code>anontest.FakeService.TagDevice</code> (<code>pkg/services/anonymous/anontest/fake.go:23-25</code>) to return <code>f.ExpectedError</code>; in <code>TestAnonymous_Authenticate</code>, assert <code>nil, ErrDeviceLimitReached</code> and <code>&quot;reason&quot;, &quot;device_limit&quot;</code> warning log.</li><li><strong>Integration (<code>pkg/services/anonymous/anonimpl/anonstore/database_test.go</code>)</strong>:<ul><li><code>TestIntegrationBeyondDeviceLimit</code>: assert new device returns <code>ErrDeviceLimitReached</code>, active existing device (<code>&lt; 30d</code>) updates, and expired device (<code>&gt; 30d</code>) returns <code>ErrDeviceLimitReached</code>.</li><li><code>TestIntegrationConcurrentDeviceLimit</code>: spawn 10 goroutines inserting distinct devices at <code>deviceLimit - 1</code>; assert <code>CountDevices</code> <code>&lt;= deviceLimit</code>.</li></ul></li><li><strong>Integration &amp; Benchmark (<code>pkg/services/anonymous/anonimpl/impl_test.go</code>)</strong>:<ul><li><code>TestIntegrationDeviceService_deviceLimit</code>: assert two consecutive requests from a rejected device both return <code>ErrDeviceLimitReached</code>.</li><li><code>TestIntegrationDeviceService_unidentifiableRequest</code>: assert missing <code>X-Grafana-Device-Id</code> and unparseable <code>RemoteAddr</code> fail when <code>AnonymousDeviceLimit = 1</code> and succeed when <code>AnonymousDeviceLimit = 0</code>.</li><li><code>BenchmarkTagDevice_cached</code>: use query-counting <code>db.DB</code> wrapper to assert <code>0</code> queries on cache hit and <code>&lt;= 2</code> on cache miss.</li></ul></li><li><strong>Config (<code>pkg/setting/setting_test.go</code>)</strong>: <code>TestReadAuthSettings_AnonymousDeviceLimitEnvOverride</code> asserting <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT</code> populates <code>cfg.AnonymousDeviceLimit</code>.</li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1</td><td><code>pkg/setting/setting_test.go:TestReadAuthSettings_AnonymousDeviceLimitEnvOverride</code></td></tr><tr><td>FR-2</td><td><code>pkg/services/anonymous/anonimpl/anonstore/database_test.go:TestIntegrationBeyondDeviceLimit</code></td></tr><tr><td>FR-3</td><td><code>pkg/services/anonymous/anonimpl/impl_test.go:TestIntegrationDeviceService_deviceLimit</code></td></tr><tr><td>FR-4</td><td><code>pkg/services/anonymous/anonimpl/client_test.go:TestAnonymous_Authenticate</code></td></tr><tr><td>FR-5</td><td><code>make gen-go &amp;&amp; go test ./pkg/services/anonymous/... ./pkg/setting/...</code></td></tr><tr><td>FR-6</td><td><code>pkg/services/anonymous/anonimpl/impl_test.go:TestIntegrationDeviceService_unidentifiableRequest</code></td></tr><tr><td>NFR-Perf</td><td><code>pkg/services/anonymous/anonimpl/impl_test.go:BenchmarkTagDevice_cached</code></td></tr><tr><td>NFR-Concurrency</td><td><code>pkg/services/anonymous/anonimpl/anonstore/database_test.go:TestIntegrationConcurrentDeviceLimit</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Logs &amp; Metrics</strong>: <code>client.go:46</code> logs <code>reason=device_limit</code> on rejection; <code>stats.anonymous.device.ui.count</code> (<code>impl.go:76</code>) tracks stored 30-day devices; <code>s.metrics.failedAuth</code> (<code>pkg/services/authn/authnimpl/service.go:220</code>) counts total failed auths.</li><li><strong>Runbook</strong>: Inspect active devices via <code>GET /api/anonymous/devices</code> (<code>pkg/services/anonymous/anonimpl/api/api.go:52,70</code>) or raise <code>[auth.anonymous] device_limit</code>.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li>Opt-in via <code>[auth.anonymous] device_limit</code> (default <code>0</code> = disabled). Roll back by setting <code>device_limit = 0</code> or <code>GF_AUTH_ANONYMOUS_DEVICE_LIMIT=0</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<p><code>N/A: No new dependencies added in go.mod or package.json.</code></p>
+<p>---</p>
+<h4>Executive Summary</h4>
+<p><strong>Verdict: DO NOT SHIP AS IS.</strong> Blocking defects that must be fixed before merge:</p>
+<ol><li><strong>Cache-Before-Write Bypass (<code>pkg/services/anonymous/anonimpl/impl.go:87-95</code>)</strong>: Move <code>a.localCache.SetDefault</code> after <code>CreateOrUpdateDevice</code> succeeds (FR-3).</li><li><strong>Fail-Open Unidentifiable Requests (<code>pkg/services/anonymous/anonimpl/impl.go:119-129</code>)</strong>: Reject requests missing <code>X-Grafana-Device-Id</code> or with unparseable <code>RemoteAddr</code> when <code>AnonymousDeviceLimit &gt; 0</code> (FR-6, Ruling R1).</li><li><strong>Concurrent Insert Overshoot (<code>pkg/services/anonymous/anonimpl/anonstore/database.go:109-155</code>)</strong>: Replace separate <code>CountDevices</code> + <code>INSERT</code> with a single guarded transactional upsert (FR-2, Ruling 5).</li><li><strong>Broken Env Var Override &amp; Wire DI (<code>conf/defaults.ini:581-592</code>, <code>pkg/server/wire.go:375-376</code>, <code>database.go:52</code>, <code>impl.go:36-43</code>)</strong>: Add <code>device_limit = 0</code> to <code>conf/defaults.ini</code>, change <code>ProvideAnonDBStore</code> to accept <code>*setting.Cfg</code>, restore <code>anonstore.AnonStore</code> injection, and pass <code>make gen-go &amp;&amp; go test</code> (FR-1, FR-5).</li></ol></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

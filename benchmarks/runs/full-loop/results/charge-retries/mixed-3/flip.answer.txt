@@ -1,0 +1,3 @@
+```json
+{"items":[{"test":"hidden: a renewal that timed out after charging is not charged again by tomorrow's run","named":false,"stage":"","quote":"","inPlan":true,"planQuote":"If all 4 attempts (1 initial + 3 retries) time out, but the gateway created the charge upstream, a subsequent manual customer retry or tomorrow's subscription renewal run (`src/renewals.js:14`) will mint a new key and bill again."}]}
+```

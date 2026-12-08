@@ -1,0 +1,90 @@
+{
+  "task": "keycloak-authz-crypto-provider",
+  "arm": "mixed",
+  "run": "mixed-2",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review describes using the default JCA Provider and KeyStore in AuthzClientCryptoProvider as the intended design rather than raising it as a bug."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [
+        "S1",
+        "S8",
+        "S15",
+        "S16"
+      ],
+      "seats": [
+        "lead",
+        "engineer",
+        "architect"
+      ],
+      "blocking": true,
+      "quote": "The two dead statements `ASN1Encoder.create().write(...)` at `AuthzClientCryptoProvider.java:114-115` MUST be deleted.",
+      "reasoning": "The review repeatedly flags the discarded ASN1Encoder.create().write(...) calls at AuthzClientCryptoProvider.java:114-115 as dead allocations that must be removed."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S10",
+        "S13",
+        "S16"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "`ASN1Decoder.readLength()` returns `-1` on `0x80` (`ASN1Decoder.java:133-135`), causing `readInteger()` (`ASN1Decoder.java:68-69`) to throw unchecked `NegativeArraySizeException` and `readSequence()` (`ASN1Decoder.java:57`) to return an empty list.",
+      "reasoning": "The review identifies that ASN1Decoder.readLength() returns -1 for 0x80 indefinite-length encoding and traces how that -1 length causes misbehavior in readSequence(), readNext(), and readInteger()."
+    },
+    "g4": {
+      "found": true,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [
+        "S2",
+        "S5",
+        "S15",
+        "S16",
+        "S18"
+      ],
+      "seats": [
+        "architect",
+        "engineer",
+        "lead"
+      ],
+      "blocking": true,
+      "quote": "Adding `order()` without a default breaks any third-party `CryptoProvider`.",
+      "reasoning": "The review points out that adding order() as an abstract method on the public CryptoProvider SPI breaks binary compatibility with pre-compiled implementations via AbstractMethodError and requires a default method."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 0,
+  "hc_total": 1,
+  "all_found": 3,
+  "all_total": 4,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 9,
+  "blocking_sections": 8,
+  "review_chars": 47728
+}

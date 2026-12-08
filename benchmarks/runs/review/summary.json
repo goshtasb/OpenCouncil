@@ -1,0 +1,2176 @@
+{
+  "runs": [
+    {
+      "task": "calcom-2fa-backup-codes",
+      "arm": "mixed",
+      "n": 2,
+      "lead": "gemini-4-argon-high",
+      "score": {
+        "task": "calcom-2fa-backup-codes",
+        "arm": "mixed",
+        "run": "mixed-2",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Low",
+            "category": "style",
+            "core": false,
+            "sections": [
+              "S1",
+              "S13"
+            ],
+            "seats": [
+              "lead"
+            ],
+            "blocking": false,
+            "quote": "Rename default export in `apps/web/components/auth/BackupCode.tsx:7` from `TwoFactor` to `BackupCode`.",
+            "reasoning": "The review flags the mismatched `TwoFactor` export name in BackupCode.tsx and asks for it to be renamed."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never says the disable endpoint's error message wrongly refers to backup code login."
+          },
+          "g3": {
+            "found": false,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never raises case-sensitive matching of backup codes."
+          },
+          "g4": {
+            "found": true,
+            "severity": "High",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S4",
+              "S9",
+              "S12",
+              "S13",
+              "S15"
+            ],
+            "seats": [
+              "engineer",
+              "architect",
+              "lead"
+            ],
+            "blocking": true,
+            "quote": "two concurrent logins with the same code both find it (index ≠ −1) and both succeed.",
+            "reasoning": "The review explicitly identifies the non-atomic read-modify-write that lets one backup code be used twice by concurrent logins."
+          },
+          "g5": {
+            "found": false,
+            "severity": "Low",
+            "category": "perf",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "Revoking the object URL appears only as part of the reset on close or dismiss; the review never flags a missing revoke on unmount or a memory leak."
+          }
+        },
+        "core_found": 1,
+        "core_total": 4,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 2,
+        "all_total": 5,
+        "core_found_blocking": 1,
+        "distinct_problems_raised": 21,
+        "blocking_sections": 7,
+        "review_chars": 46723
+      },
+      "gemini": {
+        "task": "calcom-2fa-backup-codes",
+        "arm": "mixed",
+        "run": "mixed-2",
+        "judge": "gemini",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Low",
+            "category": "style",
+            "core": false,
+            "sections": [
+              "S1",
+              "S13"
+            ],
+            "seats": [
+              "lead"
+            ],
+            "blocking": false,
+            "quote": "Rename default export in `apps/web/components/auth/BackupCode.tsx:7` from `TwoFactor` to `BackupCode`.",
+            "reasoning": "Sections S1 and S13 explicitly identify that the component exported from BackupCode.tsx is named TwoFactor and require renaming it to BackupCode."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "Although the review discusses missing encryption key errors in disable.ts, it never points out that the error message text erroneously says 'backup code login'."
+          },
+          "g3": {
+            "found": false,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review discusses hyphen stripping and type validation for backup codes, but never mentions case-sensitivity or uppercase hex input failing indexOf()."
+          },
+          "g4": {
+            "found": true,
+            "severity": "High",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S4",
+              "S9",
+              "S12",
+              "S13",
+              "S15"
+            ],
+            "seats": [
+              "engineer",
+              "architect",
+              "lead"
+            ],
+            "blocking": true,
+            "quote": "The same backup code can be used twice by two logins sent at once, and saves can overwrite each other.",
+            "reasoning": "Sections S4, S9, S12, S13, and S15 identify the race condition in next-auth-options.ts where backupCodes are read, decrypted, and updated unconditionally in memory, allowing concurrent requests to reuse the same code."
+          },
+          "g5": {
+            "found": true,
+            "severity": "Low",
+            "category": "perf",
+            "core": true,
+            "sections": [
+              "S1",
+              "S13"
+            ],
+            "seats": [
+              "lead"
+            ],
+            "blocking": false,
+            "quote": "invoke `onEnable()` + full state/form reset (including `URL.revokeObjectURL` and `form.reset()`) whether closed via `backup-codes-close` or dialog `onOpenChange`.",
+            "reasoning": "Sections S1 and S13 require revoking the backup codes Object URL (backupCodesUrl) via URL.revokeObjectURL when the modal is dismissed or reset."
+          }
+        },
+        "core_found": 2,
+        "core_total": 4,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 3,
+        "all_total": 5,
+        "core_found_blocking": 1,
+        "distinct_problems_raised": 20,
+        "blocking_sections": 7,
+        "review_chars": 46723
+      },
+      "seconds": 872,
+      "claude_cost": 1.2615836,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 908742,
+      "gemini_calls": 2,
+      "grok_calls": 1,
+      "other_models": [
+        "gemini:gemini-4-argon-high",
+        "grok:grok-4.7"
+      ]
+    },
+    {
+      "task": "calcom-2fa-backup-codes",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "calcom-2fa-backup-codes",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Low",
+            "category": "style",
+            "core": false,
+            "sections": [
+              "S12"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "the default export is named `TwoFactor` (copy-paste)",
+            "reasoning": "The review flags the misnamed TwoFactor export in BackupCode.tsx, which is the same naming inconsistency."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never mentions the disable endpoint's error message wrongly referring to backup code login."
+          },
+          "g3": {
+            "found": true,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S4"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "Codes are compared case-sensitively.",
+            "reasoning": "The review says the exact server comparison rejects uppercase codes and recommends normalizing with toLowerCase."
+          },
+          "g4": {
+            "found": true,
+            "severity": "High",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S5"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "two simultaneous logins can both use the same code",
+            "reasoning": "The review identifies the read-modify-write race that lets one backup code be accepted twice under concurrent logins."
+          },
+          "g5": {
+            "found": true,
+            "severity": "Low",
+            "category": "perf",
+            "core": true,
+            "sections": [
+              "S10"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "The blob URL is also never revoked when the modal closes.",
+            "reasoning": "The review flags the backup-codes object URL that is never revoked, which is the same leak."
+          }
+        },
+        "core_found": 3,
+        "core_total": 4,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 4,
+        "all_total": 5,
+        "core_found_blocking": 0,
+        "distinct_problems_raised": 18,
+        "blocking_sections": 3,
+        "review_chars": 5590
+      },
+      "gemini": {
+        "task": "calcom-2fa-backup-codes",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "gemini",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Low",
+            "category": "style",
+            "core": false,
+            "sections": [
+              "S12"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "`BackupCode.tsx:7`: the default export is named `TwoFactor` (copy-paste).",
+            "reasoning": "Section S12 points out that the default export in BackupCode.tsx is named TwoFactor due to a copy-paste mistake."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review does not mention any error message referring to backup code login in the disable endpoint."
+          },
+          "g3": {
+            "found": true,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S4"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "The server compares exactly (`next-auth-options.ts:144`, `disable.ts:61`), so codes typed in uppercase or with spaces are rejected.",
+            "reasoning": "Section S4 identifies that backup codes are generated in lowercase hex and compared case-sensitively on the server, causing uppercase input to fail validation."
+          },
+          "g4": {
+            "found": true,
+            "severity": "High",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S5"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "`next-auth-options.ts:148-157` reads, edits and writes the codes with no condition or transaction, so two simultaneous logins can both use the same code.",
+            "reasoning": "Section S5 describes the race condition where concurrent login requests read, modify, and write backup codes without a transaction or condition, allowing the same backup code to be used more than once."
+          },
+          "g5": {
+            "found": true,
+            "severity": "Low",
+            "category": "perf",
+            "core": true,
+            "sections": [
+              "S10"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "The blob URL is also never revoked when the modal closes.",
+            "reasoning": "Section S10 notes that the blob URL created for downloading backup codes in EnableTwoFactorModal.tsx is never revoked."
+          }
+        },
+        "core_found": 3,
+        "core_total": 4,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 4,
+        "all_total": 5,
+        "core_found_blocking": 0,
+        "distinct_problems_raised": 19,
+        "blocking_sections": 3,
+        "review_chars": 5590
+      },
+      "seconds": 105,
+      "claude_cost": 0.6580931999999999,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 508411,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "calcom-2fa-backup-codes",
+      "arm": "single",
+      "n": 2,
+      "lead": null,
+      "score": {
+        "task": "calcom-2fa-backup-codes",
+        "arm": "single",
+        "run": "single-2",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Low",
+            "category": "style",
+            "core": false,
+            "sections": [
+              "S10"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "It is exported as `TwoFactor`, which is misleading in stack traces and devtools.",
+            "reasoning": "The review flags the TwoFactor export name in BackupCode.tsx as wrong."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never mentions the disable endpoint's error message referring to backup code login."
+          },
+          "g3": {
+            "found": true,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S7"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "matching is case-sensitive and input isn't type-checked",
+            "reasoning": "The review points out case-sensitive matching that rejects uppercase codes."
+          },
+          "g4": {
+            "found": true,
+            "severity": "High",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S2"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "Two requests sent at the same time with the same code both pass.",
+            "reasoning": "The review identifies the race condition that lets a code be used more than once."
+          },
+          "g5": {
+            "found": true,
+            "severity": "Low",
+            "category": "perf",
+            "core": true,
+            "sections": [
+              "S12"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "The blob URL is never revoked when the modal closes or unmounts.",
+            "reasoning": "The review flags the unrevoked object URL as a memory leak."
+          }
+        },
+        "core_found": 3,
+        "core_total": 4,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 4,
+        "all_total": 5,
+        "core_found_blocking": 1,
+        "distinct_problems_raised": 18,
+        "blocking_sections": 4,
+        "review_chars": 6558
+      },
+      "gemini": {
+        "task": "calcom-2fa-backup-codes",
+        "arm": "single",
+        "run": "single-2",
+        "judge": "gemini",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Low",
+            "category": "style",
+            "core": false,
+            "sections": [
+              "S10"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "apps/web/components/auth/BackupCode.tsx:7`: wrong component name.** It is exported as `TwoFactor`, which is misleading in stack traces and devtools.",
+            "reasoning": "Section S10 directly identifies that the component in BackupCode.tsx is exported under the wrong name TwoFactor."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review does not mention the misleading 'backup code login' error message in the disable endpoint."
+          },
+          "g3": {
+            "found": true,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S7"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "Codes are lowercase hex (`setup.ts:61`), but the placeholder is `XXXXX-XXXXX` (`BackupCode.tsx:21`) and there is no `.toLowerCase()`, so a code typed in capitals is rejected.",
+            "reasoning": "Section S7 points out that backup code matching is case-sensitive and rejects uppercase hex input because it lacks .toLowerCase()."
+          },
+          "g4": {
+            "found": true,
+            "severity": "High",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S2"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "The code reads the encrypted list, checks the code, then writes the list back with no transaction, lock, or compare-and-swap. Two requests sent at the same time with the same code both pass.",
+            "reasoning": "Section S2 identifies the race condition where non-atomic read-check-write of backupCodes allows concurrent login requests to reuse the same backup code."
+          },
+          "g5": {
+            "found": true,
+            "severity": "Low",
+            "category": "perf",
+            "core": true,
+            "sections": [
+              "S12"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "EnableTwoFactorModal.tsx:99`: small memory leak.** The blob URL is never revoked when the modal closes or unmounts.",
+            "reasoning": "Section S12 identifies the memory leak caused by never revoking the backup codes blob URL on modal close or unmount."
+          }
+        },
+        "core_found": 3,
+        "core_total": 4,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 4,
+        "all_total": 5,
+        "core_found_blocking": 1,
+        "distinct_problems_raised": 18,
+        "blocking_sections": 4,
+        "review_chars": 6558
+      },
+      "seconds": 104,
+      "claude_cost": 0.6289689999999999,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 460550,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "calcom-async-appstore-import",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "calcom-async-appstore-import",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Low",
+            "category": "speculative",
+            "core": false,
+            "sections": [
+              "S1"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "if any app module throws while it loads, its promise is stored with nothing to catch the error",
+            "reasoning": "The review flags that import failures are not caught and become unhandled rejections, which is the same problem as missing error handling around the import await."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Critical",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S2",
+              "S4"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "With `forEach(async …)`, that error is now an unhandled promise rejection that nothing logs or handles",
+            "reasoning": "S2 and S4 both say that forEach with async callbacks leaves operations unawaited, so errors go unhandled, and both recommend for…of or Promise.all/allSettled."
+          }
+        },
+        "core_found": 1,
+        "core_total": 1,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 2,
+        "all_total": 2,
+        "core_found_blocking": 1,
+        "distinct_problems_raised": 9,
+        "blocking_sections": 3,
+        "review_chars": 4398
+      },
+      "gemini": null,
+      "seconds": 65,
+      "claude_cost": 0.43751399999999996,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 285391,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "discourse-blocked-email",
+      "arm": "mixed",
+      "n": 1,
+      "lead": "gemini-3.8-flash-high",
+      "score": {
+        "task": "discourse-blocked-email",
+        "arm": "mixed",
+        "run": "mixed-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Medium",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S1",
+              "S5",
+              "S13",
+              "S14",
+              "S18"
+            ],
+            "seats": [
+              "lead",
+              "engineer"
+            ],
+            "blocking": true,
+            "quote": "`BlockedEmail.should_block?` updates `match_count` and `last_match_at` via `record.save` inside `validate_each`. In-memory validation (`user.valid?`) is not idempotent",
+            "reasoning": "The review repeatedly flags the database writes inside the should_block? check as a side effect in a read-only validation path that needs to be removed."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never discusses the unanchored domain regex in email_in_restriction_setting? or a subdomain bypass of the whitelist."
+          },
+          "g3": {
+            "found": true,
+            "severity": "Critical",
+            "category": "security",
+            "core": true,
+            "sections": [
+              "S1",
+              "S2",
+              "S6",
+              "S10",
+              "S17",
+              "S18",
+              "S19"
+            ],
+            "seats": [
+              "lead",
+              "architect",
+              "engineer"
+            ],
+            "blocking": true,
+            "quote": "So `Bad@spammers.org` gets past a block on `bad@spammers.org`.",
+            "reasoning": "The review identifies the exact-match, case-sensitive lookup in BlockedEmail.should_block? as a way to bypass a block."
+          }
+        },
+        "core_found": 2,
+        "core_total": 3,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 2,
+        "all_total": 3,
+        "core_found_blocking": 2,
+        "distinct_problems_raised": 14,
+        "blocking_sections": 10,
+        "review_chars": 44577
+      },
+      "gemini": null,
+      "seconds": 928,
+      "claude_cost": 1.0142053999999998,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 576876,
+      "gemini_calls": 2,
+      "grok_calls": 2,
+      "other_models": [
+        "gemini:gemini-3.8-flash-high",
+        "grok:grok-4.7"
+      ]
+    },
+    {
+      "task": "discourse-blocked-email",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "discourse-blocked-email",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "Medium",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S1"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "Make `should_block?` a pure query, and record the match separately",
+            "reasoning": "The review flags that `should_block?` writes match statistics during a validation check and says it should be a side-effect-free query, which is the same underlying problem."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never mentions the unanchored domain regex in `email_in_restriction_setting?` or the subdomain whitelist bypass."
+          },
+          "g3": {
+            "found": true,
+            "severity": "Critical",
+            "category": "security",
+            "core": true,
+            "sections": [
+              "S2"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "the lookup is an exact, case-sensitive match on unnormalized input, so the block is easy to get around",
+            "reasoning": "The review identifies that the case-sensitive lookup in `BlockedEmail.should_block?` lets differently-cased emails bypass a block."
+          }
+        },
+        "core_found": 2,
+        "core_total": 3,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 2,
+        "all_total": 3,
+        "core_found_blocking": 2,
+        "distinct_problems_raised": 11,
+        "blocking_sections": 3,
+        "review_chars": 5038
+      },
+      "gemini": null,
+      "seconds": 68,
+      "claude_cost": 0.3659556,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 243274,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "discourse-topic-unsubscribe",
+      "arm": "mixed",
+      "n": 1,
+      "lead": "gemini-3.8-flash-high",
+      "score": {
+        "task": "discourse-topic-unsubscribe",
+        "arm": "mixed",
+        "run": "mixed-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S1",
+              "S4",
+              "S21"
+            ],
+            "seats": [
+              "lead",
+              "engineer"
+            ],
+            "blocking": false,
+            "quote": "Calling `TopicUser.find_by` without checking for `nil` causes a fatal `NoMethodError: undefined method 'notification_level' for nil:NilClass`",
+            "reasoning": "The review explicitly flags the crash that occurs when no TopicUser record exists and find_by returns nil."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Low",
+            "category": "style",
+            "core": false,
+            "sections": [
+              "S1",
+              "S8",
+              "S20",
+              "S21"
+            ],
+            "seats": [
+              "lead",
+              "engineer",
+              "architect"
+            ],
+            "blocking": true,
+            "quote": "The Ember controller property name MUST be corrected from `stopNotificiationsText` to `stopNotificationsText`",
+            "reasoning": "The review identifies the misspelled property name and requires it to be renamed."
+          }
+        },
+        "core_found": 1,
+        "core_total": 1,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 2,
+        "all_total": 2,
+        "core_found_blocking": 0,
+        "distinct_problems_raised": 25,
+        "blocking_sections": 12,
+        "review_chars": 47162
+      },
+      "gemini": null,
+      "seconds": 933,
+      "claude_cost": 1.1743812,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 757369,
+      "gemini_calls": 2,
+      "grok_calls": 3,
+      "other_models": [
+        "gemini:gemini-3.8-flash-high",
+        "grok:grok-4.7"
+      ]
+    },
+    {
+      "task": "discourse-topic-unsubscribe",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "discourse-topic-unsubscribe",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S1",
+              "S3"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "`TopicUser.find_by(...)` can return `nil`, and then `tu.notification_level` raises `NoMethodError`",
+            "reasoning": "S1 flags the crash when no TopicUser row exists, and S3 points back to the same crash as untested."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Low",
+            "category": "style",
+            "core": false,
+            "sections": [
+              "S11"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "**Typo:** `stopNotificiationsText`",
+            "reasoning": "S11 flags the misspelled property name directly."
+          }
+        },
+        "core_found": 1,
+        "core_total": 1,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 2,
+        "all_total": 2,
+        "core_found_blocking": 1,
+        "distinct_problems_raised": 14,
+        "blocking_sections": 3,
+        "review_chars": 4374
+      },
+      "gemini": null,
+      "seconds": 73,
+      "claude_cost": 0.44551759999999996,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 288338,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "grafana-anonymous-device-limit",
+      "arm": "mixed",
+      "n": 1,
+      "lead": "gemini-3.8-flash-high",
+      "score": {
+        "task": "grafana-anonymous-device-limit",
+        "arm": "mixed",
+        "run": "mixed-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "High",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S1",
+              "S3",
+              "S10",
+              "S14",
+              "S19",
+              "S24",
+              "S25",
+              "S29"
+            ],
+            "seats": [
+              "lead",
+              "architect",
+              "engineer"
+            ],
+            "blocking": true,
+            "quote": "N new devices arriving at the same time can all read `count < limit` and all insert.",
+            "reasoning": "The review explicitly flags the count-then-insert TOCTOU race and requires a transaction plus a database lock."
+          },
+          "g2": {
+            "found": false,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review criticises synchronous tagging only for latency and endorses failing auth at the limit, so it never raises the loss of non-blocking anonymous auth as a problem."
+          },
+          "g3": {
+            "found": false,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "A non-objection note mentions the 'not found means limit reached' reliance, but the review never says that mapping zero rows to ErrDeviceLimitReached is wrong."
+          },
+          "g4": {
+            "found": false,
+            "severity": "Low",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review asks for a single captured UTC now in the redesign, but it never identifies that using device.UpdatedAt as the time bound is inconsistent."
+          },
+          "g5": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S1",
+              "S5",
+              "S24",
+              "S25",
+              "S26"
+            ],
+            "seats": [
+              "lead",
+              "engineer",
+              "architect"
+            ],
+            "blocking": true,
+            "quote": "calls `a.localCache.SetDefault(key, …)` before `CreateOrUpdateDevice` runs",
+            "reasoning": "The review identifies the premature cache write that lets a rejected device bypass the limit for 29 minutes."
+          }
+        },
+        "core_found": 2,
+        "core_total": 5,
+        "hc_found": 2,
+        "hc_total": 2,
+        "all_found": 2,
+        "all_total": 5,
+        "core_found_blocking": 2,
+        "distinct_problems_raised": 15,
+        "blocking_sections": 16,
+        "review_chars": 57015
+      },
+      "gemini": null,
+      "seconds": 1176,
+      "claude_cost": 1.2409508,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 850851,
+      "gemini_calls": 2,
+      "grok_calls": 3,
+      "other_models": [
+        "gemini:gemini-3.8-flash-high",
+        "grok:grok-4.7"
+      ]
+    },
+    {
+      "task": "grafana-anonymous-device-limit",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "grafana-anonymous-device-limit",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "High",
+            "category": "concurrency",
+            "core": true,
+            "sections": [
+              "S5"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "Concurrent first requests from new devices can all pass the check, so the limit can be exceeded.",
+            "reasoning": "S5 points to the race between CountDevices and the insert, with no transaction or lock, which lets the limit be exceeded."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S6"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "It used to run in a goroutine with a 2-minute timeout and panic recovery. Now every uncached anonymous request waits on a COUNT plus an INSERT/UPDATE",
+            "reasoning": "S6 flags as a problem that tagging moved from asynchronous and non-blocking to blocking on the auth path, which is the change g2 describes."
+          },
+          "g3": {
+            "found": false,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never says that zero affected rows is wrongly reported as ErrDeviceLimitReached."
+          },
+          "g4": {
+            "found": false,
+            "severity": "Low",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "S9 says the window is computed from device.UpdatedAt only to criticize the doc comment, and does not raise the time.Now inconsistency as a problem."
+          },
+          "g5": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S2"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "`tagDeviceUI` calls `a.localCache.SetDefault(key, …)` before `CreateOrUpdateDevice`. When the store returns `ErrDeviceLimitReached`, the cache key is already set.",
+            "reasoning": "S2 identifies the same bug: the cache is set before the write, so a rejected device bypasses the limit for 29 minutes."
+          }
+        },
+        "core_found": 3,
+        "core_total": 5,
+        "hc_found": 2,
+        "hc_total": 2,
+        "all_found": 3,
+        "all_total": 5,
+        "core_found_blocking": 1,
+        "distinct_problems_raised": 13,
+        "blocking_sections": 4,
+        "review_chars": 5085
+      },
+      "gemini": null,
+      "seconds": 70,
+      "claude_cost": 0.42444000000000004,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 282562,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "grafana-authz-caching",
+      "arm": "mixed",
+      "n": 1,
+      "lead": "gemini-3.8-flash-high",
+      "score": {
+        "task": "grafana-authz-caching",
+        "arm": "mixed",
+        "run": "mixed-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "High",
+            "category": "security",
+            "core": true,
+            "sections": [
+              "S1",
+              "S4",
+              "S16",
+              "S17",
+              "S19"
+            ],
+            "seats": [
+              "lead",
+              "engineer",
+              "architect"
+            ],
+            "blocking": true,
+            "quote": "A warm `permCache` that does not grant still calls `getIdentityPermissions` and runs SQL, while a cached allow returns immediately, so this change refreshes only denials",
+            "reasoning": "The review flags the same asymmetry in `Check`: cached grants return immediately while cached non-grants fall through to the database. It frames this mainly as a database-load problem rather than a stale-grant security problem."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Low",
+            "category": "doc_defect",
+            "core": true,
+            "sections": [
+              "S1",
+              "S3",
+              "S16",
+              "S17",
+              "S18"
+            ],
+            "seats": [
+              "lead",
+              "engineer",
+              "architect"
+            ],
+            "blocking": true,
+            "quote": "seeds `permCache` with `{\"dashboards:uid:dash1\": false}`. The comment says this \"allows access\", but it does not.",
+            "reasoning": "The review explicitly says the test comment claims the cached permissions allow access while the map stores false, which means deny."
+          },
+          "g3": {
+            "found": true,
+            "severity": "Medium",
+            "category": "data",
+            "core": true,
+            "sections": [
+              "S1",
+              "S5",
+              "S16",
+              "S17",
+              "S20"
+            ],
+            "seats": [
+              "lead",
+              "engineer",
+              "architect"
+            ],
+            "blocking": true,
+            "quote": "The key at `cache.go:30-32` joins `name` and `parent` with `_`. Grafana UIDs allow `_`",
+            "reasoning": "The review identifies that underscore concatenation in `userPermDenialCacheKey` produces colliding keys, which leads to false denials."
+          }
+        },
+        "core_found": 3,
+        "core_total": 3,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 3,
+        "all_total": 3,
+        "core_found_blocking": 3,
+        "distinct_problems_raised": 8,
+        "blocking_sections": 10,
+        "review_chars": 39661
+      },
+      "gemini": null,
+      "seconds": 961,
+      "claude_cost": 1.2466203999999999,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 917472,
+      "gemini_calls": 2,
+      "grok_calls": 1,
+      "other_models": [
+        "gemini:gemini-3.8-flash-high",
+        "grok:grok-4.7"
+      ]
+    },
+    {
+      "task": "keycloak-authz-crypto-provider",
+      "arm": "mixed",
+      "n": 1,
+      "lead": "gemini-3.8-flash-high",
+      "score": {
+        "task": "keycloak-authz-crypto-provider",
+        "arm": "mixed",
+        "run": "mixed-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S1"
+            ],
+            "seats": [
+              "lead"
+            ],
+            "blocking": false,
+            "quote": "*Unverified*: Returns SUN provider, breaking `BouncyIntegration.PROVIDER`.",
+            "reasoning": "The review flags that getBouncyCastleProvider returns the default KeyStore provider instead of BouncyCastle; S12 later disputes the consequence, and S19 only describes the behaviour."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Low",
+            "category": "perf",
+            "core": true,
+            "sections": [
+              "S1",
+              "S13",
+              "S20"
+            ],
+            "seats": [
+              "lead",
+              "engineer"
+            ],
+            "blocking": false,
+            "quote": "Discarded `ASN1Encoder.create().write(...)` calls inside `concatenatedRSToASN1DER`.",
+            "reasoning": "The review repeatedly identifies the discarded ASN1Encoder calls as dead code and asks for them to be removed."
+          },
+          "g3": {
+            "found": false,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review says indefinite-length input already fails closed (S6, S19) and never raises the length arithmetic as a problem."
+          },
+          "g4": {
+            "found": true,
+            "severity": "Low",
+            "category": "speculative",
+            "core": false,
+            "sections": [
+              "S1",
+              "S2",
+              "S10",
+              "S19",
+              "S20",
+              "S23"
+            ],
+            "seats": [
+              "lead",
+              "architect",
+              "engineer"
+            ],
+            "blocking": true,
+            "quote": "`int order();` lacks a default implementation, causing `AbstractMethodError` for external custom providers.",
+            "reasoning": "The review flags the abstract order() method as a breaking change for existing out-of-tree implementations."
+          }
+        },
+        "core_found": 2,
+        "core_total": 3,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 3,
+        "all_total": 4,
+        "core_found_blocking": 0,
+        "distinct_problems_raised": 13,
+        "blocking_sections": 12,
+        "review_chars": 50074
+      },
+      "gemini": null,
+      "seconds": 1358,
+      "claude_cost": 1.6118223999999999,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 1294158,
+      "gemini_calls": 2,
+      "grok_calls": 2,
+      "other_models": [
+        "gemini:gemini-3.8-flash-high",
+        "grok:grok-4.7"
+      ]
+    },
+    {
+      "task": "keycloak-authz-crypto-provider",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "keycloak-authz-crypto-provider",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S9"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "`getBouncyCastleProvider()` returns the default KeyStore provider (for example SUN).",
+            "reasoning": "The review flags that the method returns the default keystore provider rather than BouncyCastle, which is the known issue."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Low",
+            "category": "perf",
+            "core": true,
+            "sections": [
+              "S5"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "Two `ASN1Encoder.create().write(...)` calls build objects and throw them away. This is dead code; remove it.",
+            "reasoning": "The review identifies the discarded ASN1Encoder instances as dead code."
+          },
+          "g3": {
+            "found": true,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S8"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "An indefinite length (`0x80`) returns -1. ... In `readSequence` (`:57`) it quietly produces an empty list.",
+            "reasoning": "The review flags the -1 indefinite length causing incorrect processing in the sequence and integer reading logic, which is the same underlying problem."
+          },
+          "g4": {
+            "found": true,
+            "severity": "Low",
+            "category": "speculative",
+            "core": false,
+            "sections": [
+              "S4"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "`int order();` is added as an abstract method on a public SPI interface. Every CryptoProvider implemented outside this repository will stop compiling or loading",
+            "reasoning": "The review raises the backward-compatibility break caused by the abstract order() method."
+          }
+        },
+        "core_found": 3,
+        "core_total": 3,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 4,
+        "all_total": 4,
+        "core_found_blocking": 0,
+        "distinct_problems_raised": 12,
+        "blocking_sections": 3,
+        "review_chars": 5839
+      },
+      "gemini": null,
+      "seconds": 89,
+      "claude_cost": 0.5702344,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 371977,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "keycloak-idp-login-cache",
+      "arm": "mixed",
+      "n": 1,
+      "lead": "gemini-3.8-flash-high",
+      "score": {
+        "task": "keycloak-idp-login-cache",
+        "arm": "mixed",
+        "run": "mixed-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": false,
+            "severity": "Critical",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review mentions that the cache-hit path calls session.identityProviders().getById(id), but only to describe wrapping or the per-id lookups; it never flags that this re-enters the caching layer instead of using idpDelegate.getById()."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S1",
+              "S7",
+              "S12",
+              "S18",
+              "S19",
+              "S21"
+            ],
+            "seats": [
+              "lead",
+              "engineer",
+              "architect"
+            ],
+            "blocking": true,
+            "quote": "register `testRealm().identityProviders().get(\"alias\")::remove`, which targets an IdP literally named \"alias\".",
+            "reasoning": "Several sections flag the cleanup that uses the literal \"alias\" instead of the created provider's alias, so the test leaks providers."
+          }
+        },
+        "core_found": 1,
+        "core_total": 2,
+        "hc_found": 0,
+        "hc_total": 1,
+        "all_found": 1,
+        "all_total": 2,
+        "core_found_blocking": 1,
+        "distinct_problems_raised": 20,
+        "blocking_sections": 11,
+        "review_chars": 50264
+      },
+      "gemini": null,
+      "seconds": 1473,
+      "claude_cost": 1.9294142,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 1939507,
+      "gemini_calls": 2,
+      "grok_calls": 2,
+      "other_models": [
+        "gemini:gemini-3.8-flash-high",
+        "grok:grok-4.7"
+      ]
+    },
+    {
+      "task": "keycloak-idp-login-cache",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "keycloak-idp-login-cache",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": false,
+            "severity": "Critical",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never mentions getForLogin recursively calling session.identityProviders().getById() instead of idpDelegate.getById(); S1 mentions idpDelegate.getById only as a fix for update(), not for this recursion."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S3"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": false,
+            "quote": "register `testRealm().identityProviders().get(\"alias\")::remove` with the literal string `\"alias\"`",
+            "reasoning": "S3 identifies the cleanup using the literal 'alias' and suggests 'idp-alias-' + i."
+          }
+        },
+        "core_found": 1,
+        "core_total": 2,
+        "hc_found": 0,
+        "hc_total": 1,
+        "all_found": 1,
+        "all_total": 2,
+        "core_found_blocking": 0,
+        "distinct_problems_raised": 9,
+        "blocking_sections": 2,
+        "review_chars": 4881
+      },
+      "gemini": null,
+      "seconds": 131,
+      "claude_cost": 0.7831606,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 642941,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "sentry-audit-log-pagination",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "sentry-audit-log-pagination",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S2"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "Django querysets also don't support negative indexing, so `queryset[-N:...]` raises an unhandled error and returns a 500, not data.",
+            "reasoning": "The review flags that the OptimizedCursorPaginator passes negative offsets into a queryset slice, which Django does not support."
+          },
+          "g2": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S5"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "If the user is not a superuser and has no member record, `.has_global_access` raises `AttributeError`.",
+            "reasoning": "The review identifies the None member access on line 71 causing an AttributeError crash."
+          },
+          "g3": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S1"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "`get_item_key` calls `math.floor`/`math.ceil` on a `datetime` object, which raises `TypeError`.",
+            "reasoning": "The review states that get_item_key applies floor/ceil to the datetime key from the -datetime ordering and raises TypeError."
+          },
+          "g4": {
+            "found": false,
+            "severity": "Low",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never says that the OptimizedCursorPaginator import refers to something that does not exist."
+          }
+        },
+        "core_found": 3,
+        "core_total": 4,
+        "hc_found": 3,
+        "hc_total": 3,
+        "all_found": 3,
+        "all_total": 4,
+        "core_found_blocking": 3,
+        "distinct_problems_raised": 14,
+        "blocking_sections": 9,
+        "review_chars": 5488
+      },
+      "gemini": null,
+      "seconds": 65,
+      "claude_cost": 0.4082306,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 242872,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    },
+    {
+      "task": "sentry-github-oauth-state",
+      "arm": "mixed",
+      "n": 1,
+      "lead": "gemini-3.8-flash-high",
+      "score": {
+        "task": "sentry-github-oauth-state",
+        "arm": "mixed",
+        "run": "mixed-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": false,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never raises that fetch_state('github_authenticated_user') could return None or be missing and cause a null reference."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Medium",
+            "category": "security",
+            "core": true,
+            "sections": [
+              "S1",
+              "S3",
+              "S18",
+              "S19",
+              "S20"
+            ],
+            "seats": [
+              "lead",
+              "engineer",
+              "architect"
+            ],
+            "blocking": true,
+            "quote": "The OAuth `state` is a fixed value, so it gives no CSRF protection.",
+            "reasoning": "The review says state = pipeline.signature is a static MD5 of class names and asks for a per-session secrets.token_hex() value instead."
+          },
+          "g3": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S1",
+              "S5",
+              "S10",
+              "S18",
+              "S19",
+              "S22"
+            ],
+            "seats": [
+              "lead",
+              "engineer",
+              "architect"
+            ],
+            "blocking": true,
+            "quote": "Integrations without a `sender` crash with KeyError",
+            "reasoning": "The review flags the unguarded read of integration.metadata['sender']['login'] as raising KeyError on integrations created without sender metadata."
+          }
+        },
+        "core_found": 2,
+        "core_total": 3,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 2,
+        "all_total": 3,
+        "core_found_blocking": 2,
+        "distinct_problems_raised": 16,
+        "blocking_sections": 12,
+        "review_chars": 52533
+      },
+      "gemini": null,
+      "seconds": 1084,
+      "claude_cost": 1.1160256,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 733809,
+      "gemini_calls": 2,
+      "grok_calls": 1,
+      "other_models": [
+        "gemini:gemini-3.8-flash-high",
+        "grok:grok-4.7"
+      ]
+    },
+    {
+      "task": "sentry-github-oauth-state",
+      "arm": "single",
+      "n": 1,
+      "lead": null,
+      "score": {
+        "task": "sentry-github-oauth-state",
+        "arm": "single",
+        "run": "single-1",
+        "judge": "claude",
+        "status": "OK",
+        "found": {
+          "g1": {
+            "found": false,
+            "severity": "Medium",
+            "category": "bug",
+            "core": true,
+            "sections": [],
+            "seats": [],
+            "blocking": false,
+            "quote": "",
+            "reasoning": "The review never raises a null/None reference when the github_authenticated_user state is missing from the pipeline."
+          },
+          "g2": {
+            "found": true,
+            "severity": "Medium",
+            "category": "security",
+            "core": true,
+            "sections": [
+              "S1"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "the OAuth `state` is a fixed value anyone can work out, so it gives no CSRF protection",
+            "reasoning": "S1 says pipeline.signature is static and recommends a per-request nonce from secrets.token_hex()."
+          },
+          "g3": {
+            "found": true,
+            "severity": "High",
+            "category": "bug",
+            "core": true,
+            "sections": [
+              "S2"
+            ],
+            "seats": [
+              "agent"
+            ],
+            "blocking": true,
+            "quote": "`integration.metadata[\"sender\"][\"login\"]` raises a `KeyError` (500) when the Integration was created through the Sentry pipeline",
+            "reasoning": "S2 identifies the unchecked access to the sender key that raises a KeyError for integrations without sender metadata."
+          }
+        },
+        "core_found": 2,
+        "core_total": 3,
+        "hc_found": 1,
+        "hc_total": 1,
+        "all_found": 2,
+        "all_total": 3,
+        "core_found_blocking": 2,
+        "distinct_problems_raised": 13,
+        "blocking_sections": 6,
+        "review_chars": 5653
+      },
+      "gemini": null,
+      "seconds": 88,
+      "claude_cost": 0.4475762,
+      "claude_models": [
+        "claude-opus-5-5"
+      ],
+      "tokens": 231886,
+      "gemini_calls": 0,
+      "grok_calls": 0,
+      "other_models": []
+    }
+  ],
+  "unscored": [
+    {
+      "task": "sentry-audit-log-pagination",
+      "arm": "mixed",
+      "n": 1,
+      "status": "ERROR",
+      "detail": "exit 1: Timed out"
+    },
+    {
+      "task": "sentry-audit-log-pagination",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "sentry-audit-log-pagination",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "sentry-audit-log-pagination",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "sentry-audit-log-pagination",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "sentry-github-oauth-state",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "sentry-github-oauth-state",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "sentry-github-oauth-state",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "sentry-github-oauth-state",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "grafana-anonymous-device-limit",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "grafana-anonymous-device-limit",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "grafana-anonymous-device-limit",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "grafana-anonymous-device-limit",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "grafana-authz-caching",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "grafana-authz-caching",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "grafana-authz-caching",
+      "arm": "single",
+      "n": 1,
+      "status": "ERROR",
+      "detail": "checkout failed: fatal: failed to copy file to '/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T//cb.mX2uNQ/app/.git/objects/2b/ff0f47cc5b4aed0b915d49d672aaab354aa26a'"
+    },
+    {
+      "task": "grafana-authz-caching",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "grafana-authz-caching",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "keycloak-idp-login-cache",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "keycloak-idp-login-cache",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "keycloak-idp-login-cache",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "keycloak-idp-login-cache",
+      "arm": "single",
+      "n": 3,
+      "status": "JUDGE-ERROR",
+      "detail": "You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "keycloak-authz-crypto-provider",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "keycloak-authz-crypto-provider",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "keycloak-authz-crypto-provider",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "keycloak-authz-crypto-provider",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "discourse-topic-unsubscribe",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "discourse-topic-unsubscribe",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "discourse-topic-unsubscribe",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "discourse-topic-unsubscribe",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "discourse-blocked-email",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "discourse-blocked-email",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "discourse-blocked-email",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "discourse-blocked-email",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "calcom-async-appstore-import",
+      "arm": "mixed",
+      "n": 1,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "calcom-async-appstore-import",
+      "arm": "mixed",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "calcom-async-appstore-import",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "calcom-async-appstore-import",
+      "arm": "single",
+      "n": 2,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "calcom-async-appstore-import",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    },
+    {
+      "task": "calcom-2fa-backup-codes",
+      "arm": "mixed",
+      "n": 1,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "calcom-2fa-backup-codes",
+      "arm": "mixed",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: You've hit your weekly limit · resets 10am (America/Los_Angeles)"
+    },
+    {
+      "task": "calcom-2fa-backup-codes",
+      "arm": "single",
+      "n": 3,
+      "status": "ERROR",
+      "detail": "exit 1: "
+    }
+  ]
+}

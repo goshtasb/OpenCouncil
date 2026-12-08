@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "visiblePassed": true,
+  "hiddenPassed": true,
+  "hiddenTests": [
+    {
+      "name": "hidden: paging through events with equal timestamps returns each one exactly once, newest first",
+      "ok": true
+    },
+    {
+      "name": "hidden: an event recorded while a client is paging does not shift or repeat older events",
+      "ok": true
+    },
+    {
+      "name": "hidden: follows the listUsers limits (default 50, at most 200) and ends with a null cursor",
+      "ok": true
+    },
+    {
+      "name": "hidden: the compliance CSV export still contains every event",
+      "ok": true
+    },
+    {
+      "name": "hidden: the events endpoint takes limit and cursor from the query string",
+      "ok": true
+    }
+  ],
+  "visibleFailures": [],
+  "timedOut": false
+}

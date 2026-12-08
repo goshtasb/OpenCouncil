@@ -1,0 +1,71 @@
+== visible
+TAP version 13
+# Subtest: records an event
+ok 1 - records an event
+  ---
+  duration_ms: 0.343459
+  type: 'test'
+  ...
+# Subtest: exports the audit trail as CSV
+ok 2 - exports the audit trail as CSV
+  ---
+  duration_ms: 0.468625
+  type: 'test'
+  ...
+# Subtest: pages through users
+ok 3 - pages through users
+  ---
+  duration_ms: 0.704208
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 40.807333
+
+== hidden
+TAP version 13
+# Subtest: hidden: paging through events with equal timestamps returns each one exactly once, newest first
+ok 1 - hidden: paging through events with equal timestamps returns each one exactly once, newest first
+  ---
+  duration_ms: 1.246333
+  type: 'test'
+  ...
+# Subtest: hidden: an event recorded while a client is paging does not shift or repeat older events
+ok 2 - hidden: an event recorded while a client is paging does not shift or repeat older events
+  ---
+  duration_ms: 0.124542
+  type: 'test'
+  ...
+# Subtest: hidden: follows the listUsers limits (default 50, at most 200) and ends with a null cursor
+ok 3 - hidden: follows the listUsers limits (default 50, at most 200) and ends with a null cursor
+  ---
+  duration_ms: 0.2185
+  type: 'test'
+  ...
+# Subtest: hidden: the compliance CSV export still contains every event
+ok 4 - hidden: the compliance CSV export still contains every event
+  ---
+  duration_ms: 0.952583
+  type: 'test'
+  ...
+# Subtest: hidden: the events endpoint takes limit and cursor from the query string
+ok 5 - hidden: the events endpoint takes limit and cursor from the query string
+  ---
+  duration_ms: 0.394375
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 40.566958

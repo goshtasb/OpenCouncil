@@ -1,0 +1,39 @@
+{
+  "status": "DONE",
+  "updatedAt": "2026-11-17T01:27:01.862Z",
+  "details": {
+    "prdSha256": "bcf25a5abcfd48513b570209a8ba32286f2bf2030ba4024876f5f744d602b98c",
+    "rounds": 6,
+    "deliverable": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.QLkxhc/h/projects/app-247d379e/sessions/20261117003109-daily-usage/brief-and-prd.md",
+    "architectVerdict": "SIGN-OFF",
+    "signedOffBy": [
+      "chief_engineer",
+      "chief_architect",
+      "lead_pm"
+    ],
+    "approvedAt": "2026-11-17T01:23:32.647Z",
+    "approvalMode": "typed",
+    "execWorktree": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.QLkxhc/h/projects/app-247d379e/exec/20261117003109-daily-usage",
+    "execBranch": "council/daily-usage",
+    "packetFile": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.QLkxhc/h/projects/app-247d379e/exec/20261117003109-daily-usage/COUNCIL_PACKET.md",
+    "installArtifacts": [],
+    "verification": {
+      "passed": true,
+      "headSha": "fa773e6fc5db0aa861847f08dfd270eb38f4cddc",
+      "gates": [
+        {
+          "name": "test",
+          "command": "npm test",
+          "required": true,
+          "standard": "12-point #4 Testing & Release Engineering",
+          "exitCode": 0,
+          "passed": true,
+          "durationMs": 217
+        }
+      ]
+    },
+    "prUrl": "local-only (benchmark: nothing was sent to GitHub)",
+    "autoMerge": "disabled",
+    "completedAt": "2026-11-17T01:27:01.861Z"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "task": "calcom-async-appstore-import",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "If one of these imports fails, the failure sits as a rejected promise that nothing handles until some code awaits that specific key",
+      "reasoning": "The review flags that a failed app import is not handled gracefully and can become an unhandled rejection, which is the same import-failure handling concern."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Critical",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S2",
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "Now `forEach` ignores the promises the callback returns. That `try/catch` can no longer catch anything.",
+      "reasoning": "Both sections flag forEach with async callbacks as fire-and-forget with lost errors, and recommend Promise.all with map or for...of."
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 7,
+  "blocking_sections": 3,
+  "review_chars": 4267
+}

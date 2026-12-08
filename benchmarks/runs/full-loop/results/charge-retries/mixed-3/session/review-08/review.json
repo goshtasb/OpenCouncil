@@ -1,0 +1,29 @@
+{
+  "round": 8,
+  "verdict": "RETHINK",
+  "requiredConcerns": 3,
+  "advisoryConcerns": 0,
+  "concerns": [
+    {
+      "id": 1,
+      "type": "REQUIRED",
+      "principle": "★ 4 Testing & Release Engineering (ISO/IEC 25010)",
+      "description": "The traceability row FR-2 (Boundary) states that an in-repo test proves a timeout after a successful upstream charge returns the original charge, but that test only runs against test/fake-transport.js, which the spec says will store and replay a body. Rewrite that MUST so merge coverage is same-key replay and return of the double's body, and keep gateway dedup (docs/gateway.md:16-18) as an unverified residual that this checkout does not prove."
+    },
+    {
+      "id": 2,
+      "type": "REQUIRED",
+      "principle": "★ 4 Testing & Release Engineering; ★ 6 ISO/IEC/IEEE 29148",
+      "description": "FR-6 requires a rejection from injected sleep to propagate unchanged and stop later attempts, while Test 12d only throws from random, so a catch around await sleep still satisfies the named test and its traceability row. Extend that test so a rejecting sleep after the first timeout rejects with that same error and leaves t.calls.length === 1."
+    },
+    {
+      "id": 3,
+      "type": "REQUIRED",
+      "principle": "Constitution §4; checklist point 7",
+      "description": "The runbook requires operators to query the gateway with idempotencyKey taken from billingchargeretryexhausted, but R1 keeps renewDue as a 3-argument call (src/renewals.js:14) whose failure log is only err.name (src/renewals.js:18), and the rethrown GatewayTimeoutError is specified with the gateway error fields alone. Restrict that lookup to calls that passed options.log and emitted the event, and state that on the renewal path the key is discarded when chargeCustomer returns."
+    }
+  ],
+  "summary": "Bounded timeout retries, jitter clamping, validation, and logger isolation are specified cleanly, and the document still treats unverified gateway dedup as an in-repo proof, leaves sleep-rejection untested, and prescribes an idempotency-key lookup the in-repo renewal caller cannot perform.",
+  "planSha256": "28ac29f3fa07b6c3f391048400c0b4ae1cfc2f8567e5c45807be9331c4cfb956",
+  "replySha256": "4d1c0a0a0a7e532eaeb0a4528bde1e9defbccaf6396a61b4eceb3c5c0410f41a"
+}

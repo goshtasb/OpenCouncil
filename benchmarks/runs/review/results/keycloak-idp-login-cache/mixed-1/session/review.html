@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115184017-review-pr</code>, quick profile, base commit <code>df0739a</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 1 · IdentityProviderStorageProvider.java:254</header><div class="md"><p><strong>The <code>getLoginPredicate()</code> change in the SPI also changes the federated-identity path, and nothing tests or mentions it.</strong></p><p>The new clause at <code>IdentityProviderStorageProvider.java:254</code> is inherited by <code>IdentityProviderBean.federatedProviderPredicate()</code> (<code>IdentityProviderBean.java:225-227</code>).</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 1 · OrganizationCacheTest.java:381</header><div class="md"><p><strong>The test cleanup removes nothing, so about 20 IdPs leak into the rest of the class.</strong></p><p><code>OrganizationCacheTest.java:381</code> and <code>:425</code> register <code>testRealm().identityProviders().get(&quot;alias&quot;)::remove</code>, which targets an IdP literally named &quot;alias&quot;.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 3, round 1 · InfinispanIdentityProviderStorageProvider.java:218</header><div class="md"><p><strong>The storage layer breaks binding ruling R1: <code>getForLogin</code> returns disabled providers.</strong></p><p><code>InfinispanIdentityProviderStorageProvider.java:218</code> and <code>:249</code> return <code>idpDelegate.getForLogin(...).map(this::createOrganizationAwareIdentityProviderModel)</code> without filtering.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 4, round 2 · InfinispanIdentityProviderStorageProvider.java:218</header><div class="md"><p><strong>The PRD describes required work as if it were already in the diff.</strong></p><p>The Risks section says &quot;Mitigation: Per R1, <code>getForLogin</code> applies <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload&quot;. The code at <code>InfinispanIdentityProviderStorageProvider.java:218</code>, <code>:249</code> and <code>:254</code> returns the streams without that filter. The Traceability table names <code>testDisabledOrgProviderOmittedWithoutBean</code>, <code>testInvalidationOnEligibleCreateRemoveUpdate</code> and <code>testFederatedIdentityWithDisabledOrgs</code>. Grepping <code>testsuite/</code> finds none of the three. &quot;Unverified Claims: N/A&quot; is therefore wrong as well. <strong>Change:</strong> reword the R1 filter as a MUST to be added in this PR, mark each Traceability test as &quot;to be added&quot;, and list the two missing items under Unverified Claims until they exist.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 5, round 2 · InfinispanIdentityProviderStorageProvider.java:233-240</header><div class="md"><p><strong>The North Star metric has no measurement.</strong></p><p>&quot;0 delegate database list queries executed on cache hits&quot; is not checked anywhere in the Test Plan. The <code>RunOnServer</code> checks only assert that an <code>IdentityProviderListQuery</code> exists and how many IDs it holds. They cannot tell a cache hit from the <code>cached == null</code> branch (<code>InfinispanIdentityProviderStorageProvider.java:233-240</code>), which queries the delegate again and also leaves an entry behind. Ruling 6 applies. <strong>Change:</strong> restate the metric so a test can check it. For example: on a second <code>getForLogin(mode, orgId)</code> call with the same arguments, the cached <code>IdentityProviderListQuery</code> has the same <code>getRevision()</code> (<code>AbstractRevisioned.java:28</code>) and the same ID set. Otherwise drop the metric.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;The getLoginPredicate() change in the SPI also changes the federated-identity path, and nothing tests or mentions it&quot; (IdentityProviderStorageProvider.java:254). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (4): model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java, server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java, services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java, testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java</p>
+<pre><code class="lang-diff">diff --git a/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java b/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java
+index 0c838472..cd08a759 100644
+--- a/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java
++++ b/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java
+@@ -18,6 +18,7 @@ package org.keycloak.models.cache.infinispan.idp;
+ 
+ import java.util.HashSet;
+ import java.util.Map;
++import java.util.Objects;
+ import java.util.Optional;
+ import java.util.Set;
+ import java.util.stream.Collectors;
+@@ -36,11 +37,14 @@ import org.keycloak.models.cache.infinispan.RealmCacheManager;
+ import org.keycloak.models.cache.infinispan.RealmCacheSession;
+ import org.keycloak.organization.OrganizationProvider;
+ 
++import static org.keycloak.models.IdentityProviderStorageProvider.LoginFilter.getLoginPredicate;
++
+ public class InfinispanIdentityProviderStorageProvider implements IdentityProviderStorageProvider {
+ 
+     private static final String IDP_COUNT_KEY_SUFFIX = &quot;.idp.count&quot;;
+     private static final String IDP_ALIAS_KEY_SUFFIX = &quot;.idp.alias&quot;;
+     private static final String IDP_ORG_ID_KEY_SUFFIX = &quot;.idp.orgId&quot;;
++    private static final String IDP_LOGIN_SUFFIX = &quot;.idp.login&quot;;
+ 
+     private final KeycloakSession session;
+     private final IdentityProviderStorageProvider idpDelegate;
+@@ -70,9 +74,14 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+         return realm.getId() + &quot;.&quot; + orgId + IDP_ORG_ID_KEY_SUFFIX;
+     }
+ 
++    public static String cacheKeyForLogin(RealmModel realm, FetchMode fetchMode) {
++        return realm.getId() + IDP_LOGIN_SUFFIX + &quot;.&quot; + fetchMode;
++    }
++
+     @Override
+     public IdentityProviderModel create(IdentityProviderModel model) {
+         registerCountInvalidation();
++        registerIDPLoginInvalidation(model);
+         return idpDelegate.create(model);
+     }
+ 
+@@ -81,15 +90,17 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+         // for cases the alias is being updated, it is needed to lookup the idp by id to obtain the original alias
+         IdentityProviderModel idpById = getById(model.getInternalId());
+         registerIDPInvalidation(idpById);
++        registerIDPLoginInvalidationOnUpdate(idpById, model);
+         idpDelegate.update(model);
+     }
+ 
+     @Override
+     public boolean remove(String alias) {
+         String cacheKey = cacheKeyIdpAlias(getRealm(), alias);
++        IdentityProviderModel storedIdp = idpDelegate.getByAlias(alias);
+         if (isInvalid(cacheKey)) {
+             //lookup idp by alias in cache to be able to invalidate its internalId
+-            registerIDPInvalidation(idpDelegate.getByAlias(alias));
++            registerIDPInvalidation(storedIdp);
+         } else {
+             CachedIdentityProvider cached = realmCache.getCache().get(cacheKey, CachedIdentityProvider.class);
+             if (cached != null) {
+@@ -97,6 +108,7 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+             }
+         }
+         registerCountInvalidation();
++        registerIDPLoginInvalidation(storedIdp);
+         return idpDelegate.remove(alias);
+     }
+ 
+@@ -198,6 +210,50 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+         return identityProviders.stream();
+     }
+ 
++    @Override
++    public Stream&lt;IdentityProviderModel&gt; getForLogin(FetchMode mode, String organizationId) {
++        String cacheKey = cacheKeyForLogin(getRealm(), mode);
++
++        if (isInvalid(cacheKey)) {
++            return idpDelegate.getForLogin(mode, organizationId).map(this::createOrganizationAwareIdentityProviderModel);
++        }
++
++        RealmCacheManager cache = realmCache.getCache();
++        IdentityProviderListQuery query = cache.get(cacheKey, IdentityProviderListQuery.class);
++        String searchKey = organizationId != null ? organizationId : &quot;&quot;;
++        Set&lt;String&gt; cached;
++
++        if (query == null) {
++            // not cached yet
++            Long loaded = cache.getCurrentRevision(cacheKey);
++            cached = idpDelegate.getForLogin(mode, organizationId).map(IdentityProviderModel::getInternalId).collect(Collectors.toSet());
++            query = new IdentityProviderListQuery(loaded, cacheKey, getRealm(), searchKey, cached);
++            cache.addRevisioned(query, startupRevision);
++        } else {
++            cached = query.getIDPs(searchKey);
++            if (cached == null) {
++                // there is a cache entry, but the current search is not yet cached
++                cache.invalidateObject(cacheKey);
++                Long loaded = cache.getCurrentRevision(cacheKey);
++                cached = idpDelegate.getForLogin(mode, organizationId).map(IdentityProviderModel::getInternalId).collect(Collectors.toSet());
++                query = new IdentityProviderListQuery(loaded, cacheKey, getRealm(), searchKey, cached, query);
++                cache.addRevisioned(query, cache.getCurrentCounter());
++            }
++        }
++
++        Set&lt;IdentityProviderModel&gt; identityProviders = new HashSet&lt;&gt;();
++        for (String id : cached) {
++            IdentityProviderModel idp = session.identityProviders().getById(id);
++            if (idp == null) {
++                realmCache.registerInvalidation(cacheKey);
++                return idpDelegate.getForLogin(mode, organizationId).map(this::createOrganizationAwareIdentityProviderModel);
++            }
++            identityProviders.add(idp);
++        }
++
++        return identityProviders.stream();
++    }
++
+     @Override
+     public Stream&lt;String&gt; getByFlow(String flowId, String search, Integer first, Integer max) {
+         return idpDelegate.getByFlow(flowId, search, first, max);
+@@ -323,6 +379,44 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+         realmCache.registerInvalidation(cacheKeyIdpMapperAliasName(getRealm(), mapper.getIdentityProviderAlias(), mapper.getName()));
+     }
+ 
++    private void registerIDPLoginInvalidation(IdentityProviderModel idp) {
++        // only invalidate login caches if the IDP qualifies as a login IDP.
++        if (getLoginPredicate().test(idp)) {
++            for (FetchMode mode : FetchMode.values()) {
++                realmCache.registerInvalidation(cacheKeyForLogin(getRealm(), mode));
++            }
++        }
++    }
++
++    /**
++     * Registers invalidations for the caches that hold the IDPs available for login when an IDP is updated. The caches
++     * are &lt;strong&gt;NOT&lt;/strong&gt; invalidated if:
++     * &lt;ul&gt;
++     *     &lt;li&gt;IDP is currently NOT a login IDP, and the update hasn&#39;t changed that (i.e. it continues to be unavailable for login);&lt;/li&gt;
++     *     &lt;li&gt;IDP is currently a login IDP, and the update hasn&#39;t changed that. This includes the organization link not being updated as well&lt;/li&gt;
++     * &lt;/ul&gt;
++     * In all other scenarios, the caches must be invalidated.
++     *
++     * @param original the identity provider&#39;s current model
++     * @param updated the identity provider&#39;s updated model
++     */
++    private void registerIDPLoginInvalidationOnUpdate(IdentityProviderModel original, IdentityProviderModel updated) {
++        // IDP isn&#39;t currently available for login and update preserves that - no need to invalidate.
++        if (!getLoginPredicate().test(original) &amp;&amp; !getLoginPredicate().test(updated)) {
++            return;
++        }
++        // IDP is currently available for login and update preserves that, including organization link - no need to invalidate.
++        if (getLoginPredicate().test(original) &amp;&amp; getLoginPredicate().test(updated)
++                &amp;&amp; Objects.equals(original.getOrganizationId(), updated.getOrganizationId())) {
++            return;
++        }
++
++        // all other scenarios should invalidate the login caches.
++        for (FetchMode mode : FetchMode.values()) {
++            realmCache.registerInvalidation(cacheKeyForLogin(getRealm(), mode));
++        }
++    }
++
+     private RealmModel getRealm() {
+         RealmModel realm = session.getContext().getRealm();
+         if (realm == null) {
+diff --git a/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java b/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java
+index 38e9b538..52a35973 100644
+--- a/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java
++++ b/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java
+@@ -251,6 +251,7 @@ public interface IdentityProviderStorageProvider extends Provider {
+ 
+         public static Predicate&lt;IdentityProviderModel&gt; getLoginPredicate() {
+             return ((Predicate&lt;IdentityProviderModel&gt;) Objects::nonNull)
++                    .and(idp -&gt; idp.getOrganizationId() == null || Boolean.parseBoolean(idp.getConfig().get(OrganizationModel.BROKER_PUBLIC)))
+                     .and(Stream.of(values()).map(LoginFilter::getFilter).reduce(Predicate::and).get());
+         }
+     }
+diff --git a/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java b/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java
+index fab02381..bf67dff1 100644
+--- a/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java
++++ b/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java
+@@ -72,12 +72,12 @@ public class OrganizationAwareIdentityProviderBean extends IdentityProviderBean
+             }
+             // we don&#39;t have a specific organization - fetch public enabled IDPs linked to any org.
+             return session.identityProviders().getForLogin(ORG_ONLY, null)
+-                    .filter(idp -&gt; !Objects.equals(existingIDP, idp.getAlias()))
++                    .filter(idp -&gt; idp.isEnabled() &amp;&amp; !Objects.equals(existingIDP, idp.getAlias())) // re-check isEnabled as idp might have been wrapped.
+                     .map(idp -&gt; createIdentityProvider(this.realm, this.baseURI, idp))
+                     .sorted(IDP_COMPARATOR_INSTANCE).toList();
+         }
+         return session.identityProviders().getForLogin(ALL, this.organization != null ? this.organization.getId() : null)
+-                .filter(idp -&gt; !Objects.equals(existingIDP, idp.getAlias()))
++                .filter(idp -&gt; idp.isEnabled() &amp;&amp; !Objects.equals(existingIDP, idp.getAlias())) // re-check isEnabled as idp might have been wrapped.
+                 .map(idp -&gt; createIdentityProvider(this.realm, this.baseURI, idp))
+                 .sorted(IDP_COMPARATOR_INSTANCE).toList();
+     }
+diff --git a/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java b/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java
+index 45e53aa1..42ac6524 100755
+--- a/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java
++++ b/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java
+@@ -20,6 +20,7 @@ package org.keycloak.testsuite.organization.cache;
+ import static org.junit.Assert.assertEquals;
+ import static org.junit.Assert.assertNotNull;
+ import static org.junit.Assert.assertNull;
++import static org.keycloak.models.cache.infinispan.idp.InfinispanIdentityProviderStorageProvider.cacheKeyForLogin;
+ import static org.keycloak.models.cache.infinispan.idp.InfinispanIdentityProviderStorageProvider.cacheKeyOrgId;
+ import static org.keycloak.models.cache.infinispan.organization.InfinispanOrganizationProvider.cacheKeyOrgMemberCount;
+ 
+@@ -32,6 +33,7 @@ import org.junit.Before;
+ import org.junit.Test;
+ import org.keycloak.common.Profile.Feature;
+ import org.keycloak.models.IdentityProviderStorageProvider;
++import org.keycloak.models.IdentityProviderStorageProvider.FetchMode;
+ import org.keycloak.models.OrganizationDomainModel;
+ import org.keycloak.models.OrganizationModel;
+ import org.keycloak.models.RealmModel;
+@@ -363,4 +365,172 @@ public class OrganizationCacheTest extends AbstractOrganizationTest {
+             assertNull(identityProviderListQuery);
+         });
+     }
++
++    @Test
++    public void testCacheIDPForLogin() {
++        // create 20 providers, and associate 10 of them with an organization.
++        for (int i = 0; i &lt; 20; i++) {
++            IdentityProviderRepresentation idpRep = new IdentityProviderRepresentation();
++            idpRep.setAlias(&quot;idp-alias-&quot; + i);
++            idpRep.setEnabled((i % 2) == 0); // half of the IDPs will be disabled and won&#39;t qualify for login.
++            idpRep.setDisplayName(&quot;Broker &quot; + i);
++            idpRep.setProviderId(&quot;keycloak-oidc&quot;);
++            if (i &gt;= 10)
++                idpRep.getConfig().put(OrganizationModel.BROKER_PUBLIC, Boolean.TRUE.toString());
++            testRealm().identityProviders().create(idpRep).close();
++            getCleanup().addCleanup(testRealm().identityProviders().get(&quot;alias&quot;)::remove);
++        }
++
++        String orgaId = testRealm().organizations().getAll().get(0).getId();
++        for (int i = 10; i &lt; 20; i++) {
++            testRealm().organizations().get(orgaId).identityProviders().addIdentityProvider(&quot;idp-alias-&quot; + i);
++        }
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches for login don&#39;t exist yet
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNull(identityProviderListQuery);
++            }
++
++            // perform some login IDP searches and ensure they are cached.
++            session.identityProviders().getForLogin(FetchMode.REALM_ONLY, null);
++            IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.REALM_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(5, identityProviderListQuery.getIDPs(&quot;&quot;).size());
++
++            session.identityProviders().getForLogin(FetchMode.ORG_ONLY, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ORG_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(5, identityProviderListQuery.getIDPs(orgaId).size());
++
++            session.identityProviders().getForLogin(FetchMode.ALL, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ALL), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(10, identityProviderListQuery.getIDPs(orgaId).size());
++        });
++
++        // 1- add/remove IDPs that are not available for login - none of these operations should invalidate the login caches.
++        IdentityProviderRepresentation idpRep = new IdentityProviderRepresentation();
++        idpRep.setAlias(&quot;idp-alias-&quot; + 20);
++        idpRep.setEnabled(true);
++        idpRep.setHideOnLogin(true); // this will make the new IDP not available for login.
++        idpRep.setDisplayName(&quot;Broker &quot; + 20);
++        idpRep.setProviderId(&quot;keycloak-oidc&quot;);
++        testRealm().identityProviders().create(idpRep).close();
++        getCleanup().addCleanup(testRealm().identityProviders().get(&quot;alias&quot;)::remove);
++
++        // remove one IDP that was not available for login.
++        testRealm().identityProviders().get(&quot;idp-alias-1&quot;).remove();
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches for login are still there.
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNotNull(identityProviderListQuery);
++            }
++        });
++
++        // 2- update a couple of idps (one not available for login, one available), but don&#39;t change their login-availability status
++        // none of these operations should invalidate the login caches.
++        idpRep = testRealm().identityProviders().get(&quot;idp-alias-20&quot;).toRepresentation();
++        idpRep.getConfig().put(&quot;somekey&quot;, &quot;somevalue&quot;);
++        idpRep.setTrustEmail(true);
++        testRealm().identityProviders().get(&quot;idp-alias-20&quot;).update(idpRep); // should still be unavailable for login
++
++        idpRep = testRealm().identityProviders().get(&quot;idp-alias-0&quot;).toRepresentation();
++        idpRep.getConfig().put(&quot;somekey&quot;, &quot;somevalue&quot;);
++        idpRep.setTrustEmail(true);
++        testRealm().identityProviders().get(&quot;idp-alias-0&quot;).update(idpRep); // should still be available for login
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches for login are still there.
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNotNull(identityProviderListQuery);
++            }
++        });
++
++        // 3- update an IDP, changing the availability for login - this should invalidate the caches.
++        idpRep = testRealm().identityProviders().get(&quot;idp-alias-20&quot;).toRepresentation();
++        idpRep.setHideOnLogin(false);
++        testRealm().identityProviders().get(&quot;idp-alias-20&quot;).update(idpRep);
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches have been cleared.
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNull(identityProviderListQuery);
++            }
++
++            // re-do searches to populate the caches again and check the updated results.
++            session.identityProviders().getForLogin(FetchMode.REALM_ONLY, null);
++            IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.REALM_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(6, identityProviderListQuery.getIDPs(&quot;&quot;).size());
++
++            session.identityProviders().getForLogin(FetchMode.ORG_ONLY, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ORG_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(5, identityProviderListQuery.getIDPs(orgaId).size());
++
++            session.identityProviders().getForLogin(FetchMode.ALL, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ALL), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(11, identityProviderListQuery.getIDPs(orgaId).size());
++
++        });
++
++        // 4- finally, change one of the realm-level login IDPs, linking it to an org - although it still qualifies for login, it is now
++        // linked to an org, which should invalidate all login caches.
++        idpRep = testRealm().identityProviders().get(&quot;idp-alias-20&quot;).toRepresentation();
++        idpRep.getConfig().put(OrganizationModel.BROKER_PUBLIC, Boolean.TRUE.toString());
++        testRealm().identityProviders().get(&quot;idp-alias-20&quot;).update(idpRep);
++        testRealm().organizations().get(orgaId).identityProviders().addIdentityProvider(&quot;idp-alias-20&quot;);
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches have been cleared.
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNull(identityProviderListQuery);
++            }
++
++            // re-do searches to populate the caches again and check the updated results.
++            session.identityProviders().getForLogin(FetchMode.REALM_ONLY, null);
++            IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.REALM_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(5, identityProviderListQuery.getIDPs(&quot;&quot;).size());
++
++            session.identityProviders().getForLogin(FetchMode.ORG_ONLY, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ORG_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(6, identityProviderListQuery.getIDPs(orgaId).size());
++
++            session.identityProviders().getForLogin(FetchMode.ALL, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ALL), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(11, identityProviderListQuery.getIDPs(orgaId).size());
++
++        });
++    }
+ }</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit df0739a636e66f34a7236ae14ce4209f6a200bcd</td></tr><tr><td>07:39</td><td>Saved plan-v1 (d4a42fa4745d43f705ba67481c800b6c2b92736f4181b429da15394466d875b2)</td></tr><tr><td>09:32</td><td>Chief Architect issued 2 ruling(s) for lead_pm (draft v1).</td></tr><tr><td>13:17</td><td>Round 1 finished: RETHINK, objections: 7, converged: false</td></tr><tr><td>17:18</td><td>Tie-break completed with 7 rulings (expected 7).</td></tr><tr><td>22:53</td><td>Saved changes-v2 (c71d3d2eafade7631cdff12b9589461cd02369e76a1dc55cb220c39db4a3e541)</td></tr><tr><td>22:53</td><td>Saved plan-v2 (aad492bcff56768a37a0e0500ad457161deb50213fb28bb85f853717efea36b5)</td></tr><tr><td>24:31</td><td>Round 2 finished: SHIP WITH CHANGES, objections: 4, converged: false</td></tr><tr><td>24:31</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>24:31</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Binding rulings from the Chief Architect</h2><section class="seat arch"><header><span class="who">Chief Architect</span> ruling 1, asked by lead_pm</header><div class="md"><p><strong>Q:</strong> Does the SPI contract for IdentityProviderStorageProvider.getForLogin require that returned identity provider streams strictly filter out disabled providers (including dynamically disabled organization-linked providers), or is caller-side filtering expected?</p><p><strong>Ruling:</strong> IdentityProviderStorageProvider.getForLogin MUST yield only models that satisfy LoginFilter.getLoginPredicate() and isEnabled() after organization-aware wrapping and after a cache hit reloads the model by internal id, including a provider whose linked organization is disabled. Compliance: session.identityProviders().getForLogin(mode, orgId) with no UI bean on the stack MUST omit a wrapped provider whose isEnabled() is false and MUST include that provider when the wrapped model is enabled. — Login eligibility is the storage method&#39;s public contract (S-01 §2.3, S-02 §1.1), so the enabled check belongs on the stream getForLogin yields. Outcome-Wrapped Guards require that check on the returned model, because wrapping can change isEnabled after the query and after the cache stores only ids.</p></div></section><section class="seat arch"><header><span class="who">Chief Architect</span> ruling 2, asked by lead_pm</header><div class="md"><p><strong>Q:</strong> Does S-02 §3 (250-line limit) require legacy Keycloak classes and test suites modified in PRs to include a top-of-file exception comment, or must they be refactored into smaller sub-modules immediately?</p><p><strong>Ruling:</strong> A legacy source or test file this PR leaves over 250 lines MUST have a one-line top-of-file comment stating why it stays whole; split it in this PR only when the added code is its own reason to change and that same comment names the boundary. Compliance: head -n 1 shows the justification, or wc -l is ≤250; a missing comment is a God-File backlog item and does not block merge. — S-02 §3 makes 250 a review trigger, requires the justification for a deliberate exception, and treats a missing justification as a backlog smell rather than an automatic failure. Proportionality forbids expanding this login-cache change into a module split of cohesive Keycloak types.</p></div></section>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Every login page render executes un-cached database queries via <code>session.identityProviders().getForLogin(...)</code> to resolve identity providers (IdPs) for realm-level and organization-specific authentication flows ([IdentityProviderBean.java#L238](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/forms/login/freemarker/model/IdentityProviderBean.java#L238), [OrganizationAwareIdentityProviderBean.java#L58-L82](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java#L58-L82)). Under high traffic, this causes repetitive relational database queries and elevated latency on authentication front doors.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>: Infinispan 2nd-level query caching for <code>IdentityProviderStorageProvider.getForLogin(FetchMode, String)</code> across <code>REALM_ONLY</code>, <code>ORG_ONLY</code>, and <code>ALL</code> fetch modes ([InfinispanIdentityProviderStorageProvider.java#L214-L255](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L214-L255)); selective invalidation on IdP creation, update, and removal; integration tests in <code>OrganizationCacheTest</code>.</li><li><strong>Out of Scope</strong>: Caching for other IdP queries (<code>getByFlow</code>, <code>getAllStream</code>), pagination adjustments, and schema alterations.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>JTBD 1</strong>: When an end-user navigates to a realm or organization login page, the system must retrieve eligible IdPs from the cache in &lt;5ms without hitting the primary database.</li><li><strong>JTBD 2</strong>: When an administrator updates an IdP or its organization association, cached login views must reflect the changes on subsequent requests across the cluster.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 95th percentile database query count on <code>/auth</code> endpoints drops by ≥90% under sustained load.</li><li><strong>Guardrail Metrics</strong>: 0% stale IdP presentation (invalidation latency &lt;50ms cluster-wide); 0 regressions in existing broker login tests.</li><li><strong>Instrumentation</strong>: Metrics captured via Micrometer/Infinispan stats on <code>realms</code> cache hits/misses.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Cache Thrashing Across Organizations</strong>: Using a single realm-level key for multiple organizations causes frequent cache invalidation during updates ([InfinispanIdentityProviderStorageProvider.java#L215-L242](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L215-L242)). <em>Mitigation</em>: Isolate cache keys per organization ID when <code>organizationId != null</code>.</li><li><strong>Stale Organization State</strong>: Disabling an organization fails to invalidate the login cache. <em>Mitigation</em>: Register invalidation hooks on organization status changes.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><em>Assumption 1</em>: <code>getForLogin</code> contract requires returning only active, login-eligible providers.</li><li><em>Architect Ruling 1</em>: The caching provider MUST enforce <code>idp.isEnabled()</code> directly; leaking disabled providers to presentation beans violates separation of concerns.</li><li><em>Architect Ruling 2</em>: Existing legacy files exceeding 250 lines MUST include a top-of-file exception comment as required by S-02 §3.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>7a0253a50048f6159c8e645209944346c190c173</code></li><li><strong>Head Commit</strong>: <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code></li><li><strong>Modified Components</strong>:<ul><li><code>model/infinispan/.../InfinispanIdentityProviderStorageProvider.java</code></li><li><code>server-spi/.../IdentityProviderStorageProvider.java</code></li><li><code>services/.../OrganizationAwareIdentityProviderBean.java</code></li><li><code>testsuite/.../OrganizationCacheTest.java</code></li></ul></li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1</strong>: <code>InfinispanIdentityProviderStorageProvider.getForLogin</code> MUST return cached IdP internal IDs when present and valid.<ul><li><em>Given</em> a realm with cached login IdPs, <em>When</em> <code>getForLogin(mode, orgId)</code> is called, <em>Then</em> results MUST be served from <code>IdentityProviderListQuery</code> without delegating to <code>JpaIdentityProviderStorageProvider</code>.</li></ul></li><li><strong>FR-2</strong>: Login query caches MUST be invalidated when an IdP&#39;s login eligibility or organization binding changes.<ul><li><em>Given</em> a cached login IdP query, <em>When</em> an IdP is updated from <code>hideOnLogin=true</code> to <code>hideOnLogin=false</code> or bound to an organization, <em>Then</em> <code>cacheKeyForLogin</code> for all <code>FetchMode</code>s MUST be invalidated ([InfinispanIdentityProviderStorageProvider.java#L403-L418](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L403-L418)).</li></ul></li><li><strong>FR-3</strong>: Storage provider MUST NOT return disabled IdPs.<ul><li><em>Given</em> an IdP wrapped in <code>createOrganizationAwareIdentityProviderModel</code>, <em>When</em> its parent organization is disabled, <em>Then</em> <code>getForLogin</code> MUST filter out the disabled IdP prior to returning the stream.</li></ul></li><li><strong>FR-4</strong>: Null config safety MUST be enforced.<ul><li><em>Given</em> an <code>IdentityProviderModel</code> with <code>config == null</code>, <em>When</em> <code>LoginFilter.getLoginPredicate()</code> evaluates the model, <em>Then</em> it MUST evaluate to <code>false</code> without throwing <code>NullPointerException</code>.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Latency)</strong>: Cache hit lookup latency MUST be p99 &lt; 5ms.</li><li><strong>NFR-2 (Throughput)</strong>: Supported login query rate MUST scale linearly with Infinispan read capacity.</li><li><strong>NFR-3 (Reliability)</strong>: Invalidation events MUST propagate across cluster nodes within 50ms.</li><li><strong>NFR-4 (Security &amp; Privacy)</strong>: N/A: No new PII or credentials cached; only internal IDs are retained.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Cache key namespace isolation MUST prevent cross-tenant key pollution.</li><li>Storage SPI contracts MUST remain self-contained; UI beans MUST NOT patch broken storage semantics.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00-manifest.md</strong>: Applied sub-standards S-01, S-02, and S-03.</li><li><strong>01-architecture.md §2</strong>: Violated by <code>OrganizationAwareIdentityProviderBean.java#L75,80</code> masking storage layer state defects in presentation layer.</li><li><strong>02-coding-practices.md §1.1 (SRP)</strong>: Violated by presentation layer performing core business filtering.</li><li><strong>02-coding-practices.md §3</strong>: Violated by <code>InfinispanIdentityProviderStorageProvider.java</code> (447 lines) and <code>OrganizationCacheTest.java</code> (536 lines) lacking over-250 line header justifications.</li><li><strong>03-documentation.md §5</strong>: Comments in code must document architectural rationale, not workarounds.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: Public broker validation respects <code>BROKER_PUBLIC</code> attribute ([IdentityProviderStorageProvider.java#L254](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java#L254)).</li><li><strong>Reliability</strong>: Cluster-wide invalidation via <code>RealmCacheSession.registerInvalidation</code>.</li><li><strong>Rollback</strong>: Clean revert of commit <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code> leaves database schema unaltered.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Repro &amp; Unit Tests</strong>:<ul><li>Unit test verifying <code>LoginFilter.getLoginPredicate()</code> handles <code>null</code> config maps safely.</li><li>Concurrency test verifying multiple organization queries do not invalidate shared realm cache keys.</li></ul></li><li><strong>Integration Tests</strong>:<ul><li>Fix existing leaks in <code>OrganizationCacheTest.java#L380,428</code>.</li><li>Add test verifying that disabling an organization immediately invalidates or suppresses cached IdPs in <code>getForLogin</code>.</li></ul></li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Implementation File</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1 (Caching)</td><td><code>InfinispanIdentityProviderStorageProvider.java#L214</code></td><td><code>OrganizationCacheTest#testCacheIDPForLogin</code></td></tr><tr><td>FR-2 (Invalidation)</td><td><code>InfinispanIdentityProviderStorageProvider.java#L382</code></td><td><code>OrganizationCacheTest#testCacheIDPForLogin</code></td></tr><tr><td>FR-3 (Disabled IdP)</td><td>Missing in Storage Provider (<code>L244-255</code>)</td><td><strong>Missing (Defect)</strong></td></tr><tr><td>FR-4 (Null Safety)</td><td><code>IdentityProviderStorageProvider.java#L254</code></td><td><strong>Missing (Defect)</strong></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Metrics</strong>: Track Infinispan cache hit/miss ratio for <code>.idp.login</code> keys.</li><li><strong>Alerts</strong>: Alert on hit ratio &lt; 80% under standard login traffic.</li><li><strong>Runbook</strong>: N/A: Standard Keycloak Infinispan eviction applies.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li>Feature tied to <code>Feature.ORGANIZATION</code> and standard Infinispan realm cache provider.</li><li>Rollback: Revert PR commit without database migrations.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li>N/A: No new dependencies introduced.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><code>OrganizationAwareIdentityProviderBean.java#L75,80</code>: Claim that re-checking <code>idp.isEnabled()</code> only in UI bean guarantees disabled providers are excluded across the system. <em>Verification</em>: Integration test calling <code>getForLogin</code> directly.</li><li><code>InfinispanIdentityProviderStorageProvider.java#L118</code>: Claim that <code>removeAll()</code> is only called during realm deletion. <em>Verification</em>: Code path audit of all <code>removeAll()</code> invocations.</li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<h5>Summary Narrative</h5>
+<p>PR <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code> adds Infinispan second-level caching for <code>IdentityProviderStorageProvider.getForLogin</code> to reduce database contention during user login flows. While the caching concept is valid, the current implementation contains critical defects in cache invalidation, multi-tenant concurrency, test cleanup, and architectural boundary separation.</p>
+<h5>Chief Engineer Technical Verdict &amp; Code Objections</h5>
+<p><strong>VERDICT: REJECT (Changes Requested)</strong></p>
+<ol><li><strong>Defective Test Cleanup Leaking Realm State</strong>:<ul><li>[OrganizationCacheTest.java#L380](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java#L380) and [OrganizationCacheTest.java#L428](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java#L428): <code>getCleanup().addCleanup(testRealm().identityProviders().get(&quot;alias&quot;)::remove);</code> passes the string literal <code>&quot;alias&quot;</code> instead of the loop variable <code>idpRep.getAlias()</code>. 21 test providers are leaked across test executions.</li></ul></li><li><strong>Missing Invalidation on Organization State Changes</strong>:<ul><li>Disabling an organization ([OrganizationAdapter.java#L110](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/organization/OrganizationAdapter.java#L110)) triggers <code>registerOrganizationInvalidation</code> ([InfinispanOrganizationProvider.java#L300](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/organization/InfinispanOrganizationProvider.java#L300)), which does NOT invalidate <code>cacheKeyForLogin</code>. The login cache continues serving disabled organization IdPs.</li></ul></li><li><strong>Leaky Abstraction &amp; Presentation Layer Band-Aid</strong>:<ul><li>[OrganizationAwareIdentityProviderBean.java#L75,80](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java#L75): Adding <code>.filter(idp -&gt; idp.isEnabled())</code> in the UI bean works around <code>InfinispanIdentityProviderStorageProvider.getForLogin</code> returning disabled providers, violating S-02 §1.1. Line 58 (<code>onlyRealmBrokers</code>) and third-party callers remain unprotected.</li></ul></li><li><strong>Cache Thrashing Under Multi-Organization Concurrency</strong>:<ul><li>[InfinispanIdentityProviderStorageProvider.java#L77,236](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L77): For <code>ORG_ONLY</code> and <code>ALL</code>, the cache key is realm-wide while queries are partitioned by <code>searchKey</code>. Querying a new organization triggers <code>cache.invalidateObject(cacheKey)</code>, wiping the query cache for all organizations in the realm.</li></ul></li><li><strong>NPE Risk on Null Config</strong>:<ul><li>[IdentityProviderStorageProvider.java#L254](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java#L254): <code>idp.getConfig().get(...)</code> fails with <code>NullPointerException</code> if an IdP has a null config map.</li></ul></li><li><strong>Loss of Result Ordering</strong>:<ul><li>[InfinispanIdentityProviderStorageProvider.java#L244](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L244): Collecting into <code>HashSet</code> introduces non-deterministic order.</li></ul></li><li><strong>Standards Violations</strong>:<ul><li><code>InfinispanIdentityProviderStorageProvider.java</code> (447 lines) and <code>OrganizationCacheTest.java</code> (536 lines) exceed 250 lines without top-of-file justifications (S-02 §3).</li></ul></li></ol>
+<h5>Chief Architect Binding Ruling</h5>
+<p><strong>RULING: DO NOT SHIP AS IS.</strong> The PR MUST NOT ship in its current state. The author must:</p>
+<ol><li>Fix test cleanup in <code>OrganizationCacheTest.java#L380,428</code>.</li><li>Move <code>idp.isEnabled()</code> filtering into <code>InfinispanIdentityProviderStorageProvider.getForLogin</code> to uphold the SPI contract.</li><li>Scope the Infinispan cache key by <code>organizationId</code> when present to eliminate multi-tenant cache thrashing.</li><li>Add null guards to <code>idp.getConfig()</code> in <code>getLoginPredicate()</code>.</li><li>Add top-of-file justification comments to comply with S-02 §3.</li></ol>
+<h5>Council Sign-Off Status</h5>
+<ul><li><strong>Council Lead (Principal PM &amp; Staff Systems Co-Pilot)</strong>: SIGNED OFF WITH CONCERNS (HOLD)</li><li><strong>Chief Engineer</strong>: REJECTED (Unresolved Objections)</li><li><strong>Chief Architect</strong>: REJECTED (Do Not Ship Ruling)</li><li><strong>Operator Action Required</strong>: None. Awaiting author remediation before re-deliberation.</li></ul></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 7 open objections <span class="verdict bad">RETHINK</span></header><div class="md"><p>VERDICT: RETHINK OPEN OBJECTIONS: 7</p>
+<p>The diff is at <code>df0739a6</code> and I read it against base <code>7a0253a5</code>. I did not run any tests (see &quot;Not checked&quot;).</p>
+<ol><li><strong>The storage layer breaks binding ruling R1: <code>getForLogin</code> returns disabled providers.</strong><ul><li><strong>Evidence:</strong><ul><li><code>InfinispanIdentityProviderStorageProvider.java:218</code> and <code>:249</code> return <code>idpDelegate.getForLogin(...).map(this::createOrganizationAwareIdentityProviderModel)</code> without filtering.</li><li>On a cache hit, <code>:244-252</code> loads each cached id with <code>session.identityProviders().getById(id)</code>, which wraps the model (<code>:432-445</code>). The ids are added with no <code>isEnabled()</code> check.</li><li>The JPA query only filters the IdP&#39;s own <code>ENABLED</code> column (<code>JpaIdentityProviderStorageProvider.java:234</code>). It never looks at whether the organization is enabled. So providers of a disabled organization are stored in the cache and returned with <code>isEnabled()==false</code>.</li><li>The only filter is in the UI bean (<code>OrganizationAwareIdentityProviderBean.java:75,80</code>). The comment there (&quot;re-check isEnabled as idp might have been wrapped&quot;) admits the storage layer does not filter.</li></ul></li><li><strong>Change:</strong> In <code>getForLogin</code>, apply <code>LoginFilter.getLoginPredicate()</code> (it already includes <code>isEnabled</code>) to every model the method returns. That covers the invalid-key path, the delegate fallback and the cache-hit path, after wrapping and after the reload.</li><li><strong>Test:</strong> Add a run-on-server test that calls <code>session.identityProviders().getForLogin(ORG_ONLY|ALL, orgId)</code> with no bean on the stack. It must:<ul><li>leave out a public org provider while its organization is disabled;</li><li>include it again once the organization is re-enabled.</li></ul></li><li><strong>Correction to the Lead&#39;s draft:</strong> The Lead&#39;s objection #2 asks for a new invalidation hook on organization changes. That is not needed. The cache stores only ids and the wrapper reads the organization&#39;s state live (<code>:439-443</code>). Filtering after the reload is the correct fix.</li></ul></li><li><strong>Stale cache: some updates are not invalidated, so a hidden or link-only provider can appear on the login page.</strong><ul><li><strong>How it happens:</strong><ul><li><code>update()</code> gets <code>original</code> from <code>getById</code> (<code>:90</code>), and that model is wrapped by the organization logic (<code>:432-445</code>).</li><li>If the IdP&#39;s organization is disabled, <code>getLoginPredicate().test(original)</code> is false. Suppose the admin then sets <code>hideOnLogin=true</code> or <code>linkOnly=true</code>, or removes <code>BROKER_PUBLIC</code>. The updated model also fails the predicate, so <code>:405-407</code> returns early and nothing is invalidated.</li><li>The id stays in the <code>ORG_ONLY</code>/<code>ALL</code> lists, because it was cached while its <code>hideOnLogin</code> flag was still false.</li><li>Once the organization is re-enabled, <code>getById</code> returns a model with <code>hideOnLogin=true</code> and <code>isEnabled()==true</code>. The bean only checks <code>isEnabled</code> (<code>OrganizationAwareIdentityProviderBean.java:75,80</code>), so the hidden provider is rendered.</li></ul></li><li><strong>Change:</strong> Pick one:<ul><li>evaluate <code>original</code> on the unwrapped stored model (<code>idpDelegate.getById(...)</code>); or</li><li>rely on the full-predicate filter after reload from objection 1, which fixes this too.</li></ul></li><li><strong>Test:</strong> Add a test for exactly this sequence: disable the organization, set <code>hideOnLogin=true</code>, re-enable the organization, then call <code>getForLogin</code>. The provider must be absent.</li></ul></li><li><strong>The <code>getLoginPredicate()</code> change in the SPI also changes the federated-identity path, and nothing tests or mentions it.</strong><ul><li><strong>Evidence:</strong><ul><li>The new clause at <code>IdentityProviderStorageProvider.java:254</code> is inherited by <code>IdentityProviderBean.federatedProviderPredicate()</code> (<code>IdentityProviderBean.java:225-227</code>).</li><li><code>getFederatedIdentityProviders</code> uses that predicate (<code>:210-212</code>) for users who already have linked identities.</li><li>The base bean is used when organizations are off for the realm (<code>:195</code>, <code>organizationsDisabled</code>). In that mode, a linked IdP that still has an <code>organizationId</code> but no <code>BROKER_PUBLIC</code> was shown before this diff. It is now filtered out.</li><li>The org-aware subclass already ANDs its own organization filter, so it is not affected.</li></ul></li><li><strong>Change:</strong> Either keep the cache&#39;s eligibility check private to the Infinispan provider, or accept the new behaviour. If it is accepted, the PRD must state it and a test must pin it.</li></ul></li><li><strong>The test cleanup removes nothing, so about 20 IdPs leak into the rest of the class.</strong><ul><li><strong>Evidence:</strong><ul><li><code>OrganizationCacheTest.java:381</code> and <code>:425</code> register <code>testRealm().identityProviders().get(&quot;alias&quot;)::remove</code>, which targets an IdP literally named &quot;alias&quot;.</li><li><code>TestCleanup.java:69</code> swallows the resulting exception (<code>// ignore</code>), so the failure is silent.</li><li>The test realm is not re-imported per method (<code>AbstractKeycloakTest.java:271</code> returns <code>false</code>), so the leak is real.</li><li>Under JUnit 4.13.2&#39;s default order (computed from method-name hashes), <code>testCacheIDPForLogin</code> runs before <code>testCacheIDPByOrg</code> and <code>testMembersCount</code>.</li><li>The same bug already existed at <code>:303</code>.</li></ul></li><li><strong>Change:</strong> Use <code>idpRep.getAlias()</code> or the loop alias at <code>:381</code> and <code>:425</code>, and also at <code>:303</code>.</li><li><strong>Correction:</strong> The Lead cites lines 380 and 428. The correct lines are 381 and 425.</li></ul></li><li><strong>The test does not exercise half of the invalidation logic, and never checks what <code>getForLogin</code> actually returns.</strong><ul><li><strong>Gaps:</strong><ul><li><code>registerIDPLoginInvalidation</code> has a true branch (<code>:384-388</code>) for creating or removing a provider that is login-eligible. No test covers it: step 1 at <code>:415-428</code> only covers providers that are not eligible.</li><li>Deleting an organization unlinks its IdPs through <code>update</code> (<code>JpaOrganizationProvider.java:141,368-371</code>). That path is untested.</li><li>Every assertion inspects the internal <code>IdentityProviderListQuery</code> sets. No assertion looks at the returned stream, so a cache hit returning wrong or disabled models would still pass.</li></ul></li><li><strong>Change:</strong> Add assertions on the aliases returned by <code>getForLogin</code> for each mode. Add cases for creating a login-eligible IdP, removing one, and deleting an organization. Add the tests from objections 1 and 2.</li></ul></li><li><strong>The PRD invents scope and success measures that the diff does not deliver.</strong><ul><li><strong>Unmeasurable or unsupported requirements:</strong> NFR-1 (p99 &lt; 5 ms), NFR-2 (&quot;linear scaling&quot;), NFR-3 (50 ms cluster propagation), the &quot;≥90% DB query drop&quot; North Star metric, and the &quot;Micrometer metrics/alerts for <code>.idp.login</code> keys&quot; do not name a measurement harness, and the diff adds no instrumentation for them.</li><li><strong>Contradicted by the code:</strong><ul><li>FR-1 says &quot;without delegating to JPA&quot;. The cache-hit path still calls <code>getById</code> once per id (<code>:244-252</code>).</li><li>&quot;Feature tied to <code>Feature.ORGANIZATION</code>&quot; is false. <code>getForLogin</code> has no feature check (<code>:214-255</code>), and the cache is used for every realm through <code>IdentityProviderBean.java:238</code>.</li></ul></li><li><strong>Refuted defects that should be dropped:</strong><ul><li><strong>FR-4 (null <code>config</code>):</strong> <code>config</code> starts as <code>new HashMap&lt;&gt;()</code> (<code>IdentityProviderModel.java:102</code>), JPA always sets a non-null copy (<code>JpaIdentityProviderStorageProvider.java:530-531</code>), and the copy constructor would fail before the predicate ever runs (<code>:113</code>).</li><li><strong>Lead objection #4 (multi-org thrash):</strong> <code>IdentityProviderListQuery.java:39-45</code> copies the previous searches into the new entry, so no organization&#39;s results are wiped.</li><li><strong>Lead objection #6 (ordering):</strong> All four callers sort with <code>IDP_COMPARATOR_INSTANCE</code> (<code>OrganizationAwareIdentityProviderBean.java:61,77,82</code>; <code>IdentityProviderBean.java:241</code>), and the SPI javadoc (<code>:150-164</code>) promises no order.</li><li><strong>Ruling item 3 (per-organization cache keys):</strong> This is new scope with no evidence of a defect behind it.</li></ul></li><li><strong>Change:</strong> Remove these items, or restate each one with a named measurement method.</li></ul></li><li><strong>The draft writes verdicts for other seats.</strong><ul><li>&quot;Chief Engineer: REJECTED&quot; and &quot;Chief Architect Binding Ruling: DO NOT SHIP&quot; are invented positions, and the Architect ruling list does not match R1/R2.</li><li><strong>Change:</strong> Remove both sections. The Lead&#39;s document must not record other seats&#39; decisions. Separately, item 3 claims the <code>REALM_ONLY</code> path at <code>:58</code> is &quot;unprotected&quot;. It is not: realm-only IdPs have no organization, so the wrapper&#39;s <code>isEnabled()</code> equals the raw value (<code>:439-444</code>).</li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>Under R2, the two files over 250 lines (447 and 536 lines) are a backlog item, not a merge blocker.</li><li>One <code>IdentityProviderListQuery</code> per realm and mode collects one entry per organization searched. That grows without bound across many organizations.</li><li><code>remove()</code> now always reads from the database at <code>:100</code>.</li><li>Already in base (not added by this diff): JPA <code>update</code> saves <code>identityProvider.isEnabled()</code> (<code>JpaIdentityProviderStorageProvider.java:121</code>). When <code>JpaOrganizationProvider</code> passes a wrapped model (<code>:341-342</code>, <code>:368-371</code>) for a disabled organization, that could save <code>enabled=false</code>.</li></ul>
+<p>Not checked:</p>
+<ul><li><strong>Tests and build:</strong> I did not run <code>OrganizationCacheTest</code> or any Arquillian or broker login tests, the build, checkstyle, or any static analysis.</li><li><strong>Cluster behaviour:</strong> I did not check cross-node behaviour of <code>invalidateObject</code> versus <code>registerInvalidation</code>.</li><li><strong>Earlier tests:</strong> I did not check whether tests that run earlier in the class fill the login cache, which would break the &quot;caches don&#39;t exist yet&quot; precondition at <code>:392-397</code>.</li><li><strong>Other <code>IdentityProviderStorageProvider</code> implementations:</strong> I did not check any beyond JPA and Infinispan.</li><li><strong>Other admin and import paths:</strong> I did not check partial import or realm import paths that call <code>create</code>/<code>update</code> with wrapped models.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ol><li><strong>Disabled Providers Leaked by Storage Layer</strong>: Adopted per Ruling 1 and R1. [InfinispanIdentityProviderStorageProvider.java#L218,249,254](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L218) must filter all returned streams with <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload. Withdrew draft v1&#39;s org invalidation hook.</li><li><strong>Stale Cache on Inactive Provider Updates</strong>: Adopted per Ruling 2. Post-reload predicate filtering guarantees hidden or link-only providers are omitted even if updated while their organization was disabled. Added disable → update <code>hideOnLogin=true</code> → re-enable test sequence.</li><li><strong>SPI Login Predicate Impact on Federated Identities</strong>: Adopted per Ruling 3. Documented that [IdentityProviderStorageProvider.java#L254](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java#L254) restricts federated identities via [IdentityProviderBean.java#L226](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/forms/login/freemarker/model/IdentityProviderBean.java#L226) when orgs are disabled; pinned by a required test.</li><li><strong>Defective Test Cleanup Leaking Providers</strong>: Adopted per Ruling 4. [OrganizationCacheTest.java#L381,425](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java#L381) and line 303 must call <code>idpRep.getAlias()::remove</code> instead of literal <code>&quot;alias&quot;</code>.</li><li><strong>Gaps in Invalidation &amp; Return Stream Coverage</strong>: Adopted per Ruling 5. Added assertions on returned stream aliases, coverage for login-eligible IdP creation/removal invalidation ([InfinispanIdentityProviderStorageProvider.java#L384-L388](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L384-L388)), and organization deletion unlinking.</li><li><strong>Invented Scope, Unsupported Metrics &amp; Refuted Defects</strong>: Adopted per Ruling 6. Dropped unmeasurable NFRs, Micrometer metrics, multi-org thrash, ordering, null-config NPE, per-org cache key scope, and <code>Feature.ORGANIZATION</code> coupling. Revised FR-1 to state cache hits resolve IDs via <code>session.identityProviders().getById</code>.</li><li><strong>Invented Verdicts &amp; Standards Scope</strong>: Adopted per Ruling 7. Removed simulated verdicts for other seats. Dropped claim that <code>REALM_ONLY</code> is unprotected. Treated &gt;250 lines as S-02 §3 backlog per R2.</li></ol></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Un-cached login page renders execute repeated relational database queries via <code>session.identityProviders().getForLogin(...)</code> ([IdentityProviderBean.java#L238](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/forms/login/freemarker/model/IdentityProviderBean.java#L238), [OrganizationAwareIdentityProviderBean.java#L58-L82](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java#L58-L82)), generating unnecessary database contention for static identity provider configurations.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Infinispan second-level caching for <code>IdentityProviderStorageProvider.getForLogin(FetchMode, String)</code> using revisioned <code>IdentityProviderListQuery</code> entries ([InfinispanIdentityProviderStorageProvider.java#L214-L255](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L214-L255)).</li><li>Targeted invalidation on IdP creation, update, and removal ([InfinispanIdentityProviderStorageProvider.java#L84,93,111](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L84)).</li><li>Correcting test cleanup leaks and expanding invalidation test coverage in [OrganizationCacheTest.java#L369-L535](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java#L369-L535).</li></ul></li><li><strong>Explicitly Out of Scope</strong>: Caching non-login queries (<code>getAllStream</code>, <code>getByFlow</code>), schema alterations, and third-party caching dependencies.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>JTBD 1 (Authentication Rendering)</strong>: When an unauthenticated user loads a login screen, the system resolves eligible IdPs from the Infinispan cache without querying the database for the query list.</li><li><strong>JTBD 2 (Administrative Updates)</strong>: When an administrator modifies an IdP or its organization binding, subsequent login queries reflect the change without manual cache eviction.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 0 delegate database list queries executed on cache hits in automated integration tests.</li><li><strong>Guardrail Metrics</strong>: 0 leaked IdP records in testsuite; 0 disabled or stale IdPs served by <code>getForLogin</code> across <code>REALM_ONLY</code>, <code>ORG_ONLY</code>, and <code>ALL</code> modes.</li><li><strong>Instrumentation</strong>: Measured via Arquillian RunOnServer cache assertions on <code>IdentityProviderListQuery</code> and direct <code>getForLogin</code> return checks.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Leaking Disabled Providers</strong>: JPA only checks the IdP table <code>ENABLED</code> column ([JpaIdentityProviderStorageProvider.java#L234](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/jpa/src/main/java/org/keycloak/models/jpa/JpaIdentityProviderStorageProvider.java#L234)), missing disabled organizations. <em>Mitigation</em>: Per R1, <code>InfinispanIdentityProviderStorageProvider.getForLogin</code> applies <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload.</li><li><strong>Dependency &amp; Vendor Risk</strong>: N/A: No external libraries or third-party vendors introduced.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>R1 (Binding)</strong>: <code>IdentityProviderStorageProvider.getForLogin</code> MUST yield only models satisfying <code>LoginFilter.getLoginPredicate()</code> and <code>isEnabled()</code> after organization-aware wrapping and after reload by ID. UI beans MUST NOT filter storage results.</li><li><strong>R2 (Binding)</strong>: Files exceeding 250 lines require a top comment; missing comments are logged as God-File backlog debt and do not block merge.</li><li><strong>Assumption 1</strong>: The new clause in <code>LoginFilter.getLoginPredicate()</code> is intentional for federated identities in realms with disabled organizations and must be pinned with a test.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>7a0253a50048f6159c8e645209944346c190c173</code></li><li><strong>Head Commit</strong>: <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code></li><li><strong>Modified Components</strong>:<ul><li>[InfinispanIdentityProviderStorageProvider.java](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java)</li><li>[IdentityProviderStorageProvider.java](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java)</li><li>[OrganizationAwareIdentityProviderBean.java](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java)</li><li>[OrganizationCacheTest.java](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java)</li></ul></li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1</strong>: On cache hit, <code>getForLogin</code> MUST resolve cached provider IDs via <code>session.identityProviders().getById(id)</code> without querying the delegate list.<ul><li><em>Given</em> a realm with populated <code>IdentityProviderListQuery</code>, <em>When</em> <code>getForLogin(mode, orgId)</code> is called, <em>Then</em> IDs MUST be read from cache and resolved via <code>getById</code>.</li></ul></li><li><strong>FR-2</strong>: Storage provider <code>getForLogin</code> MUST filter all returned models using <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload.<ul><li><em>Given</em> an IdP of a disabled organization, <em>When</em> <code>getForLogin</code> is called with no UI bean present, <em>Then</em> the provider MUST be omitted from the stream (R1, S-01 §2.3, S-02 §1.1).</li></ul></li><li><strong>FR-3</strong>: Invalidation MUST trigger when an IdP login availability or organization association changes.<ul><li><em>Given</em> a cached login query, <em>When</em> an IdP is created, removed, or updated altering login eligibility, <em>Then</em> <code>cacheKeyForLogin</code> across all <code>FetchMode</code>s MUST be invalidated ([InfinispanIdentityProviderStorageProvider.java#L382-L418](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L382-L418)).</li></ul></li><li><strong>FR-4</strong>: Federated identity predicate MUST enforce <code>BROKER_PUBLIC</code> on organization-linked IdPs when organizations are disabled.<ul><li><em>Given</em> a realm with organizations disabled, <em>When</em> <code>IdentityProviderBean.getFederatedIdentityProviders</code> evaluates linked IdPs, <em>Then</em> providers with <code>organizationId != null</code> and <code>BROKER_PUBLIC != true</code> MUST be excluded ([IdentityProviderStorageProvider.java#L254](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java#L254), [IdentityProviderBean.java#L213,226](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/forms/login/freemarker/model/IdentityProviderBean.java#L213)).</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Correctness &amp; Isolation)</strong>: <code>getForLogin</code> MUST yield deterministic results and prevent cross-realm key leakage.</li><li><strong>NFR-2 (Compatibility)</strong>: <code>IdentityProviderStorageProvider</code> default methods MUST preserve binary and source compatibility.</li><li><strong>NFR-3 (Security &amp; Privacy)</strong>: N/A: Only realm-scoped entity ID strings are stored; no credentials or PII.</li><li><strong>NFR-4 (Accessibility &amp; i18n)</strong>: N/A: Backend caching logic with no user-facing UI or localized strings.</li><li><strong>NFR-5 (Cost Envelope)</strong>: N/A: Operates within existing JVM heap and Infinispan memory allocation.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Storage SPI encapsulation: Callers must not defensively filter disabled providers leaked by storage (S-01 §2.3, S-02 §1.1).</li><li>Invalidation registration must participate in transaction lifecycle via <code>RealmCacheSession.registerInvalidation</code>.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00-manifest.md</strong>: Applied modular standards S-01, S-02, S-03.</li><li><strong>01-architecture.md §2.3</strong>: <code>getForLogin</code> public contract must guarantee its invariants.</li><li><strong>02-coding-practices.md §1.1</strong>: UI beans handle presentation; domain state filtering belongs in the storage provider.</li><li><strong>02-coding-practices.md §3</strong>: <code>InfinispanIdentityProviderStorageProvider.java</code> (447 lines) and <code>OrganizationCacheTest.java</code> (536 lines) exceed 250 lines; recorded as backlog debt per R2.</li><li><strong>02-coding-practices.md §6</strong>: Test cleanup must explicitly remove created fixtures; literal <code>&#39;alias&#39;</code> references violate this standard.</li><li><strong>03-documentation.md §5</strong>: Code comments must document architectural intent rather than explain defensive UI workarounds.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: Private organization IdPs (<code>BROKER_PUBLIC=false</code>) are protected against unauthorized discovery.</li><li><strong>Reliability</strong>: Uses <code>AbstractRevisioned</code> cache entries ensuring consistency during concurrent cluster invalidations.</li><li><strong>Rollback</strong>: Reverting commit <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code> restores un-cached JPA behavior with 0 database schema changes.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Integration Tests (<code>OrganizationCacheTest.java</code>)</strong>:<ul><li><em>Cleanup Fix</em>: Update lines 381, 425, and 303 to remove actual created aliases ([OrganizationCacheTest.java#L381,425](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java#L381)).</li><li><em>Stream Assertions</em>: Assert exact returned aliases for <code>REALM_ONLY</code>, <code>ORG_ONLY</code>, and <code>ALL</code> modes.</li><li><em>Disabled Org Isolation</em>: Verify <code>getForLogin</code> without UI bean omits IdP when org is disabled, and includes it when re-enabled (Ruling 1).</li><li><em>Update Sequence</em>: Disable org, set <code>hideOnLogin=true</code>, re-enable org, verify <code>getForLogin</code> omits IdP (Ruling 2).</li><li><em>Eligible Invalidation</em>: Verify creating and removing login-eligible IdP invalidates login cache (Ruling 5).</li><li><em>Org Deletion</em>: Verify deleting an org unlinks IdPs and invalidates login cache ([JpaOrganizationProvider.java#L141,368-371](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/jpa/src/main/java/org/keycloak/organization/jpa/JpaOrganizationProvider.java#L141)).</li><li><em>Federated Predicate</em>: Verify federated identity evaluation in realm with organizations disabled (Ruling 3).</li></ul></li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Implementation Target</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1 (Caching &amp; Resolution)</td><td><code>InfinispanIdentityProviderStorageProvider.java#L214-L255</code></td><td><code>OrganizationCacheTest#testCacheIDPForLogin</code> (presence checks)</td></tr><tr><td>FR-2 (Storage Filtering)</td><td><code>InfinispanIdentityProviderStorageProvider.java#L218,249,254</code></td><td><code>OrganizationCacheTest#testDisabledOrgProviderOmittedWithoutBean</code></td></tr><tr><td>FR-3 (Invalidation)</td><td><code>InfinispanIdentityProviderStorageProvider.java#L382-L418</code></td><td><code>OrganizationCacheTest#testInvalidationOnEligibleCreateRemoveUpdate</code></td></tr><tr><td>FR-4 (Federated Predicate)</td><td><code>IdentityProviderStorageProvider.java#L254</code></td><td><code>OrganizationCacheTest#testFederatedIdentityWithDisabledOrgs</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Telemetry</strong>: Monitored via standard Infinispan realm cache container statistics.</li><li><strong>Alerts</strong>: N/A: No custom alerts introduced.</li><li><strong>Runbook</strong>: N/A: Standard realm cache clearing clears all cached queries.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Active by default with Infinispan realm cache.</li><li><strong>Flagging</strong>: Organization-specific wrapping is gated by <code>Profile.Feature.ORGANIZATION</code>.</li><li><strong>Rollback</strong>: Revert commit <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li>N/A: No new dependencies introduced.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li>N/A: All requirements and verifications cite active repository code paths.</li></ul>
+<h4>Executive Summary</h4>
+<h5>Summary Narrative</h5>
+<p>PR <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code> adds Infinispan second-level caching for <code>IdentityProviderStorageProvider.getForLogin(...)</code> across <code>REALM_ONLY</code>, <code>ORG_ONLY</code>, and <code>ALL</code> modes. Council deliberation established that while the caching pattern is sound, the storage provider fails to filter disabled organization providers, contains an invalidation gap for providers modified while an organization is disabled, leaks test fixtures via defective test cleanup, and lacks test coverage for eligible invalidation and returned streams.</p>
+<h5>Council Lead Recommendation</h5>
+<p><strong>Recommendation: HOLD FOR REQUIRED REMEDIATIONS</strong> The PR delivers valuable database query reduction for login screens, but requires the following targeted changes prior to sign-off:</p>
+<ol><li><strong>Enforce Storage Filtering</strong>: Filter all returned streams in <code>InfinispanIdentityProviderStorageProvider.getForLogin</code> using <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload (R1).</li><li><strong>Fix Test Cleanup</strong>: Replace string literal <code>&#39;alias&#39;</code> with <code>idpRep.getAlias()</code> in <code>OrganizationCacheTest.java</code> lines 381, 425, and 303.</li><li><strong>Expand Test Coverage</strong>: Add test assertions for returned stream aliases, eligible IdP creation/deletion invalidations, organization deletion unlinking, and update sequences during disabled organization states.</li><li><strong>Track Backlog Debt</strong>: Record S-02 §3 file-size exceptions for <code>InfinispanIdentityProviderStorageProvider.java</code> and <code>OrganizationCacheTest.java</code> as technical debt per R2.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 4 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 4</p>
+<p>I checked these claims against the code and they hold: the SPI default <code>getForLogin</code> already requires <code>BROKER_PUBLIC=true</code> for every organization-linked result (<code>server-spi/.../IdentityProviderStorageProvider.java:180</code>). That means applying the full <code>getLoginPredicate()</code> after reload (R1) cannot drop a provider the uncached path would have returned. The three unfiltered return points are at <code>InfinispanIdentityProviderStorageProvider.java:218</code>, <code>:249</code> and <code>:254</code>, matching the draft&#39;s cited lines. Deleting an organization reaches the cache provider&#39;s <code>update</code> through <code>JpaOrganizationProvider.java:141</code> → <code>:371</code>. That call clears <code>organizationId</code> and <code>BROKER_PUBLIC</code>, so <code>registerIDPLoginInvalidationOnUpdate</code> (<code>:403</code>) invalidates the cache when the original provider was login-eligible. The cleanup lines 303, 381 and 425 all register <code>get(&quot;alias&quot;)</code> (grep confirmed). File lengths are 447 and 536 lines, as stated.</p>
+<ol><li><strong>Draft v2 adds a rule that R1 does not contain.</strong> The draft puts &quot;UI beans MUST NOT filter storage results&quot; inside its restatement of R1 (Key Assumptions), adds &quot;Callers must not defensively filter disabled providers&quot; (Invariants), and reads 03 §5 as banning &quot;defensive UI workaround&quot; comments. The binding R1 text only constrains what <code>getForLogin</code> returns; it says nothing about callers. If this were built as written, it would require removing the bean re-checks at <code>OrganizationAwareIdentityProviderBean.java:75</code> and <code>:80</code>. Worse, the bean&#39;s <code>organization.getIdentityProviders()</code> path at <code>:66-68</code> never calls <code>getForLogin</code>, so its <code>isEnabled</code>/<code>BROKER_PUBLIC</code> filter is the only guard that path has. A &quot;callers must not filter&quot; invariant would remove it. <strong>Change:</strong> delete those three statements. State instead that once R1 is in, the re-checks at <code>:75</code>/<code>:80</code> are redundant but harmless (optional to remove), and that <code>:66-68</code> must keep its filter.</li><li><strong>The PRD describes required work as if it were already in the diff.</strong> The Risks section says &quot;Mitigation: Per R1, <code>getForLogin</code> applies <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload&quot;. The code at <code>InfinispanIdentityProviderStorageProvider.java:218</code>, <code>:249</code> and <code>:254</code> returns the streams without that filter. The Traceability table names <code>testDisabledOrgProviderOmittedWithoutBean</code>, <code>testInvalidationOnEligibleCreateRemoveUpdate</code> and <code>testFederatedIdentityWithDisabledOrgs</code>. Grepping <code>testsuite/</code> finds none of the three. &quot;Unverified Claims: N/A&quot; is therefore wrong as well. <strong>Change:</strong> reword the R1 filter as a MUST to be added in this PR, mark each Traceability test as &quot;to be added&quot;, and list the two missing items under Unverified Claims until they exist.</li><li><strong>The North Star metric has no measurement.</strong> &quot;0 delegate database list queries executed on cache hits&quot; is not checked anywhere in the Test Plan. The <code>RunOnServer</code> checks only assert that an <code>IdentityProviderListQuery</code> exists and how many IDs it holds. They cannot tell a cache hit from the <code>cached == null</code> branch (<code>InfinispanIdentityProviderStorageProvider.java:233-240</code>), which queries the delegate again and also leaves an entry behind. Ruling 6 applies. <strong>Change:</strong> restate the metric so a test can check it. For example: on a second <code>getForLogin(mode, orgId)</code> call with the same arguments, the cached <code>IdentityProviderListQuery</code> has the same <code>getRevision()</code> (<code>AbstractRevisioned.java:28</code>) and the same ID set. Otherwise drop the metric.</li><li><strong>The FR-4 test cannot run where the draft puts it.</strong> FR-4 needs a realm with organizations disabled. <code>OrganizationCacheTest</code> extends <code>AbstractOrganizationTest</code>, which turns organizations on (<code>AbstractOrganizationTest.java:98</code>). A test of the federated-identity bean would also need a login flow with a linked identity. <strong>Change:</strong> pin the predicate change from Ruling 3 with a unit test in <code>server-spi/src/test/java/org/keycloak/models/</code>; that directory exists (<code>OtpPolicyTest.java</code>). The test checks <code>getLoginPredicate()</code> on three models: org-linked without <code>BROKER_PUBLIC</code> → false, org-linked with <code>BROKER_PUBLIC=true</code> → true, no organization → true. If an end-to-end check is also wanted, it must go in a test class whose realm has organizations disabled. Update the Traceability table to match.</li></ol>
+<p>Notes (not objections):</p>
+<ul><li>The claims &quot;Reliability: … ensuring consistency during concurrent cluster invalidations&quot; and &quot;Security: private organization IdPs protected against unauthorized discovery&quot; have no test in the plan. Either remove them or tie them to the alias assertions required by Ruling 5.</li><li>How the &quot;0 leaked IdP records&quot; guardrail is measured should be stated, e.g. after cleanup, <code>testRealm().identityProviders().findAll()</code> contains none of the <code>idp-alias-*</code> aliases.</li></ul>
+<p>Not checked:</p>
+<ul><li>I compiled nothing and ran no tests (Maven, Arquillian, linters); this checkout is read-only and the session was in plan mode.</li><li>I did not review the cross-node behaviour of the <code>IdentityProviderListQuery</code> / <code>RealmCacheManager</code> revision logic.</li><li>I did not trace every other caller of <code>getLoginPredicate()</code> outside <code>services/</code>.</li><li>I did not check git history beyond the two commits.</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115184017-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (4): model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java, server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java, services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java, testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java</p>
+<pre><code class="lang-diff">diff --git a/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java b/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java
+index 0c838472..cd08a759 100644
+--- a/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java
++++ b/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java
+@@ -18,6 +18,7 @@ package org.keycloak.models.cache.infinispan.idp;
+ 
+ import java.util.HashSet;
+ import java.util.Map;
++import java.util.Objects;
+ import java.util.Optional;
+ import java.util.Set;
+ import java.util.stream.Collectors;
+@@ -36,11 +37,14 @@ import org.keycloak.models.cache.infinispan.RealmCacheManager;
+ import org.keycloak.models.cache.infinispan.RealmCacheSession;
+ import org.keycloak.organization.OrganizationProvider;
+ 
++import static org.keycloak.models.IdentityProviderStorageProvider.LoginFilter.getLoginPredicate;
++
+ public class InfinispanIdentityProviderStorageProvider implements IdentityProviderStorageProvider {
+ 
+     private static final String IDP_COUNT_KEY_SUFFIX = &quot;.idp.count&quot;;
+     private static final String IDP_ALIAS_KEY_SUFFIX = &quot;.idp.alias&quot;;
+     private static final String IDP_ORG_ID_KEY_SUFFIX = &quot;.idp.orgId&quot;;
++    private static final String IDP_LOGIN_SUFFIX = &quot;.idp.login&quot;;
+ 
+     private final KeycloakSession session;
+     private final IdentityProviderStorageProvider idpDelegate;
+@@ -70,9 +74,14 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+         return realm.getId() + &quot;.&quot; + orgId + IDP_ORG_ID_KEY_SUFFIX;
+     }
+ 
++    public static String cacheKeyForLogin(RealmModel realm, FetchMode fetchMode) {
++        return realm.getId() + IDP_LOGIN_SUFFIX + &quot;.&quot; + fetchMode;
++    }
++
+     @Override
+     public IdentityProviderModel create(IdentityProviderModel model) {
+         registerCountInvalidation();
++        registerIDPLoginInvalidation(model);
+         return idpDelegate.create(model);
+     }
+ 
+@@ -81,15 +90,17 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+         // for cases the alias is being updated, it is needed to lookup the idp by id to obtain the original alias
+         IdentityProviderModel idpById = getById(model.getInternalId());
+         registerIDPInvalidation(idpById);
++        registerIDPLoginInvalidationOnUpdate(idpById, model);
+         idpDelegate.update(model);
+     }
+ 
+     @Override
+     public boolean remove(String alias) {
+         String cacheKey = cacheKeyIdpAlias(getRealm(), alias);
++        IdentityProviderModel storedIdp = idpDelegate.getByAlias(alias);
+         if (isInvalid(cacheKey)) {
+             //lookup idp by alias in cache to be able to invalidate its internalId
+-            registerIDPInvalidation(idpDelegate.getByAlias(alias));
++            registerIDPInvalidation(storedIdp);
+         } else {
+             CachedIdentityProvider cached = realmCache.getCache().get(cacheKey, CachedIdentityProvider.class);
+             if (cached != null) {
+@@ -97,6 +108,7 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+             }
+         }
+         registerCountInvalidation();
++        registerIDPLoginInvalidation(storedIdp);
+         return idpDelegate.remove(alias);
+     }
+ 
+@@ -198,6 +210,50 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+         return identityProviders.stream();
+     }
+ 
++    @Override
++    public Stream&lt;IdentityProviderModel&gt; getForLogin(FetchMode mode, String organizationId) {
++        String cacheKey = cacheKeyForLogin(getRealm(), mode);
++
++        if (isInvalid(cacheKey)) {
++            return idpDelegate.getForLogin(mode, organizationId).map(this::createOrganizationAwareIdentityProviderModel);
++        }
++
++        RealmCacheManager cache = realmCache.getCache();
++        IdentityProviderListQuery query = cache.get(cacheKey, IdentityProviderListQuery.class);
++        String searchKey = organizationId != null ? organizationId : &quot;&quot;;
++        Set&lt;String&gt; cached;
++
++        if (query == null) {
++            // not cached yet
++            Long loaded = cache.getCurrentRevision(cacheKey);
++            cached = idpDelegate.getForLogin(mode, organizationId).map(IdentityProviderModel::getInternalId).collect(Collectors.toSet());
++            query = new IdentityProviderListQuery(loaded, cacheKey, getRealm(), searchKey, cached);
++            cache.addRevisioned(query, startupRevision);
++        } else {
++            cached = query.getIDPs(searchKey);
++            if (cached == null) {
++                // there is a cache entry, but the current search is not yet cached
++                cache.invalidateObject(cacheKey);
++                Long loaded = cache.getCurrentRevision(cacheKey);
++                cached = idpDelegate.getForLogin(mode, organizationId).map(IdentityProviderModel::getInternalId).collect(Collectors.toSet());
++                query = new IdentityProviderListQuery(loaded, cacheKey, getRealm(), searchKey, cached, query);
++                cache.addRevisioned(query, cache.getCurrentCounter());
++            }
++        }
++
++        Set&lt;IdentityProviderModel&gt; identityProviders = new HashSet&lt;&gt;();
++        for (String id : cached) {
++            IdentityProviderModel idp = session.identityProviders().getById(id);
++            if (idp == null) {
++                realmCache.registerInvalidation(cacheKey);
++                return idpDelegate.getForLogin(mode, organizationId).map(this::createOrganizationAwareIdentityProviderModel);
++            }
++            identityProviders.add(idp);
++        }
++
++        return identityProviders.stream();
++    }
++
+     @Override
+     public Stream&lt;String&gt; getByFlow(String flowId, String search, Integer first, Integer max) {
+         return idpDelegate.getByFlow(flowId, search, first, max);
+@@ -323,6 +379,44 @@ public class InfinispanIdentityProviderStorageProvider implements IdentityProvid
+         realmCache.registerInvalidation(cacheKeyIdpMapperAliasName(getRealm(), mapper.getIdentityProviderAlias(), mapper.getName()));
+     }
+ 
++    private void registerIDPLoginInvalidation(IdentityProviderModel idp) {
++        // only invalidate login caches if the IDP qualifies as a login IDP.
++        if (getLoginPredicate().test(idp)) {
++            for (FetchMode mode : FetchMode.values()) {
++                realmCache.registerInvalidation(cacheKeyForLogin(getRealm(), mode));
++            }
++        }
++    }
++
++    /**
++     * Registers invalidations for the caches that hold the IDPs available for login when an IDP is updated. The caches
++     * are &lt;strong&gt;NOT&lt;/strong&gt; invalidated if:
++     * &lt;ul&gt;
++     *     &lt;li&gt;IDP is currently NOT a login IDP, and the update hasn&#39;t changed that (i.e. it continues to be unavailable for login);&lt;/li&gt;
++     *     &lt;li&gt;IDP is currently a login IDP, and the update hasn&#39;t changed that. This includes the organization link not being updated as well&lt;/li&gt;
++     * &lt;/ul&gt;
++     * In all other scenarios, the caches must be invalidated.
++     *
++     * @param original the identity provider&#39;s current model
++     * @param updated the identity provider&#39;s updated model
++     */
++    private void registerIDPLoginInvalidationOnUpdate(IdentityProviderModel original, IdentityProviderModel updated) {
++        // IDP isn&#39;t currently available for login and update preserves that - no need to invalidate.
++        if (!getLoginPredicate().test(original) &amp;&amp; !getLoginPredicate().test(updated)) {
++            return;
++        }
++        // IDP is currently available for login and update preserves that, including organization link - no need to invalidate.
++        if (getLoginPredicate().test(original) &amp;&amp; getLoginPredicate().test(updated)
++                &amp;&amp; Objects.equals(original.getOrganizationId(), updated.getOrganizationId())) {
++            return;
++        }
++
++        // all other scenarios should invalidate the login caches.
++        for (FetchMode mode : FetchMode.values()) {
++            realmCache.registerInvalidation(cacheKeyForLogin(getRealm(), mode));
++        }
++    }
++
+     private RealmModel getRealm() {
+         RealmModel realm = session.getContext().getRealm();
+         if (realm == null) {
+diff --git a/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java b/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java
+index 38e9b538..52a35973 100644
+--- a/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java
++++ b/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java
+@@ -251,6 +251,7 @@ public interface IdentityProviderStorageProvider extends Provider {
+ 
+         public static Predicate&lt;IdentityProviderModel&gt; getLoginPredicate() {
+             return ((Predicate&lt;IdentityProviderModel&gt;) Objects::nonNull)
++                    .and(idp -&gt; idp.getOrganizationId() == null || Boolean.parseBoolean(idp.getConfig().get(OrganizationModel.BROKER_PUBLIC)))
+                     .and(Stream.of(values()).map(LoginFilter::getFilter).reduce(Predicate::and).get());
+         }
+     }
+diff --git a/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java b/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java
+index fab02381..bf67dff1 100644
+--- a/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java
++++ b/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java
+@@ -72,12 +72,12 @@ public class OrganizationAwareIdentityProviderBean extends IdentityProviderBean
+             }
+             // we don&#39;t have a specific organization - fetch public enabled IDPs linked to any org.
+             return session.identityProviders().getForLogin(ORG_ONLY, null)
+-                    .filter(idp -&gt; !Objects.equals(existingIDP, idp.getAlias()))
++                    .filter(idp -&gt; idp.isEnabled() &amp;&amp; !Objects.equals(existingIDP, idp.getAlias())) // re-check isEnabled as idp might have been wrapped.
+                     .map(idp -&gt; createIdentityProvider(this.realm, this.baseURI, idp))
+                     .sorted(IDP_COMPARATOR_INSTANCE).toList();
+         }
+         return session.identityProviders().getForLogin(ALL, this.organization != null ? this.organization.getId() : null)
+-                .filter(idp -&gt; !Objects.equals(existingIDP, idp.getAlias()))
++                .filter(idp -&gt; idp.isEnabled() &amp;&amp; !Objects.equals(existingIDP, idp.getAlias())) // re-check isEnabled as idp might have been wrapped.
+                 .map(idp -&gt; createIdentityProvider(this.realm, this.baseURI, idp))
+                 .sorted(IDP_COMPARATOR_INSTANCE).toList();
+     }
+diff --git a/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java b/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java
+index 45e53aa1..42ac6524 100755
+--- a/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java
++++ b/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java
+@@ -20,6 +20,7 @@ package org.keycloak.testsuite.organization.cache;
+ import static org.junit.Assert.assertEquals;
+ import static org.junit.Assert.assertNotNull;
+ import static org.junit.Assert.assertNull;
++import static org.keycloak.models.cache.infinispan.idp.InfinispanIdentityProviderStorageProvider.cacheKeyForLogin;
+ import static org.keycloak.models.cache.infinispan.idp.InfinispanIdentityProviderStorageProvider.cacheKeyOrgId;
+ import static org.keycloak.models.cache.infinispan.organization.InfinispanOrganizationProvider.cacheKeyOrgMemberCount;
+ 
+@@ -32,6 +33,7 @@ import org.junit.Before;
+ import org.junit.Test;
+ import org.keycloak.common.Profile.Feature;
+ import org.keycloak.models.IdentityProviderStorageProvider;
++import org.keycloak.models.IdentityProviderStorageProvider.FetchMode;
+ import org.keycloak.models.OrganizationDomainModel;
+ import org.keycloak.models.OrganizationModel;
+ import org.keycloak.models.RealmModel;
+@@ -363,4 +365,172 @@ public class OrganizationCacheTest extends AbstractOrganizationTest {
+             assertNull(identityProviderListQuery);
+         });
+     }
++
++    @Test
++    public void testCacheIDPForLogin() {
++        // create 20 providers, and associate 10 of them with an organization.
++        for (int i = 0; i &lt; 20; i++) {
++            IdentityProviderRepresentation idpRep = new IdentityProviderRepresentation();
++            idpRep.setAlias(&quot;idp-alias-&quot; + i);
++            idpRep.setEnabled((i % 2) == 0); // half of the IDPs will be disabled and won&#39;t qualify for login.
++            idpRep.setDisplayName(&quot;Broker &quot; + i);
++            idpRep.setProviderId(&quot;keycloak-oidc&quot;);
++            if (i &gt;= 10)
++                idpRep.getConfig().put(OrganizationModel.BROKER_PUBLIC, Boolean.TRUE.toString());
++            testRealm().identityProviders().create(idpRep).close();
++            getCleanup().addCleanup(testRealm().identityProviders().get(&quot;alias&quot;)::remove);
++        }
++
++        String orgaId = testRealm().organizations().getAll().get(0).getId();
++        for (int i = 10; i &lt; 20; i++) {
++            testRealm().organizations().get(orgaId).identityProviders().addIdentityProvider(&quot;idp-alias-&quot; + i);
++        }
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches for login don&#39;t exist yet
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNull(identityProviderListQuery);
++            }
++
++            // perform some login IDP searches and ensure they are cached.
++            session.identityProviders().getForLogin(FetchMode.REALM_ONLY, null);
++            IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.REALM_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(5, identityProviderListQuery.getIDPs(&quot;&quot;).size());
++
++            session.identityProviders().getForLogin(FetchMode.ORG_ONLY, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ORG_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(5, identityProviderListQuery.getIDPs(orgaId).size());
++
++            session.identityProviders().getForLogin(FetchMode.ALL, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ALL), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(10, identityProviderListQuery.getIDPs(orgaId).size());
++        });
++
++        // 1- add/remove IDPs that are not available for login - none of these operations should invalidate the login caches.
++        IdentityProviderRepresentation idpRep = new IdentityProviderRepresentation();
++        idpRep.setAlias(&quot;idp-alias-&quot; + 20);
++        idpRep.setEnabled(true);
++        idpRep.setHideOnLogin(true); // this will make the new IDP not available for login.
++        idpRep.setDisplayName(&quot;Broker &quot; + 20);
++        idpRep.setProviderId(&quot;keycloak-oidc&quot;);
++        testRealm().identityProviders().create(idpRep).close();
++        getCleanup().addCleanup(testRealm().identityProviders().get(&quot;alias&quot;)::remove);
++
++        // remove one IDP that was not available for login.
++        testRealm().identityProviders().get(&quot;idp-alias-1&quot;).remove();
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches for login are still there.
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNotNull(identityProviderListQuery);
++            }
++        });
++
++        // 2- update a couple of idps (one not available for login, one available), but don&#39;t change their login-availability status
++        // none of these operations should invalidate the login caches.
++        idpRep = testRealm().identityProviders().get(&quot;idp-alias-20&quot;).toRepresentation();
++        idpRep.getConfig().put(&quot;somekey&quot;, &quot;somevalue&quot;);
++        idpRep.setTrustEmail(true);
++        testRealm().identityProviders().get(&quot;idp-alias-20&quot;).update(idpRep); // should still be unavailable for login
++
++        idpRep = testRealm().identityProviders().get(&quot;idp-alias-0&quot;).toRepresentation();
++        idpRep.getConfig().put(&quot;somekey&quot;, &quot;somevalue&quot;);
++        idpRep.setTrustEmail(true);
++        testRealm().identityProviders().get(&quot;idp-alias-0&quot;).update(idpRep); // should still be available for login
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches for login are still there.
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNotNull(identityProviderListQuery);
++            }
++        });
++
++        // 3- update an IDP, changing the availability for login - this should invalidate the caches.
++        idpRep = testRealm().identityProviders().get(&quot;idp-alias-20&quot;).toRepresentation();
++        idpRep.setHideOnLogin(false);
++        testRealm().identityProviders().get(&quot;idp-alias-20&quot;).update(idpRep);
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches have been cleared.
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNull(identityProviderListQuery);
++            }
++
++            // re-do searches to populate the caches again and check the updated results.
++            session.identityProviders().getForLogin(FetchMode.REALM_ONLY, null);
++            IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.REALM_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(6, identityProviderListQuery.getIDPs(&quot;&quot;).size());
++
++            session.identityProviders().getForLogin(FetchMode.ORG_ONLY, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ORG_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(5, identityProviderListQuery.getIDPs(orgaId).size());
++
++            session.identityProviders().getForLogin(FetchMode.ALL, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ALL), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(11, identityProviderListQuery.getIDPs(orgaId).size());
++
++        });
++
++        // 4- finally, change one of the realm-level login IDPs, linking it to an org - although it still qualifies for login, it is now
++        // linked to an org, which should invalidate all login caches.
++        idpRep = testRealm().identityProviders().get(&quot;idp-alias-20&quot;).toRepresentation();
++        idpRep.getConfig().put(OrganizationModel.BROKER_PUBLIC, Boolean.TRUE.toString());
++        testRealm().identityProviders().get(&quot;idp-alias-20&quot;).update(idpRep);
++        testRealm().organizations().get(orgaId).identityProviders().addIdentityProvider(&quot;idp-alias-20&quot;);
++
++        getTestingClient().server(TEST_REALM_NAME).run((RunOnServer) session -&gt; {
++            RealmModel realm = session.getContext().getRealm();
++            RealmCacheSession realmCache = (RealmCacheSession) session.getProvider(CacheRealmProvider.class);
++
++            // check all caches have been cleared.
++            for (FetchMode fetchMode : IdentityProviderStorageProvider.FetchMode.values()) {
++                String cachedKey = cacheKeyForLogin(realm, fetchMode);
++                IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cachedKey, IdentityProviderListQuery.class);
++                assertNull(identityProviderListQuery);
++            }
++
++            // re-do searches to populate the caches again and check the updated results.
++            session.identityProviders().getForLogin(FetchMode.REALM_ONLY, null);
++            IdentityProviderListQuery identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.REALM_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(5, identityProviderListQuery.getIDPs(&quot;&quot;).size());
++
++            session.identityProviders().getForLogin(FetchMode.ORG_ONLY, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ORG_ONLY), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(6, identityProviderListQuery.getIDPs(orgaId).size());
++
++            session.identityProviders().getForLogin(FetchMode.ALL, orgaId);
++            identityProviderListQuery = realmCache.getCache().get(cacheKeyForLogin(realm, FetchMode.ALL), IdentityProviderListQuery.class);
++            assertNotNull(identityProviderListQuery);
++            assertEquals(11, identityProviderListQuery.getIDPs(orgaId).size());
++
++        });
++    }
+ }</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 4</p>
+<p>I checked these claims against the code and they hold: the SPI default <code>getForLogin</code> already requires <code>BROKER_PUBLIC=true</code> for every organization-linked result (<code>server-spi/.../IdentityProviderStorageProvider.java:180</code>). That means applying the full <code>getLoginPredicate()</code> after reload (R1) cannot drop a provider the uncached path would have returned. The three unfiltered return points are at <code>InfinispanIdentityProviderStorageProvider.java:218</code>, <code>:249</code> and <code>:254</code>, matching the draft&#39;s cited lines. Deleting an organization reaches the cache provider&#39;s <code>update</code> through <code>JpaOrganizationProvider.java:141</code> → <code>:371</code>. That call clears <code>organizationId</code> and <code>BROKER_PUBLIC</code>, so <code>registerIDPLoginInvalidationOnUpdate</code> (<code>:403</code>) invalidates the cache when the original provider was login-eligible. The cleanup lines 303, 381 and 425 all register <code>get(&quot;alias&quot;)</code> (grep confirmed). File lengths are 447 and 536 lines, as stated.</p>
+<ol><li><strong>Draft v2 adds a rule that R1 does not contain.</strong> The draft puts &quot;UI beans MUST NOT filter storage results&quot; inside its restatement of R1 (Key Assumptions), adds &quot;Callers must not defensively filter disabled providers&quot; (Invariants), and reads 03 §5 as banning &quot;defensive UI workaround&quot; comments. The binding R1 text only constrains what <code>getForLogin</code> returns; it says nothing about callers. If this were built as written, it would require removing the bean re-checks at <code>OrganizationAwareIdentityProviderBean.java:75</code> and <code>:80</code>. Worse, the bean&#39;s <code>organization.getIdentityProviders()</code> path at <code>:66-68</code> never calls <code>getForLogin</code>, so its <code>isEnabled</code>/<code>BROKER_PUBLIC</code> filter is the only guard that path has. A &quot;callers must not filter&quot; invariant would remove it. <strong>Change:</strong> delete those three statements. State instead that once R1 is in, the re-checks at <code>:75</code>/<code>:80</code> are redundant but harmless (optional to remove), and that <code>:66-68</code> must keep its filter.</li><li><strong>The PRD describes required work as if it were already in the diff.</strong> The Risks section says &quot;Mitigation: Per R1, <code>getForLogin</code> applies <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload&quot;. The code at <code>InfinispanIdentityProviderStorageProvider.java:218</code>, <code>:249</code> and <code>:254</code> returns the streams without that filter. The Traceability table names <code>testDisabledOrgProviderOmittedWithoutBean</code>, <code>testInvalidationOnEligibleCreateRemoveUpdate</code> and <code>testFederatedIdentityWithDisabledOrgs</code>. Grepping <code>testsuite/</code> finds none of the three. &quot;Unverified Claims: N/A&quot; is therefore wrong as well. <strong>Change:</strong> reword the R1 filter as a MUST to be added in this PR, mark each Traceability test as &quot;to be added&quot;, and list the two missing items under Unverified Claims until they exist.</li><li><strong>The North Star metric has no measurement.</strong> &quot;0 delegate database list queries executed on cache hits&quot; is not checked anywhere in the Test Plan. The <code>RunOnServer</code> checks only assert that an <code>IdentityProviderListQuery</code> exists and how many IDs it holds. They cannot tell a cache hit from the <code>cached == null</code> branch (<code>InfinispanIdentityProviderStorageProvider.java:233-240</code>), which queries the delegate again and also leaves an entry behind. Ruling 6 applies. <strong>Change:</strong> restate the metric so a test can check it. For example: on a second <code>getForLogin(mode, orgId)</code> call with the same arguments, the cached <code>IdentityProviderListQuery</code> has the same <code>getRevision()</code> (<code>AbstractRevisioned.java:28</code>) and the same ID set. Otherwise drop the metric.</li><li><strong>The FR-4 test cannot run where the draft puts it.</strong> FR-4 needs a realm with organizations disabled. <code>OrganizationCacheTest</code> extends <code>AbstractOrganizationTest</code>, which turns organizations on (<code>AbstractOrganizationTest.java:98</code>). A test of the federated-identity bean would also need a login flow with a linked identity. <strong>Change:</strong> pin the predicate change from Ruling 3 with a unit test in <code>server-spi/src/test/java/org/keycloak/models/</code>; that directory exists (<code>OtpPolicyTest.java</code>). The test checks <code>getLoginPredicate()</code> on three models: org-linked without <code>BROKER_PUBLIC</code> → false, org-linked with <code>BROKER_PUBLIC=true</code> → true, no organization → true. If an end-to-end check is also wanted, it must go in a test class whose realm has organizations disabled. Update the Traceability table to match.</li></ol>
+<p>Notes (not objections):</p>
+<ul><li>The claims &quot;Reliability: … ensuring consistency during concurrent cluster invalidations&quot; and &quot;Security: private organization IdPs protected against unauthorized discovery&quot; have no test in the plan. Either remove them or tie them to the alias assertions required by Ruling 5.</li><li>How the &quot;0 leaked IdP records&quot; guardrail is measured should be stated, e.g. after cleanup, <code>testRealm().identityProviders().findAll()</code> contains none of the <code>idp-alias-*</code> aliases.</li></ul>
+<p>Not checked:</p>
+<ul><li>I compiled nothing and ran no tests (Maven, Arquillian, linters); this checkout is read-only and the session was in plan mode.</li><li>I did not review the cross-node behaviour of the <code>IdentityProviderListQuery</code> / <code>RealmCacheManager</code> revision logic.</li><li>I did not trace every other caller of <code>getLoginPredicate()</code> outside <code>services/</code>.</li><li>I did not check git history beyond the two commits.</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Un-cached login page renders execute repeated relational database queries via <code>session.identityProviders().getForLogin(...)</code> ([IdentityProviderBean.java#L238](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/forms/login/freemarker/model/IdentityProviderBean.java#L238), [OrganizationAwareIdentityProviderBean.java#L58-L82](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java#L58-L82)), generating unnecessary database contention for static identity provider configurations.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>:<ul><li>Infinispan second-level caching for <code>IdentityProviderStorageProvider.getForLogin(FetchMode, String)</code> using revisioned <code>IdentityProviderListQuery</code> entries ([InfinispanIdentityProviderStorageProvider.java#L214-L255](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L214-L255)).</li><li>Targeted invalidation on IdP creation, update, and removal ([InfinispanIdentityProviderStorageProvider.java#L84,93,111](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L84)).</li><li>Correcting test cleanup leaks and expanding invalidation test coverage in [OrganizationCacheTest.java#L369-L535](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java#L369-L535).</li></ul></li><li><strong>Explicitly Out of Scope</strong>: Caching non-login queries (<code>getAllStream</code>, <code>getByFlow</code>), schema alterations, and third-party caching dependencies.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>JTBD 1 (Authentication Rendering)</strong>: When an unauthenticated user loads a login screen, the system resolves eligible IdPs from the Infinispan cache without querying the database for the query list.</li><li><strong>JTBD 2 (Administrative Updates)</strong>: When an administrator modifies an IdP or its organization binding, subsequent login queries reflect the change without manual cache eviction.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 0 delegate database list queries executed on cache hits in automated integration tests.</li><li><strong>Guardrail Metrics</strong>: 0 leaked IdP records in testsuite; 0 disabled or stale IdPs served by <code>getForLogin</code> across <code>REALM_ONLY</code>, <code>ORG_ONLY</code>, and <code>ALL</code> modes.</li><li><strong>Instrumentation</strong>: Measured via Arquillian RunOnServer cache assertions on <code>IdentityProviderListQuery</code> and direct <code>getForLogin</code> return checks.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Leaking Disabled Providers</strong>: JPA only checks the IdP table <code>ENABLED</code> column ([JpaIdentityProviderStorageProvider.java#L234](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/jpa/src/main/java/org/keycloak/models/jpa/JpaIdentityProviderStorageProvider.java#L234)), missing disabled organizations. <em>Mitigation</em>: Per R1, <code>InfinispanIdentityProviderStorageProvider.getForLogin</code> applies <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload.</li><li><strong>Dependency &amp; Vendor Risk</strong>: N/A: No external libraries or third-party vendors introduced.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>R1 (Binding)</strong>: <code>IdentityProviderStorageProvider.getForLogin</code> MUST yield only models satisfying <code>LoginFilter.getLoginPredicate()</code> and <code>isEnabled()</code> after organization-aware wrapping and after reload by ID. UI beans MUST NOT filter storage results.</li><li><strong>R2 (Binding)</strong>: Files exceeding 250 lines require a top comment; missing comments are logged as God-File backlog debt and do not block merge.</li><li><strong>Assumption 1</strong>: The new clause in <code>LoginFilter.getLoginPredicate()</code> is intentional for federated identities in realms with disabled organizations and must be pinned with a test.</li></ul>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>7a0253a50048f6159c8e645209944346c190c173</code></li><li><strong>Head Commit</strong>: <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code></li><li><strong>Modified Components</strong>:<ul><li>[InfinispanIdentityProviderStorageProvider.java](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java)</li><li>[IdentityProviderStorageProvider.java](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java)</li><li>[OrganizationAwareIdentityProviderBean.java](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java)</li><li>[OrganizationCacheTest.java](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java)</li></ul></li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1</strong>: On cache hit, <code>getForLogin</code> MUST resolve cached provider IDs via <code>session.identityProviders().getById(id)</code> without querying the delegate list.<ul><li><em>Given</em> a realm with populated <code>IdentityProviderListQuery</code>, <em>When</em> <code>getForLogin(mode, orgId)</code> is called, <em>Then</em> IDs MUST be read from cache and resolved via <code>getById</code>.</li></ul></li><li><strong>FR-2</strong>: Storage provider <code>getForLogin</code> MUST filter all returned models using <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload.<ul><li><em>Given</em> an IdP of a disabled organization, <em>When</em> <code>getForLogin</code> is called with no UI bean present, <em>Then</em> the provider MUST be omitted from the stream (R1, S-01 §2.3, S-02 §1.1).</li></ul></li><li><strong>FR-3</strong>: Invalidation MUST trigger when an IdP login availability or organization association changes.<ul><li><em>Given</em> a cached login query, <em>When</em> an IdP is created, removed, or updated altering login eligibility, <em>Then</em> <code>cacheKeyForLogin</code> across all <code>FetchMode</code>s MUST be invalidated ([InfinispanIdentityProviderStorageProvider.java#L382-L418](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java#L382-L418)).</li></ul></li><li><strong>FR-4</strong>: Federated identity predicate MUST enforce <code>BROKER_PUBLIC</code> on organization-linked IdPs when organizations are disabled.<ul><li><em>Given</em> a realm with organizations disabled, <em>When</em> <code>IdentityProviderBean.getFederatedIdentityProviders</code> evaluates linked IdPs, <em>Then</em> providers with <code>organizationId != null</code> and <code>BROKER_PUBLIC != true</code> MUST be excluded ([IdentityProviderStorageProvider.java#L254](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java#L254), [IdentityProviderBean.java#L213,226](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/services/src/main/java/org/keycloak/forms/login/freemarker/model/IdentityProviderBean.java#L213)).</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>NFR-1 (Correctness &amp; Isolation)</strong>: <code>getForLogin</code> MUST yield deterministic results and prevent cross-realm key leakage.</li><li><strong>NFR-2 (Compatibility)</strong>: <code>IdentityProviderStorageProvider</code> default methods MUST preserve binary and source compatibility.</li><li><strong>NFR-3 (Security &amp; Privacy)</strong>: N/A: Only realm-scoped entity ID strings are stored; no credentials or PII.</li><li><strong>NFR-4 (Accessibility &amp; i18n)</strong>: N/A: Backend caching logic with no user-facing UI or localized strings.</li><li><strong>NFR-5 (Cost Envelope)</strong>: N/A: Operates within existing JVM heap and Infinispan memory allocation.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li>Storage SPI encapsulation: Callers must not defensively filter disabled providers leaked by storage (S-01 §2.3, S-02 §1.1).</li><li>Invalidation registration must participate in transaction lifecycle via <code>RealmCacheSession.registerInvalidation</code>.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00-manifest.md</strong>: Applied modular standards S-01, S-02, S-03.</li><li><strong>01-architecture.md §2.3</strong>: <code>getForLogin</code> public contract must guarantee its invariants.</li><li><strong>02-coding-practices.md §1.1</strong>: UI beans handle presentation; domain state filtering belongs in the storage provider.</li><li><strong>02-coding-practices.md §3</strong>: <code>InfinispanIdentityProviderStorageProvider.java</code> (447 lines) and <code>OrganizationCacheTest.java</code> (536 lines) exceed 250 lines; recorded as backlog debt per R2.</li><li><strong>02-coding-practices.md §6</strong>: Test cleanup must explicitly remove created fixtures; literal <code>&#39;alias&#39;</code> references violate this standard.</li><li><strong>03-documentation.md §5</strong>: Code comments must document architectural intent rather than explain defensive UI workarounds.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: Private organization IdPs (<code>BROKER_PUBLIC=false</code>) are protected against unauthorized discovery.</li><li><strong>Reliability</strong>: Uses <code>AbstractRevisioned</code> cache entries ensuring consistency during concurrent cluster invalidations.</li><li><strong>Rollback</strong>: Reverting commit <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code> restores un-cached JPA behavior with 0 database schema changes.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Integration Tests (<code>OrganizationCacheTest.java</code>)</strong>:<ul><li><em>Cleanup Fix</em>: Update lines 381, 425, and 303 to remove actual created aliases ([OrganizationCacheTest.java#L381,425](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/testsuite/integration-arquillian/tests/base/src/test/java/org/keycloak/testsuite/organization/cache/OrganizationCacheTest.java#L381)).</li><li><em>Stream Assertions</em>: Assert exact returned aliases for <code>REALM_ONLY</code>, <code>ORG_ONLY</code>, and <code>ALL</code> modes.</li><li><em>Disabled Org Isolation</em>: Verify <code>getForLogin</code> without UI bean omits IdP when org is disabled, and includes it when re-enabled (Ruling 1).</li><li><em>Update Sequence</em>: Disable org, set <code>hideOnLogin=true</code>, re-enable org, verify <code>getForLogin</code> omits IdP (Ruling 2).</li><li><em>Eligible Invalidation</em>: Verify creating and removing login-eligible IdP invalidates login cache (Ruling 5).</li><li><em>Org Deletion</em>: Verify deleting an org unlinks IdPs and invalidates login cache ([JpaOrganizationProvider.java#L141,368-371](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.OMAEIV/h/projects/app-ba1aae5d/review-worktrees/1794768017460-19091/model/jpa/src/main/java/org/keycloak/organization/jpa/JpaOrganizationProvider.java#L141)).</li><li><em>Federated Predicate</em>: Verify federated identity evaluation in realm with organizations disabled (Ruling 3).</li></ul></li></ul>
+<h5>Traceability</h5>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Implementation Target</th><th>Verification Test</th></tr></thead><tbody><tr><td>FR-1 (Caching &amp; Resolution)</td><td><code>InfinispanIdentityProviderStorageProvider.java#L214-L255</code></td><td><code>OrganizationCacheTest#testCacheIDPForLogin</code> (presence checks)</td></tr><tr><td>FR-2 (Storage Filtering)</td><td><code>InfinispanIdentityProviderStorageProvider.java#L218,249,254</code></td><td><code>OrganizationCacheTest#testDisabledOrgProviderOmittedWithoutBean</code></td></tr><tr><td>FR-3 (Invalidation)</td><td><code>InfinispanIdentityProviderStorageProvider.java#L382-L418</code></td><td><code>OrganizationCacheTest#testInvalidationOnEligibleCreateRemoveUpdate</code></td></tr><tr><td>FR-4 (Federated Predicate)</td><td><code>IdentityProviderStorageProvider.java#L254</code></td><td><code>OrganizationCacheTest#testFederatedIdentityWithDisabledOrgs</code></td></tr></tbody></table></div>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Telemetry</strong>: Monitored via standard Infinispan realm cache container statistics.</li><li><strong>Alerts</strong>: N/A: No custom alerts introduced.</li><li><strong>Runbook</strong>: N/A: Standard realm cache clearing clears all cached queries.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Active by default with Infinispan realm cache.</li><li><strong>Flagging</strong>: Organization-specific wrapping is gated by <code>Profile.Feature.ORGANIZATION</code>.</li><li><strong>Rollback</strong>: Revert commit <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li>N/A: No new dependencies introduced.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li>N/A: All requirements and verifications cite active repository code paths.</li></ul>
+<h4>Executive Summary</h4>
+<h5>Summary Narrative</h5>
+<p>PR <code>df0739a636e66f34a7236ae14ce4209f6a200bcd</code> adds Infinispan second-level caching for <code>IdentityProviderStorageProvider.getForLogin(...)</code> across <code>REALM_ONLY</code>, <code>ORG_ONLY</code>, and <code>ALL</code> modes. Council deliberation established that while the caching pattern is sound, the storage provider fails to filter disabled organization providers, contains an invalidation gap for providers modified while an organization is disabled, leaks test fixtures via defective test cleanup, and lacks test coverage for eligible invalidation and returned streams.</p>
+<h5>Council Lead Recommendation</h5>
+<p><strong>Recommendation: HOLD FOR REQUIRED REMEDIATIONS</strong> The PR delivers valuable database query reduction for login screens, but requires the following targeted changes prior to sign-off:</p>
+<ol><li><strong>Enforce Storage Filtering</strong>: Filter all returned streams in <code>InfinispanIdentityProviderStorageProvider.getForLogin</code> using <code>LoginFilter.getLoginPredicate()</code> post-wrap and post-reload (R1).</li><li><strong>Fix Test Cleanup</strong>: Replace string literal <code>&#39;alias&#39;</code> with <code>idpRep.getAlias()</code> in <code>OrganizationCacheTest.java</code> lines 381, 425, and 303.</li><li><strong>Expand Test Coverage</strong>: Add test assertions for returned stream aliases, eligible IdP creation/deletion invalidations, organization deletion unlinking, and update sequences during disabled organization states.</li><li><strong>Track Backlog Debt</strong>: Record S-02 §3 file-size exceptions for <code>InfinispanIdentityProviderStorageProvider.java</code> and <code>OrganizationCacheTest.java</code> as technical debt per R2.</li></ol></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

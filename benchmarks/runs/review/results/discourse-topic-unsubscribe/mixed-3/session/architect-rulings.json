@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Must per-topic email unsubscription authenticate recipients via a secure single-use/time-limited token (preventing login barriers for logged-out users), and MUST state mutation require an explicit POST/confirmation to prevent email security scanners and link prefetchers from executing unintended mutations over HTTP GET?",
+    "ruling": "GET /t/:slug/:topicid/unsubscribe and GET /t/:topicid/unsubscribe MUST only render a confirmation page and MUST NOT write TopicUser; the write MUST be a CSRF-protected POST that sets notificationlevel to muted (0) solely through TopicUser.change for one subject — the session currentuser, or, with no session, the user bound by a purpose-scoped signed token (userid, topicid, exp ≤ 30 days from issue) verified with ActiveSupport::MessageVerifier or the app's existing signer before any write, else 403 and no write. The token MUST NOT be a session credential and is NOT required to be single-use. Compliance: a topicscontroller request spec shows GET leaves notificationlevel unchanged for anonymous and logged-in callers, POST with no session and no valid token returns 403 and writes nothing, POST with a valid token mutes only that userid on that topicid, and an expired or wrong-topic token returns 403. — RFC 9110 makes GET safe and OWASP ASVS treats a state-changing GET as CSRF because mail scanners prefetch links, so the mutation stays behind an explicit POST (outcome-wrapped guards, fail closed). A recipient-bound expiring token is the minimum logged-out auth; single-use storage is disproportionate for an idempotent mute (00 Manifest simplicity, proportionality)."
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "round": 6,
+  "expectedObjections": 2,
+  "rulingsCount": 2,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "Constitution §2, Constitution §3, and 02 Coding Practices §5 require the invalid-timezone guard to fail closed for every unusable stored zone: a non-string account.timezone (a Symbol, or a value whose conversion throws) escapes the RangeError-only catch as TypeError or Error, and the draft maps TypeError to a caller HTTP 400. FR-2 step 4 and FR-4 must reject typeof timeZone !== 'string' and any error thrown while constructing the formatter as InvalidAccountTimeZoneError, and Test 11 must cover timezone: Symbol('x')."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "Constitution §5 requires an automated test for the FR-2 rule that time-zone validation runs before the days === 0 return, and Test 10 never asserts that order. A call with { id: 'a1', timezone: '+23:00' }, days = 0, and now = Date.UTC(2026, 0, 5, 12) must reject with InvalidAccountTimeZoneError, so a premature [] cannot pass the suite (Constitution §2, Constitution §4)."
+    }
+  ],
+  "summary": "Time-zone validation must fail closed as InvalidAccountTimeZoneError for every unusable stored value, including non-strings, and the days === 0 path must prove that check runs before the empty return."
+}

@@ -1,0 +1,8 @@
+{
+  "status": "STALLED",
+  "updatedAt": "2026-11-15T03:14:52.333Z",
+  "details": {
+    "reason": "No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.",
+    "partialReport": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.8kXpno/h/projects/app-184b6517/sessions/20261115025719-review-pr/stalled-draft-and-objections.md"
+  }
+}

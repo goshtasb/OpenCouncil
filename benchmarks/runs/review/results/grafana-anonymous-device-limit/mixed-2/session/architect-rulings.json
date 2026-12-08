@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "When auth.anonymous.devicelimit is configured ( 0), must incoming requests lacking the X-Grafana-Device-Id header be rejected with 401/403 or permitted anonymously without counting?",
+    "ruling": "When cfg.AnonymousDeviceLimit  0, Anonymous.Authenticate MUST return (nil, ErrAnonymousDeviceUnidentified) if X-Grafana-Device-Id is absent or blank, MUST NOT insert or update any anondevice row, and the authn HTTP boundary MUST respond 401; when AnonymousDeviceLimit == 0, that same request MUST still receive an anonymous identity and MUST NOT be counted. Assert with TestAnonymousAuthenticateMissingDeviceHeader: limit  0 yields errors.Is(err, ErrAnonymousDeviceUnidentified), a nil identity, an unchanged CountDevices, and HTTP 401; limit == 0 yields a non-nil anonymous identity and a nil error. — Outcome-Wrapped Guards require a positive device cap to fail closed when the caller cannot be identified, because granting anonymous access without counting makes the cap unenforceable. The failure is unauthenticated and therefore HTTP 401 (RFC 9110); devicelimit 0 keeps the existing anonymous-identity path (least privilege, proportionality)."
+  }
+]

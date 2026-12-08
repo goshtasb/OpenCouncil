@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Is org.keycloak.common.crypto.CryptoProvider a public SPI with out-of-tree implementers? If so, what must the default order() be relative to AuthzClientCryptoProvider's 100?",
+    "ruling": "CryptoProvider is a public ServiceLoader SPI and out-of-tree implementers are in contract; order() MUST be default int order() { return 200; }, strictly above AuthzClientCryptoProvider's 100 and equal to DefaultCryptoProvider, WildFlyElytronProvider, and FIPS1402Provider, and detectProvider MUST throw IllegalStateException when more than one provider shares that highest order. — ServiceLoader.load in CryptoIntegration and the META-INF/services file make any classpath JAR an implementer, so a new method without a default breaks those binaries (SemVer). Default 200 ranks every undeclared provider above the partial client provider and, with the tie fail-fast, stops a silent FIPS or custom-provider demotion (fail closed)."
+  },
+  {
+    "id": 2,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "Under 02 Coding Practices §1.3, is a CryptoProvider that throws UnsupportedOperationException for 16 of 20 abstract methods acceptable in a testsuite-only artifact (pom.xml:18-19)?",
+    "ruling": "A CryptoProvider that throws UnsupportedOperationException from 16 of 20 interface methods is unacceptable under 02 Coding Practices §1.3, including when pom.xml:18-19 names a tests artifact; AuthzClientCryptoProvider MUST be removed from META-INF/services and MUST stop implementing CryptoProvider until every method it exposes honors the contract. — §1.3 requires every implementation to be substitutable for CryptoProvider, and this class is reachable in production because it is under src/main/java and registered for ServiceLoader. Compliance is a review that finds zero UnsupportedOperationException bodies on CryptoProvider methods shipped in that services entry."
+  }
+]

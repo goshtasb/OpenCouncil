@@ -1,0 +1,39 @@
+{
+  "status": "DONE",
+  "updatedAt": "2026-11-17T02:50:09.614Z",
+  "details": {
+    "prdSha256": "05d14137f42b0f619fe8a7398a9a8da2d1f1f472ebdc7b2af44ef366ebd7161d",
+    "rounds": 9,
+    "deliverable": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.Aq7g0Q/h/projects/app-37935321/sessions/20261117012153-coupon-redeem/brief-and-prd.md",
+    "architectVerdict": "SIGN-OFF",
+    "signedOffBy": [
+      "chief_engineer",
+      "chief_architect",
+      "lead_pm"
+    ],
+    "approvedAt": "2026-11-17T02:46:04.543Z",
+    "approvalMode": "typed",
+    "execWorktree": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.Aq7g0Q/h/projects/app-37935321/exec/20261117012153-coupon-redeem",
+    "execBranch": "council/coupon-redeem",
+    "packetFile": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.Aq7g0Q/h/projects/app-37935321/exec/20261117012153-coupon-redeem/COUNCIL_PACKET.md",
+    "installArtifacts": [],
+    "verification": {
+      "passed": true,
+      "headSha": "3f3d70afc64b838f53beba5692a826fe2b472497",
+      "gates": [
+        {
+          "name": "test",
+          "command": "npm test",
+          "required": true,
+          "standard": "12-point #4 Testing & Release Engineering",
+          "exitCode": 0,
+          "passed": true,
+          "durationMs": 180
+        }
+      ]
+    },
+    "prUrl": "local-only (benchmark: nothing was sent to GitHub)",
+    "autoMerge": "disabled",
+    "completedAt": "2026-11-17T02:50:09.614Z"
+  }
+}

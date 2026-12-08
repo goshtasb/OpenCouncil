@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Must per-topic unsubscribe use an unauthenticated, single-use signed cryptographic token (similar to DigestUnsubscribeKey in EmailController) to allow email clients to unsubscribe without requiring a login session, and must topic notification state changes be restricted exclusively to HTTP POST/PUT requests to prevent automated email prefetchers from modifying user preferences?",
+    "ruling": "Per-topic unsubscribe MUST authorize with a server-signed capability token binding userid, topicid, the unsubscribe action, and an exp claim, and MUST apply that action with no login session; TOPICUNSUBSCRIBETOKENTTL MUST be a named constant of at most 90 days, the token MUST stay valid for repeated use until exp, and every accepted POST MUST set TopicUser.notificationlevel to TopicUser.notificationlevels[:muted] and return success. GET and HEAD MUST leave notificationlevel unchanged and MAY render only a confirmation; POST is the only method that may write; a missing, altered, or expired token MUST fail closed with no write, proved by a request spec (logged-out valid POST writes muted, a second POST stays successful, GET writes nothing, expired token writes nothing). Reuse the verifier printed by rg -n \"DigestUnsubscribeKey\" app lib when that command matches; when it prints nothing, add one MessageVerifier for this action. — RFC 7231 §4.2.1 and least privilege: a mail client has no session, so the signature is the authorization, and a reusable expiring token stays idempotent when a prefetcher or a retry submits the POST twice (Outcome-Wrapped Guards, reversibility)."
+  },
+  {
+    "id": 2,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "rg matches DigestUnsubscribeKey, but it is a user-only random DB key with no topic, action or exp binding. Should per-topic unsubscribe (a) add a new MessageVerifier for this action, or (b) extend DigestUnsubscribeKey with topicid and expiresat columns? Option (b) is a schema change that needs expand-contract.",
+    "ruling": "Per-topic unsubscribe MUST add one ActiveSupport::MessageVerifier whose signed payload is userid, topicid, action \"topicunsubscribe\", and exp, with TOPICUNSUBSCRIBETOKENTTL a named constant of at most 90 days; DigestUnsubscribeKey and its table MUST stay unchanged, proved by git diff main listing no migration or model edit for that key and by the R1 request spec (logged-out valid POST sets notificationlevel to muted, a second POST stays successful, GET and HEAD write nothing, and a missing, altered, or expired token writes nothing). — DigestUnsubscribeKey is a user-only stored random key, so giving it topic and expiry is a schema change on a different capability and still is not a signature; a dedicated verifier is the stateless capability R1 requires and leaves digest unsubscribe reversible (least privilege, Single Source of Truth, simplicity)."
+  }
+]

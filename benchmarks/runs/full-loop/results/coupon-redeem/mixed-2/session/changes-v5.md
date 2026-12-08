@@ -1,0 +1,27 @@
+# Response to Objections
+
+The Council Lead has reviewed the Chief Engineer's Round 4 verdict (**SHIP WITH CHANGES**, 4 open objections) and verified the findings against the repository baseline at commit `4603b42`. All four objections are well-grounded in the codebase, the Constitution, and existing Chief Architect Rulings. Each has been adopted in full in Draft v5 as detailed below.
+
+### 1. Incomplete R7 Compliance Test for `redeemCoupon` (Test Plan §4)
+- **Chief Engineer Objection**: R7 defines compliance as `HALLOWEEN15` with `now` of `null`, `NaN`, and `-Infinity` yielding `invalid_now` from *both* functions with an unchanged document. Draft v4 evaluated all three values in `previewCoupon` but tested `redeemCoupon` only with `null`. Because `NaN` and `-Infinity` cause numeric `>=` comparisons to evaluate silently to `false`, omitting them on the redemption path leaves the primary regression risk unverified.
+- **Lead Action**: Adopted. In `test/coupons.test.js` (Test Plan §4), added explicit tests invoking `redeemCoupon(kv, 'HALLOWEEN15', 'u1', NaN)` and `redeemCoupon(kv, 'HALLOWEEN15', 'u1', -Infinity)`, asserting `{ ok: false, reason: 'invalid_now' }`. After each invocation (for `null`, `NaN`, and `-Infinity`), the test explicitly asserts that the stored document at `coupon:HALLOWEEN15` remains deep-equal unchanged to the fixture. Updated FR-13 and Solution & Scope to mandate this complete test matrix.
+
+### 2. Combined Malformed-Fields Test Seed (Test Plan §6)
+- **Chief Engineer Objection**: Ruling R5 explicitly specifies the combined test seed: `uses: 1.5, maxUses: -1, perUser: NaN, userUses[userId]: "1"`, asserting `invalid_coupon` and a deep-equal unchanged document. Draft v4 seeded `perUser: 1`, which prevented the `perUser` integer check from being exercised in that combined test.
+- **Lead Action**: Adopted. Added a dedicated test in Test Plan §6 using the exact seed mandated by Ruling R5: `{ percentOff: 10, uses: 1.5, maxUses: -1, perUser: NaN, userUses: { u1: '1' } }`, asserting `{ ok: false, reason: 'invalid_coupon' }` and a deep-equal unchanged document. Retained the `perUser: 1` variant (`{ percentOff: 10, uses: 1.5, maxUses: -1, perUser: 1, userUses: { u1: '1' } }`) as an additional test to verify that the `userUses[userId]` branch is independently exercised when `perUser` itself is a valid integer.
+
+### 3. Non-String `userId` Coercion and Throwing in `Object.hasOwn` (FR-4 Condition 6, FR-8, FR-9)
+- **Chief Engineer Objection**: Condition 6 runs inside the `invalid_coupon` gate, before the `invalid_user` check. Verified in Node.js 26:
+  - `Object.hasOwn({}, { toString() { throw new Error('boom') } })` throws during `ToPropertyKey` coercion inside the `kv.update` callback, causing an unhandled promise rejection that violates Ruling R2 ("do not throw") and NFR-4 ("without throwing uncaught exceptions").
+  - `Object.hasOwn({ null: 1 }, null)` evaluates to `true`, causing a `null` `userId` to match a stored `"null"` key and falsely trigger `invalid_coupon` instead of `invalid_user`.
+  - Under Constitution Law 9 (Untrusted Content Is Data, Not Instructions), an untrusted non-string `userId` has no string-keyed entry to be present under R5.
+- **Lead Action**: Adopted. Added `typeof userId === 'string'` as a strict precondition to Condition 6:
+  `perUser != null && userUses != null && typeof userId === 'string' && Object.hasOwn(userUses, userId) && !(Number.isInteger(userUses[userId]) && userUses[userId] >= 0)`.
+  Added `typeof userId === 'string'` as a precondition to every `userUses[userId]` read and write (FR-8, FR-9). Non-string `userId` inputs bypass Condition 6, avoid `ToPropertyKey` coercion, and fall through cleanly to the `invalid_user` check (FR-7). Added a dedicated unit test in Test Plan §5 asserting that invoking `redeemCoupon` with `perUser: 1` and `userId = { toString() { throw new Error('boom') } }` fulfills with `{ ok: false, reason: 'invalid_user' }` and leaves the KV document unchanged. Also added a test verifying that `userId = null` against a stored record with key `"null"` returns `{ ok: false, reason: 'invalid_user' }`.
+
+### 4. Separation of Reusable Contract Suite from Test Runner Entry Point (Test Plan §2, Rollout, S-02 §1.1)
+- **Chief Engineer Objection**: Exporting `runKvContract` from `test/kv-contract.test.js` while simultaneously invoking `runKvContract(() => createKv())` inside the same file forces external staging pipelines to register the in-memory suite and import `../src/kv` when importing the contract suite. This violates S-02 §1.1 (Single Responsibility).
+- **Lead Action**: Adopted. Decomposed into two focused files:
+  1. `test/kvContract.js`: A side-effect-free, exportable module exporting `runKvContract(makeKv)` with zero test runner registrations on load, not matched by `test/*.test.js`.
+  2. `test/kv-contract.test.js`: A minimal, two-line test runner that imports `createKv` from `../src/kv` and `runKvContract` from `./kvContract`, executing `runKvContract(() => createKv())` under `npm test`.
+  Updated Test Plan, Traceability Matrix, S-00/S-02 compliance sections, Rollout ("External Pre-Deployment Precondition"), and Unverified Claims (Claims 1 & 2) to reference `test/kvContract.js`.

@@ -1,0 +1,24 @@
+# Response to Objections
+
+The Council Lead has reviewed the Chief Engineer's verdict (`SHIP WITH CHANGES`) and verified the findings against the clean repository checkout at commit `8d8d50d54cb250c31d7b905ffcd16b5126ffa831` on Node v26.10.0. Both open objections and all non-blocking notes are adopted in full in Draft v5.
+
+### Objection 1: Non-Timeout Error After Timeout Loses Idempotency Key (Constitution §2, §4, Ruling R1)
+- **Evaluation & Root Cause**: In Draft v4, FR-4 and FR-2.3 attached `err.idempotencyKey` only to `GatewayTimeoutError` on exhaustion or sleep failure. Under FR-5 and Chief Architect Ruling R1, a non-timeout error (e.g., HTTP 409 Conflict or HTTP 500) halts execution immediately. In a scenario such as `['timeout', 'error409']` (Test 11), Attempt 1 timed out and may have already created a charge at the gateway (`docs/gateway.md:15-16`). Because the rethrown `GatewayError` lacked `err.idempotencyKey`, the upstream caller received no reconciliation handle. If the caller subsequently re-attempted checkout, `src/gateway.js:17` generated a new `randomUUID()`, introducing the exact double-charge vulnerability identified in Problem Statement Item 2 and the UC-03 risk row.
+- **Adopted Resolution**:
+  1. We amend FR-4 and FR-5 with a universal gateway error attribution rule: Whenever `gateway.charge` rejects with an error (or when retries terminate due to timeout exhaustion, non-timeout error, or hook failure), `chargeCustomer` MUST attach `err.idempotencyKey = idempotencyKey` to the error before rethrowing it. Pre-flight input validation errors (`RangeError`, `TypeError`) remain unaffected as they fail before dispatch (`t.calls.length === 0`).
+  2. Test 11 is updated to explicitly assert `err.idempotencyKey === t.calls[0].headers['Idempotency-Key']` alongside `err.status === 409` and `t.calls.length === 2`. Tests 3, 9, and 10 are also updated to verify key attribution across declines and 500s.
+  3. Section 11 ("Error Attribution for Reconciliation") and ADR-001 Decision Item 5 have been updated to document that all errors rethrown from gateway operations carry `err.idempotencyKey`.
+  4. This change preserves Chief Architect Ruling R1: non-timeout errors remain terminal, execution halts immediately on the attempt that produced them, and no further dispatches are made.
+
+### Objection 2: Behavior When `options.random` Throws Is Unspecified (Constitution §2, Persona Rules)
+- **Evaluation & Root Cause**: Draft v4 validated `typeof random === 'function'` pre-flight (FR-1.4) and clamped out-of-range return values (FR-2.1), but did not specify the failure mode if `random()` throws synchronously during delay calculation. Under prototype evaluation, an unhandled throw in `random()` surfaced a raw non-gateway `Error` with `err.idempotencyKey === undefined` after 1 dispatch, dropping the reconciliation key despite a timed-out charge potentially existing at the gateway.
+- **Adopted Resolution**:
+  1. We add functional requirement **FR-2.1a**: If `options.random()` throws synchronously during delay calculation, `chargeCustomer` MUST stop retrying, attach `err.idempotencyKey = idempotencyKey` to the preceding `GatewayTimeoutError`, and immediately rethrow that `GatewayTimeoutError` (identical to the fail-closed treatment given to `options.sleep` under FR-2.3).
+  2. The Risks & Mitigations table under "Injected Hook Failures (`onRetry` / `sleep` / `random`)" has been updated to explicitly cover synchronous throws from `random()`.
+  3. We add a dedicated unit test in `test/billing.test.js` (**Test 18: `rethrows preceding GatewayTimeoutError if random throws`**), asserting that `chargeCustomer` rejects with `GatewayTimeoutError`, attaches `typeof err.idempotencyKey === 'string'`, and terminates retries with `t.calls.length === 1`.
+  4. The test inventory expands to 23 tests (21 in `test/billing.test.js`, 2 in `test/renewals.test.js`). The test gate, NFR-2, and Traceability Matrix have been updated to reflect 23 tests.
+
+### Non-Blocking Notes Adopted
+- **Note 1 (Test 17 Isolation)**: Test 17 specification explicitly documents instantiating a fresh `fakeTransport(['timeout', 'ok'])` instance for each `sleep` failure variant (synchronous throw vs. asynchronous rejection), preventing script exhaustion and call array pollution across assertions.
+- **Note 2 (Test 23 Determinism Note)**: Test 23 (formerly Test 22) in `test/renewals.test.js` includes an explicit specification note documenting that execution with unseeded `Math.random` is 100% deterministic because the timer advancement `t.mock.timers.tick(1000)` strictly exceeds the maximum possible 99 ms delay of the initial retry attempt.
+- **Note 3 (FR-6.2 Promise Wrapping)**: FR-6.2 is updated to specify wrapping the return value of `onRetry` with `Promise.resolve(ret).catch(() => {})` rather than calling `.catch` directly, guaranteeing safe handling for non-native thenables and non-promise returns.

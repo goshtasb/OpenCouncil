@@ -1,0 +1,8 @@
+{
+  "round": 1,
+  "verdict": "RETHINK",
+  "openObjections": 10,
+  "converged": false,
+  "replySha256": "745fad2bba2b4c5317dbdb442ec679e848c39b1656543d4110d197483c530db1",
+  "planSha256": "58ed5ee809d190d5d668c51575fc3866df2e5f3b3f0821f5808bee5be8c1a576"
+}

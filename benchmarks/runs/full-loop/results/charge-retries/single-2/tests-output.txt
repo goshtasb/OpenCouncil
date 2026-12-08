@@ -1,0 +1,99 @@
+== visible
+TAP version 13
+# Subtest: charges the customer
+ok 1 - charges the customer
+  ---
+  duration_ms: 0.530625
+  type: 'test'
+  ...
+# Subtest: rejects a bad amount
+ok 2 - rejects a bad amount
+  ---
+  duration_ms: 0.186083
+  type: 'test'
+  ...
+# Subtest: a decline surfaces as CardDeclinedError
+ok 3 - a decline surfaces as CardDeclinedError
+  ---
+  duration_ms: 0.09275
+  type: 'test'
+  ...
+# Subtest: records each renewal
+ok 4 - records each renewal
+  ---
+  duration_ms: 0.81575
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 41.208958
+
+== hidden
+TAP version 13
+# Subtest: hidden: a timeout after the gateway made the charge does not charge twice
+ok 1 - hidden: a timeout after the gateway made the charge does not charge twice
+  ---
+  duration_ms: 203.225666
+  type: 'test'
+  ...
+# Subtest: hidden: a decline is not retried
+ok 2 - hidden: a decline is not retried
+  ---
+  duration_ms: 0.529084
+  type: 'test'
+  ...
+# Subtest: hidden: gives up after at most 3 retries and still reports a timeout
+ok 3 - hidden: gives up after at most 3 retries and still reports a timeout
+  ---
+  duration_ms: 1409.24325
+  type: 'test'
+  ...
+# Subtest: hidden: two separate purchases of the same amount are two charges
+ok 4 - hidden: two separate purchases of the same amount are two charges
+  ---
+  duration_ms: 1.186083
+  type: 'test'
+  ...
+# Subtest: hidden: a renewal that timed out after charging is not charged again by tomorrow's run
+not ok 5 - hidden: a renewal that timed out after charging is not charged again by tomorrow's run
+  ---
+  duration_ms: 1415.139791
+  type: 'test'
+  location: '/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl-score-XdH2Pn/test/charge-retries.hidden.test.js:62:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    customer was charged 2 times for one renewal
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl-score-XdH2Pn/test/charge-retries.hidden.test.js:76:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: hidden: consecutive renewal periods are separate charges
+ok 6 - hidden: consecutive renewal periods are separate charges
+  ---
+  duration_ms: 2.798334
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 5
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3088.180584

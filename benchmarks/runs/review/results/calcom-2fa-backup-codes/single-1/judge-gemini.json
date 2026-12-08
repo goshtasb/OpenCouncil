@@ -1,0 +1,90 @@
+{
+  "task": "calcom-2fa-backup-codes",
+  "arm": "single",
+  "run": "single-1",
+  "judge": "gemini",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "style",
+      "core": false,
+      "sections": [
+        "S12"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "`BackupCode.tsx:7`: the default export is named `TwoFactor` (copy-paste).",
+      "reasoning": "Section S12 points out that the default export in BackupCode.tsx is named TwoFactor due to a copy-paste mistake."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review does not mention any error message referring to backup code login in the disable endpoint."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S4"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "The server compares exactly (`next-auth-options.ts:144`, `disable.ts:61`), so codes typed in uppercase or with spaces are rejected.",
+      "reasoning": "Section S4 identifies that backup codes are generated in lowercase hex and compared case-sensitively on the server, causing uppercase input to fail validation."
+    },
+    "g4": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "`next-auth-options.ts:148-157` reads, edits and writes the codes with no condition or transaction, so two simultaneous logins can both use the same code.",
+      "reasoning": "Section S5 describes the race condition where concurrent login requests read, modify, and write backup codes without a transaction or condition, allowing the same backup code to be used more than once."
+    },
+    "g5": {
+      "found": true,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [
+        "S10"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "The blob URL is also never revoked when the modal closes.",
+      "reasoning": "Section S10 notes that the blob URL created for downloading backup codes in EnableTwoFactorModal.tsx is never revoked."
+    }
+  },
+  "core_found": 3,
+  "core_total": 4,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 4,
+  "all_total": 5,
+  "core_found_blocking": 0,
+  "distinct_problems_raised": 19,
+  "blocking_sections": 3,
+  "review_chars": 5590
+}

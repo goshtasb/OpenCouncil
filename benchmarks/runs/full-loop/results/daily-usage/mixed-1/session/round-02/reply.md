@@ -1,0 +1,28 @@
+VERDICT: SHIP WITH CHANGES
+OPEN OBJECTIONS: 6
+
+**What I checked and confirmed** (at baseline `79c2923`, Node v26.10.0):
+- `npm test` passes all 3 existing tests (`test/billing.test.js`, `test/usage.test.js`).
+- I ran the DST cases from Test Plan #5 against `localDay` (`src/time.js:6-13`). Naive stepping gives `['2026-03-06','2026-03-07','2026-03-09']` (spring) and `['2026-10-31','2026-11-01','2026-11-01']` (fall). `Date.UTC(y, m-1, d-i)` gives `['2026-03-07','2026-03-08','2026-03-09']` and `['2026-10-30','2026-10-31','2026-11-01']`. Both fixtures now fail naive code. My round-1 objection 3 is resolved.
+- R1 is applied correctly in FR-6 and Test Plan #2. `rg RAW_RETENTION src/usage.js` finds nothing (it only appears in `src/store.js:6,16,28`).
+- The FR-7 bounds match the store's interface. `usageEvents` uses `at >= from && at < to` (`src/store.js:17-18`) and `usageRollups` is inclusive on both ends (`src/store.js:21-22`). The `-14h` lower bound always reaches back far enough, and the `localDay` filter then drops the extra events.
+- The `.council/` files, the standards and the source files contain no instructions aimed at the reviewer.
+
+1. **`days === 0` skips the account check, and the order of validation is not specified (FR-2 against FR-4).** FR-2 says `days === 0` returns `[]` "immediately without querying the store". So `dailyUsage(store, 'missing', 0)` returns `[]` instead of rejecting with `AccountNotFoundError`. That is the simulated success that Constitution §4 and FR-4 rule out, and it lets a degraded path skip the guard (Constitution §2). It is also unclear whether `days = 0, now = NaN` returns `[]` or `TypeError`. **Change:** fix the order: (a) validate `days`, (b) normalize and validate `now`, (c) `await store.getAccount` and throw `AccountNotFoundError` if it is missing, (d) only then return `[]` when `days === 0`, without calling `usageRollups` or `usageEvents`. Say "rejects", since the function is `async`. Add tests: `dailyUsage(store,'missing',0,now)` rejects with `AccountNotFoundError`, `dailyUsage(store,'a1',0,NaN)` rejects with `TypeError`, and a `days = 0` spy shows zero usage queries.
+
+2. **FR-2 does not cover every type of `now`.** FR-2 only defines `undefined`, `Date` and `number`. Test Plan #7 expects `now = 'invalid'` to throw `TypeError`, but no FR-2 rule produces that result. `null`, `'2026-01-01'`, `{}` and `10n` are also undefined. Untestable as written (ISO/IEC/IEEE 29148, which the draft itself cites in Point 6). **Change:** add "any other type of `now` (including `null` and strings) MUST reject with `TypeError`", and add `null` and a valid ISO string to Test Plan #7.
+
+3. **A bad account time zone produces a `RangeError` that looks like bad caller input.** `accountTimeZone` returns `account.timezone` unchecked (`src/accounts.js:13`). I confirmed that `localDay(0, 'Not/AZone')` throws `RangeError` (from `new Intl.DateTimeFormat`, `src/time.js:9`). The Observability section tells callers to map `RangeError` to 400, so a stored-data defect would be reported as a client error. That breaks 02 Coding Practices §5 (typed errors at boundaries) and Constitution §4. **Change:** name the behavior. For example: resolve the time zone once, and if `Intl.DateTimeFormat` rejects it, reject with an exported typed error (e.g. `InvalidAccountTimeZoneError` carrying `accountId` and the zone). Add a test, and stop presenting `RangeError` as caller-only.
+
+4. **Parts of NFR-1 cannot be measured, and the traceability matrix claims checks the tests don't make.** "Working heap delta MUST NOT exceed 1MB" and "p95 < 5ms / p99 < 15ms" have no measurement method, and the draft says they are not CI assertions. A MUST with no test fails Verification Rule 4. The NFR-1 matrix row says Test #9 checks "linear single-pass map execution". A call-count spy cannot show O(N+M+D) or that there are no nested scans. **Change:** downgrade memory and latency to non-normative targets, or name a non-gating harness (e.g. `performance.now()` / `process.memoryUsage()` over N runs, with a fixture size). Change the Test #9 matrix entry to "call count and arguments only". State that the no-nested-scan rule is checked in code review.
+
+5. **The default-`now` test is not deterministic.** Test Plan #7, "`now` omitted defaults to `Date.now()`", depends on the real clock. Near local midnight, the time the test computes its expected value and the time the function reads the clock can fall on different days, so the test can flake. **Change:** specify `t.mock.timers.enable({ apis: ['Date'], now: <fixed ms> })` from `node:test` (I confirmed `mock.timers.enable` exists on v26.10.0). Assert that the last entry's `day` equals `localDay(<fixed ms>, tz)` and that the result matches a call with the explicit timestamp.
+
+6. **Some Givens are missing inputs.** The FR-5 Given lacks the account time zone and `now`. Test Plan #9 lacks the account time zone, and `dayList[0]` (and so the expected `from`) depends on it. Test Plans #1, #3 and #8 give no `now` or zone. **Change:** pin `timezone: 'UTC'` (or a named zone) and an exact `now` in each Given. For example, FR-5: `now = Date.UTC(2026,0,5,23)`, `timezone: 'UTC'`. Test #9: account `{ id:'a1', timezone:'UTC' }`.
+
+Not checked:
+- Production store, rollup cron and deletion job. They are not in this checkout. R1 makes the result correct without relying on them.
+- The front-end dashboard or chart consumer, and any HTTP layer that maps errors to status codes.
+- Floating-point accumulation when summing fractional `storage_gb` units. R1 fixes the unit model, so I did not raise it.
+- Lint, typecheck and format. The repo has no such tooling (`package.json:5` only defines `test`).
+- Performance numbers. Nothing was benchmarked.

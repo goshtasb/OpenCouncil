@@ -1,0 +1,48 @@
+{
+  "round": 1,
+  "expectedObjections": 8,
+  "rulingsCount": 8,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "Binding R1 requires a login-free POST that sets TopicUser.notificationlevels[:muted] on every accept, with GET and HEAD leaving that level unchanged. Rewrite FR-2 and FR-3 to R1's cases (logged-out valid POST writes muted, a second POST still succeeds, GET and HEAD write nothing, a missing, altered, or expired token writes nothing) and name TOPICUNSUBSCRIBETOKENTTL at at most 90 days (RFC 7231 §4.2.1, Outcome-Wrapped Guards, 02 Coding Practices §4.2)."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "DigestUnsubscribeKey is a stored user-only random key, so it cannot carry userid, topicid, action, and exp, and binding R2 leaves that model and its table unchanged (least privilege, Single Source of Truth). The PRD must add one ActiveSupport::MessageVerifier whose payload is userid, topicid, action \"topicunsubscribe\", and exp."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "The under-250 claim is false: the diff's line numbers place topicscontroller.rb past 497, topic.rb past 716, and usernotifications.rb past 307, with no justification comment (02 Coding Practices §3). Token verification and the muted-level decision must live in a new pure function with unit tests so those files do not grow (02 Coding Practices §2); this change does not split the existing files (proportionality)."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "FR-4 must require that a topic titled <scriptx</script renders as text on the unsubscribe page, proved by a test, because a {{title}} binding double-escapes an already-escaped fancytitle (OWASP injection, ISO/IEC/IEEE 29148). Keep the stopNotificiationsText rename."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "unsubscribelink now requires %{unsubscribeurl}, and the spec edit that always passes that key hides every addunsubscribelink: true caller that omits it (02 Coding Practices §6, Open/Closed). FR-1 must put the R1 token on a GET confirmation URL, omit the per-topic sentence when unsubscribeurl is absent, and pin both with text-part and HTML-part specs."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "The site setting, Prometheus metric, 40% spam-flag goal, P95 and throughput numbers, WCAG 2.2 gate, and prefetch telemetry appear nowhere in the diff and name no measurement this repository can run (task scope limit, proportionality). Remove them from the brief and the PRD."
+    },
+    {
+      "id": 7,
+      "ruling": "STANDS",
+      "reason": "Traceability must map each FR to an assertion that proves it; the cited usernotificationsspec.rb:266 check only sees addunsubscribelink, and the other three paths are tests still to be written (02 Coding Practices §6, ISO/IEC/IEEE 29148). Place the R1 cases in spec/controllers or spec/integration, the suites this Rails 4.1 app already loads."
+    },
+    {
+      "id": 8,
+      "ruling": "STANDS",
+      "reason": "R1 makes POST the only write and GET a confirmation, while unsubscribe.hbs has no POST form and tu.save! skips the MessageBus publish inside TopicUser.change (Single Source of Truth, Verifiable Telemetry). The confirmation form must POST the signed token with no session cookie, set muted only through TopicUser.change, and skip verifyauthenticitytoken for this action only after the verifier fails closed, proved by that logged-out request spec (OWASP CSRF, R1, least privilege)."
+    }
+  ],
+  "summary": "The PRD must follow R1 and R2: a new MessageVerifier, a login-free idempotent POST that only mutes through TopicUser.change, a GET/HEAD confirmation that does not write, backward-compatible email copy, real specs, and no invented scope."
+}

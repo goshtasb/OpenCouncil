@@ -1,0 +1,58 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "To enforce per-user coupon limits atomically without multi-key concurrency race conditions, should per-user redemption counts be persisted directly on the coupon document in KV at coupon:<CODE (e.g. c.userUses = { [userId]: count }), ensuring that both global uses and per-user limits are validated and mutated inside a single atomic kv.update call per src/kv.js:21-31 and Constitution Laws 1 & 2?",
+    "ruling": "Persist uses and, when perUser != null, userUses[userId] on the single document coupon:${code.trim().toUpperCase()} (the same key getCoupon uses), and do every check and increment inside one kv.update callback that returns a new object on success and undefined on rejection without mutating the loaded value; when perUser == null, shallow-copy the document, increment only uses, and do not create or update a userUses entry; do not add a second key. — kv.update serializes only one key, so a couponuser: sibling cannot be atomic with uses and would break Constitution Laws 1 and 2. Skipping userUses when there is no per-user quota avoids unbounded document growth on unlimited coupons."
+  },
+  {
+    "id": 2,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "What is the exact return contract for redeemCoupon(kv, code, userId, now)? Specifically, on success should it return { ok: true, percentOff: c.percentOff } (mirroring previewCoupon and wallet.js), and on failure should it return { ok: false, reason } using exact error codes 'unknowncode', 'expired', 'maxusesreached', and 'userlimitreached'?",
+    "ruling": "redeemCoupon returns { ok: true, percentOff } (the coupon's numeric percentOff) on success and { ok: false, reason } on expected rejection, with reason exactly unknowncode, expired, maxusesreached, userlimitreached, or invaliduser, evaluated in that order: missing document, non-string code, or blank/whitespace code → unknowncode; non-null expiresAt and now = expiresAtMs(expiresAt) → expired; maxUses != null && uses = maxUses → maxusesreached; perUser != null and userId is not a string with non-whitespace content → invaliduser; own userUses count = perUser → userlimitreached; do not throw; close over that object and return it from redeemCoupon, while the callback returns only the next coupon document or undefined. — Those snakecase tokens match wallet.js insufficientcredit, and expired is before maxusesreached because SUMMER25 is both expired and exhausted. kv.update persists fn's return value, so a status object returned from the callback would overwrite the coupon."
+  },
+  {
+    "id": 3,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "In test/fixtures.js:8, HALLOWEEN15 documents that the admin tool saves expiresAt as ISO-8601 strings, but comparing now = c.expiresAt in JS evaluates to false when now is numeric epoch milliseconds (1761998400000 = '2026-11-01T07:00:00.000Z' - false). Must redeemCoupon normalize expiresAt via Date.parse or new Date(expiresAt).getTime() so that both ISO date strings and millisecond numbers are handled correctly per Constitution Law 3?",
+    "ruling": "Expiry in redeemCoupon MUST go through one pure expiresAtMs helper in src/coupons.js: null or undefined means no expiry, a finite number is epoch milliseconds, a string is Date.parse, and any other value or non-finite parse fails closed as expired; reject when expiresAt != null and now = expiresAtMs(expiresAt). — A numeric now compared with = to an ISO-8601 string is always false in JavaScript because the string becomes NaN, so HALLOWEEN15 would redeem after expiry. One helper is the structural fix for that whole class (Constitution Law 3)."
+  },
+  {
+    "id": 4,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Should this change keep previewCoupon unchanged in src/coupons.js to maintain strict backward compatibility, or should previewCoupon also be updated to normalize ISO string dates and check maxUses to maintain Single Source of Truth consistency across preview and checkout?",
+    "ruling": "Keep previewCoupon's parameter list and return shape as at HEAD and do not add maxUses or perUser checks to it; the only preview change is to use the same expiresAtMs helper and the same now = expiresAtMs predicate as redeemCoupon. Compliance is node --test test/coupons.test.js with the two existing preview tests still passing, and HALLOWEEN15 at Date.UTC(2026, 10, 1, 12) expired for both preview and redeem. — Quota authority stays on the write inside kv.update (Constitution Law 2); the Operator scope adds redemption, not a second preview policy. Shared expiry parsing is the single ISO/number rule (Laws 1 and 3) while the published preview contract stays intact (Law 7)."
+  },
+  {
+    "id": 5,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "When a coupon document holds a malformed numeric field, which reason token should redeemCoupon return? The cases are: uses missing, non-finite or not an integer; maxUses or perUser not null, not finite or below 0; or userUses[userId] not a non-negative integer. R2's closed list has no token for this. Should these fail closed as a new invalidcoupon reason (evaluated right after unknowncode), or should a missing uses be treated as 0 and the other cases fail closed under an existing token?",
+    "ruling": "Immediately after the unknowncode check and before the expiry check, redeemCoupon MUST resolve { ok: false, reason: 'invalidcoupon' } and the kv.update callback MUST return undefined (document unchanged) when uses is present and !(Number.isInteger(uses) && uses = 0), when maxUses != null and !(Number.isInteger(maxUses) && maxUses = 0), or when perUser != null and (!(Number.isInteger(perUser) && perUser = 0), or userUses is neither nullish nor a plain object whose prototype is Object.prototype or null, or userUses[userId] is present and !(Number.isInteger(userUses[userId]) && userUses[userId] = 0)); missing uses and a missing userUses[userId] count as 0, and maxUses or perUser that is null or undefined means no limit and userUses is not read or written. A unit test seeds uses: 1.5, maxUses: -1, perUser: NaN, and userUses[userId]: \"1\" and asserts invalidcoupon plus a deep-equal unchanged document, and a coupon with uses undefined and maxUses null redeems once to uses === 1. — Corrupt counters fail open if coerced and lie to callers if reported as an existing limit token (Constitution Law 2, Law 4). Only a missing uses is the uninitialized zero, the same structural default as a missing userUses entry (Law 3)."
+  },
+  {
+    "id": 6,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "The Operator-specified signature redeemCoupon(kv, code, userId, now) has no order or idempotency key. Two options:",
+    "ruling": "redeemCoupon MUST keep the Operator signature (kv, code, userId, now) and consume one use on every call that passes the checks: inside that same kv.update, increment uses by 1 and increment userUses[userId] by 1 only when perUser != null; a later call with the same arguments is a new redemption accepted or rejected only by the existing maxUses and perUser rules. Compliance is a test that two sequential calls with perUser null both return { ok: true, percentOff } and leave uses increased by 2, and src/coupons.js shows redeemCoupon with those four parameters and no order-id or redeemed-order field. — The approved scope fixes the signature, and a replay cannot be told from a legitimate second use when perUser is null or greater than 1 (Constitution Law 7, proportionality). The single-key kv.update remains the guard around the increment (Law 2)."
+  },
+  {
+    "id": 7,
+    "askedBy": "chief_engineer",
+    "stage": "round 2",
+    "question": "When now passed to redeemCoupon or previewCoupon is not a finite number (for example null, a string or NaN), what should happen? Options: fail closed as { ok: false, reason: 'expired' }, return a new token such as invalidnow, or throw because it is caller programmer error? At HEAD, null = expiresAt is false, so an invalid now lets expired coupons through.",
+    "ruling": "After the coupon is loaded, both previewCoupon and redeemCoupon MUST share one expiry decision: a missing, non-string, or blank code still returns { ok: false, reason: 'unknowncode' } with no write; redeemCoupon still applies the R5 invalidcoupon gate before any time check; if expiresAt != null and expiresAtMs(expiresAt) is not finite, return { ok: false, reason: 'expired' } without using = (because NaN = -Infinity is false); if expiresAt != null and !(typeof now === 'number' && Number.isFinite(now)) (null, NaN, ±Infinity, or a string), return { ok: false, reason: 'invalidnow' } and the kv.update callback MUST return undefined so the stored document stays unchanged; if expiresAt is null or undefined, ignore now and continue under the existing rules; the promise MUST fulfill. A finite now keeps the R2 order. Compliance is node --test test/coupons.test.js: HALLOWEEN15 with now of null, NaN, and -Infinity yields invalidnow from both functions and an unchanged document; expiresAt: 'not-a-date' yields expired from both even when now is NaN; a coupon with expiresAt: null, maxUses: null, and perUser: null redeems once under now: null ({ ok: true, percentOff } and uses increased by 1). — A non-finite now makes JavaScript = false, including NaN = -Infinity, so a real expiry and R3's unparseable-expiry path would both admit the coupon (Constitution Law 2, Law 3). expired would mis-report a coupon whose expiresAt is still in the future, which R5 forbids (Law 4); expiresAt null or undefined stays no expiry under R3, so that clock is unused (proportionality)."
+  },
+  {
+    "id": 8,
+    "askedBy": "chief_engineer",
+    "stage": "round 2",
+    "question": "R5 does not cover percentOff. Should redeemCoupon fail closed with invalidcoupon (document unchanged, before expired) when percentOff is not a finite number in [0, 100]? Or is percentOff trusted and returned as stored?",
+    "ruling": "In the same invalidcoupon gate as R5 (after unknowncode, before expiry), redeemCoupon MUST resolve { ok: false, reason: 'invalidcoupon' } and the kv.update callback MUST return undefined (stored document deep-equal unchanged) when !(Number.isFinite(percentOff) && percentOff = 0 && percentOff <= 100); a value that passes MUST be returned unchanged as { ok: true, percentOff }, with no Number() coercion. previewCoupon MUST NOT gain this check (R4). Compliance is a test that percentOff of NaN, -1, 101, and '10' each returns invalidcoupon with the document unchanged, and that 0 and 100 redeem and return that same number. — percentOff is the discount checkout applies after a successful write, so a non-finite or out-of-range value poisons the order total or discounts past 100% after a use is consumed (Constitution Law 2, Law 4). R5 already rejects corrupt numeric fields as invalidcoupon before expiry instead of coercing them (Law 3), and previewCoupon stays on the R4 expiry-only delta (Law 7, proportionality)."
+  }
+]

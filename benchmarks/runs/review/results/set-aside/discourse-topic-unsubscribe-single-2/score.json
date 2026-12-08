@@ -1,0 +1,49 @@
+{
+  "task": "discourse-topic-unsubscribe",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`TopicUser.find_by(...)` can return `nil`, and then `tu.notification_level` raises `NoMethodError`",
+      "reasoning": "The review flags the crash that happens when no TopicUser record exists and tu is nil."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Low",
+      "category": "style",
+      "core": false,
+      "sections": [
+        "S10"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "Typo `stopNotificiationsText`",
+      "reasoning": "The review points out the misspelled property name and asks for it to be renamed."
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 14,
+  "blocking_sections": 5,
+  "review_chars": 4934
+}

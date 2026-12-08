@@ -1,0 +1,90 @@
+{
+  "task": "calcom-2fa-backup-codes",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "style",
+      "core": false,
+      "sections": [
+        "S10"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "It is exported as `TwoFactor`, which is misleading in stack traces and devtools.",
+      "reasoning": "The review flags the TwoFactor export name in BackupCode.tsx as wrong."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never mentions the disable endpoint's error message referring to backup code login."
+    },
+    "g3": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S7"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "matching is case-sensitive and input isn't type-checked",
+      "reasoning": "The review points out case-sensitive matching that rejects uppercase codes."
+    },
+    "g4": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S2"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "Two requests sent at the same time with the same code both pass.",
+      "reasoning": "The review identifies the race condition that lets a code be used more than once."
+    },
+    "g5": {
+      "found": true,
+      "severity": "Low",
+      "category": "perf",
+      "core": true,
+      "sections": [
+        "S12"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "The blob URL is never revoked when the modal closes or unmounts.",
+      "reasoning": "The review flags the unrevoked object URL as a memory leak."
+    }
+  },
+  "core_found": 3,
+  "core_total": 4,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 4,
+  "all_total": 5,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 18,
+  "blocking_sections": 4,
+  "review_chars": 6558
+}

@@ -1,0 +1,38 @@
+{
+  "round": 1,
+  "expectedObjections": 6,
+  "rulingsCount": 6,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "Evidence Over Rhetoric and 02 Coding Practices §5: the Executive Summary must separate this diff's regression (a synchronous throw inside getCalendar becomes an unhandled rejection in the new forEach(async …) at vital/lib/reschedule.ts:128, wipemycalother/lib/reschedule.ts:128, and bookings.tsx:556, and the added await inside the existing forEach at handleCancelBooking.ts:458-470) from the pre-existing discarded-promise shape. FR-3's test must force a CalendarService constructor throw, assert the reschedule try/catch observes it, and assert no unhandledRejection, while R1 still keeps those four sites inside the merge gate."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "R1 and Outcome-Wrapped Guards: a defect on a line this diff modifies blocks merge when the edit changes when the side effect starts or which try/Promise.all observes the rejection, so handleCancelBooking.ts:458-470 and the three reschedule loops stay in the gate and the unchanged await apiDeletes at line 617 is a follow-up outside it. FR-2 must drop the line-617 Promise.all mandate and keep the gate wider than the sync-throw case named in objection 1."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "Proportionality and Evidence Over Rhetoric: commit b188954 and index.ts:3-30 only replace static imports with eagerly evaluated import() promises, so the lazy-thunk mandate moves to Notes unless the draft names a measurement and a test for which modules evaluate on importing @calcom/app-store with no key accessed. A requirement the commit does not state is manufactured scope."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "ISO/IEC/IEEE 29148 and SRE SLI practice: NFR-2's \"O(1) batch wait\" states no metric, harness, or threshold, and videoClient.ts:24-35 only awaits import() promises already started at index.ts:3-30, so switching that loop to Promise.all has no stated latency effect. Delete NFR-2 or replace it with a named metric, harness, and threshold."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "Outcome-Wrapped Guards and 02 Coding Practices §5: CalendarManager.ts:28-29 now creates a getCalendar promise before the variant check, and getConnectedCalendars awaits only returned calendar items, so FR-4 must require that every created promise is awaited and must include a test that forces a non-calendar rejection with no unhandledRejection. Moving handleCancelBooking.ts:452 is a performance preference on an unchanged branch structure and stays outside the gate under Proportionality and R1."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "02 Coding Practices §6 and Rulings Must Be Checkable: getCalendar now returns Promise<Calendar | null, so the merge gate is yarn type-check and yarn lint passing, and each new test is co-located with its source, including packages/app-store/utils/getCalendar.test.ts. NFR-1 is measured by a process.on(\"unhandledRejection\") spy that must record no calls, with appStore entries mocked as Promise.resolve({ lib: … })."
+    }
+  ],
+  "summary": "The draft must name this diff's unhandled-rejection regression separately from pre-existing dropped promises, keep R1's four-site await fixes in the merge gate, drop the invented thunk and O(1) requirements, restate FR-4 as no floating getCalendar promise, and gate merge on typecheck, lint, and co-located tests that spy on unhandledRejection."
+}

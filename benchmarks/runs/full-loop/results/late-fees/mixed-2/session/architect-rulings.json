@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "May the store interface (all/get/save, src/store.js:6-10) be extended additively with a conditional write (for example save(inv, { expectedVersion }) or a compare-and-set) so the fee write is atomic, or is the re-read-and-recheck step the required ceiling for this change?",
+    "ruling": "This change MUST keep the store contract exactly all(), get(id), and save(invoice) with no version field and no second-argument conditional write. Immediately before each save, runNightly MUST get that invoice again and pass it through the pure applier, which MUST no-op when lines already contains kind === 'latefee' or any other eligibility check fails, and save MUST run only when that recheck still adds a line or changes status. Compliance is one latefee line after the first runNightly and changed: 0 with the same lines after a second runNightly on the same store, asserted by node --test test/nightly.test.js. — Single Source of Truth plus proportionality: the latefee line is the only record that the fee was assessed, and Constitution §7–§8 forbid a new versioned persistence protocol inside this fixed PRD scope."
+  },
+  {
+    "id": 2,
+    "askedBy": "chief_engineer",
+    "stage": "round 5",
+    "question": "Ruling R1 says kind === 'latefee', and docs/chart-of-accounts.md:11 names no identifier for account 4100. Is the late-fee line kind 'latefee' (as Draft v5 specifies) or 'latefee'? Does R1's compliance clause accept the chosen spelling?",
+    "ruling": "The late-fee line kind MUST be exactly latefee in invoice.lines, in KINDACCOUNTS (latefee: '4100'), and in tests; R1's compliance clause accepts that spelling and no other — the first runNightly MUST leave exactly one line with kind === 'latefee', and a second runNightly on the same store MUST return { changed: 0, lateFeesAssessed: 0 } with the same lines, asserted by node --test test/nightly.test.js (a kind of latefee fails the clause). — Single Source of Truth: account 4100 names no kind token, so this one identifier is the only legal spelling, and R1 binds the idempotency outcome (one fee line, recheck no-ops) rather than a second spelling."
+  }
+]

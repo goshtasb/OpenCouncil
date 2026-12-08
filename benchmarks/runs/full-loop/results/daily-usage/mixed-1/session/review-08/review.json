@@ -1,0 +1,10 @@
+{
+  "round": 8,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "The v8 specification is a single reversible library addition whose validation order, per-day rollup precedence, fail-closed timezone handling, query bounds, and named deterministic tests satisfy the constitution and the applicable checklist items.",
+  "planSha256": "aa7c2b391d6d4694934f05edcfe8cb088862fb7951065033042ef05a852ca7f5",
+  "replySha256": "6d4703709188c67e9b373eec127aa2fa8491b154da73d29c545eea22b8084793"
+}

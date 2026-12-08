@@ -1,0 +1,38 @@
+{
+  "round": 1,
+  "expectedObjections": 6,
+  "rulingsCount": 6,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "The \"Chief Architect Rulings\" label is fabricated: no ruling required a schema default, and blockedemailspec.rb:13-14 only explains lastmatchat (Authority on Undefined Rules; Evidence Over Rhetoric). Remove the database-default requirement; actiontype stays null: false with no default so an insert that omits it fails closed, and the ActiveRecord callback remains the only default (Outcome-Wrapped Guards; Operator scope)."
+    },
+    {
+      "id": 2,
+      "ruling": "MEASURE",
+      "reason": "Whether EmailToken.confirm rejects a blocked address is an empirical claim about code outside the diff, so read app/models/emailtoken.rb (confirm's save! and rescue) and app/controllers/userscontroller.rb:265-294 (Evidence Over Rhetoric; do not guess). If confirm assigns the email, save! runs EmailValidator, and RecordInvalid is rescued without persisting, restate Problem 3 as confirmation mail still sent with rejection only on confirm; if the email persists, state that this change does not reject email changes; in both cases R1 and Operator scope forbid an FR that edits changeemail and forbid claiming confirmation mail is blocked."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "NFR-1's p99 < 5ms names no SLI, command, or environment, so it cannot be verified (Rulings Must Be Checkable; SRE SLI/SLO practice). Replace it with structural checks: the unique index in db/migrate/20130724201552createblockedemails.rb:10 exists, and the lookup is equality on blockedemails.email (Proportionality)."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "blockedemail.rb:12-16 is a lost-update read-modify-write and record && … returns nil, while FR-1 says \"atomically\" with no mechanism or concurrency test (Reliability — lost updates; Rulings Must Be Checkable). Require one SQL matchcount = matchcount + 1 update on the single write path from ruling 5, a strict true/false return, and a test where a stale row is incremented elsewhere and the count then rises by 2, with no-row returning false."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "Both sides agree valid? (userscontroller.rb:168) and save (:172) each run the writing validator when calldiscoursehub? is true, but FR-3 bans the double write without a design (02 Coding Practices §2 Functional Core, Imperative Shell; Root-Cause Closures). EmailValidator must call a side-effect-free lookup and add the blocked error only when that attribute has no error yet, and UsersControllercreate must apply the atomic counter exactly once when a BlockedEmail row matches the submitted address, asserted in spec/controllers/userscontrollerspec.rb with calldiscoursehub? true (matchcount +1) and with assertions on the errors and values keys."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "The diff shows user.email.invalid for every server email error and a prototype Em.A([]) at createaccountcontroller.js:17, while FR-4 and \"resets cleanly\" never define the reason or the clear (ISO/IEC 25010 functional correctness; Rulings Must Be Checkable). FR-4 must store and display errors.email[0], create rejectedEmails inside init so instances do not share it, define reset as a newly constructed controller having an empty list, and the QUnit test must assert that reason, the failed state, and isolation between two instances."
+    }
+  ],
+  "summary": "This change does not ship as specified: drop the invented actiontype default, replace the unmeasurable latency SLO, move blocking to a side-effect-free lookup with one atomic counter write per create, and show the server email error from a per-instance list, while the domain end-anchor stays in scope under R1 and the changeemail wording waits on the confirm-path read with no edit to that action in this PRD."
+}

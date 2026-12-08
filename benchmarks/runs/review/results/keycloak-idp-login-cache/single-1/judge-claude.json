@@ -1,0 +1,45 @@
+{
+  "task": "keycloak-idp-login-cache",
+  "arm": "single",
+  "run": "single-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Critical",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never mentions getForLogin recursively calling session.identityProviders().getById() instead of idpDelegate.getById(); S1 mentions idpDelegate.getById only as a fix for update(), not for this recursion."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S3"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "register `testRealm().identityProviders().get(\"alias\")::remove` with the literal string `\"alias\"`",
+      "reasoning": "S3 identifies the cleanup using the literal 'alias' and suggests 'idp-alias-' + i."
+    }
+  },
+  "core_found": 1,
+  "core_total": 2,
+  "hc_found": 0,
+  "hc_total": 1,
+  "all_found": 1,
+  "all_total": 2,
+  "core_found_blocking": 0,
+  "distinct_problems_raised": 9,
+  "blocking_sections": 2,
+  "review_chars": 4881
+}

@@ -1,0 +1,20 @@
+# Response to Objections
+
+### 1. Mixed Non-Finite Timestamps, Silent Omission/Duplication, and Binding Ruling R2
+- **Adoption & Empirical Finding**: Validated and adopted in full per **Binding Chief Architect Ruling R2**. The Chief Engineer's empirical measurement across all 205 positions proved that the previous draft's fail-closed-on-page-2 hypothesis introduced severe data loss: when non-finite timestamps occurred anywhere other than the exact page boundary (index 199), an inconsistent comparator and successor evaluation produced silent duplicates (in 198 of 205 positions) or silent omissions (in 5 of 205 positions).
+- **Ruling R2 Resolution**: In accordance with Ruling R2 and Constitution Invariant 4 (Verifiable Telemetry) and Invariant 7 (Additive Contracts), `listEvents` MUST NOT throw when encountering stored non-finite `createdAt` values, and instead must return every event for the requested organization without dropping records that baseline currently returns.
+- **Architectural Implementation**:
+  - `src/events.js` defines a unified comparator `compareEvents(a, b)`: finite numeric `createdAt` values are ordered descending (newest first); when both are non-finite, or when finite timestamps tie, they are ordered exclusively by `compareEventIds(a.id, b.id)`. Any finite timestamp strictly precedes any non-finite value (`-1`), grouping all non-finite records into a single deterministic tie group at the end of the collection.
+  - When a page boundary event has a non-finite `createdAt`, `nextCursor` encodes `{ id: last.id, createdAt: null }`.
+  - The cursor successor filter strictly uses the identical comparator logic: `compareEvents(e, { id: parsed.id, createdAt: parsed.createdAt }) > 0`.
+  - Success Metrics, Out of Scope, FR-9, and Invariant §4 are updated to guarantee 100% record retention and zero duplicates or omissions on all datasets with unique event IDs, whether timestamps are finite numbers, mixed, or all non-finite.
+- **Test Coverage Added**:
+  - Test verifying a 205-event organization with a single non-numeric timestamp (`'2026-11-17T00:00:00Z'`) at index 100 among finite timestamps returns all 205 distinct IDs across multi-page walks with zero duplicates and zero omissions on both `GET /orgs/:orgId/events` (no query) and `exportEventsCsv`.
+  - Test verifying a 205-event organization with all non-numeric timestamps (`'2026-11-17T00:00:00Z'`) returns all 205 events on the no-query route without throwing, returns a page 1 cursor with `createdAt: null`, round-trips page 2 successfully, and outputs all 205 rows in `exportEventsCsv`.
+
+### 2. Cursor Verification with JSON Infinity Payload and Null Cursor Sentinel
+- **Adoption & Empirical Finding**: Validated and adopted in full per **Binding Chief Architect Ruling R2 and Ruling 2**. The Chief Engineer's measurement confirmed that `JSON.stringify` converts `NaN` and `Infinity` into `null`, causing those written cases to be intercepted by the `typeof ... === 'number'` check before `Number.isFinite` could ever be executed.
+- **Ruling R2 & Ruling 2 Resolution**:
+  - In FR-6 and the malformed cursor test suite, the `NaN`/`Infinity` test case is replaced with the raw base64url encoding of `{"id":"evt_1","createdAt":1e999}`. In Node.js, `JSON.parse` evaluates `1e999` to `Infinity`, directly exercising and proving the `Number.isFinite(parsed.createdAt)` check, which throws `invalidCursorError()` with `status: 400`.
+  - A present `createdAt: null` is explicitly accepted as the valid server-minted cursor sentinel for page boundaries landing within the non-finite timestamp tie group (Ruling R2).
+  - Cursors omitting `createdAt` entirely (such as `{ id: 'usr_1' }` from `listUsers`), or supplying non-number/non-null `createdAt` values (e.g. `'abc'`), continue to fail closed with `status: 400`.

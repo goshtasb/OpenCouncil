@@ -1,0 +1,16 @@
+# Response to Objections
+
+## Objection 1: Ruling R5 Not Visibly Enforced in Multi-Page Export Test Fixture
+- **Chief Engineer's Finding**: In Test Plan §4 (`test/export.test.js`, `exports full audit trail across multiple pages as CSV`), the test specification seeded 250 `org_1` events with explicit IDs `evt_00000001..evt_00000250` via `createDb({ events: [...] })`, but stated only "Seeds 5 events for org_2" without identifying the seeding mechanism or ID range. Because `createDb` performs zero ID validation (`src/db.js:5`), an ambiguous fixture specification allows accidental ID collisions between `org_1` and `org_2`, violating binding Ruling R5 ("every new test MUST insert distinct ids").
+- **Council Lead Verdict**: **Adopted**. The objection is factually precise and enforces architectural discipline under Ruling R5. 
+- **Specification Changes Made**:
+  1. Updated Test Plan §4 (`test/export.test.js: exports full audit trail across multiple pages as CSV`) to explicitly define the seeding mechanism and sequential ID allocation: the 5 `org_2` events MUST be appended via `recordEvent` immediately after `createDb`. Because `db.events` contains 250 seeded items, `db.nextEventId` initializes to 251 (`src/db.js:5`), guaranteeing that `recordEvent` assigns distinct sequential IDs `evt_00000251` through `evt_00000255`, preventing any ID collision with the seeded `org_1` records.
+  2. Added a binding precondition to Test Plan §1 (*Test Level & Harness*): "Fixtures that mix `createDb` seeding with `recordEvent` MUST keep ids distinct (R5)."
+  3. Strengthened the tenant isolation test in Test Plan §2 (`test/events.test.js: isolates tenants and rejects foreign cursor leakage`) to explicitly seed `org_1` (timestamps `1000, 2000, 3000`) and `org_2` (timestamps `1500, 2500, 3500`) via `recordEvent` on a fresh database, guaranteeing distinct auto-incremented IDs `evt_00000001` through `evt_00000006` per Ruling R5.
+
+## Objection 2: Line Count Forecast Stated as Fact in Standards Compliance
+- **Chief Engineer's Finding**: In Engineering Standards Compliance (S-00 Master Manifest), the draft asserted that all modified files "remain well below the 250-line review trigger (each file < 130 lines)". Because implementation has not yet occurred, stating `< 130 lines` as an empirical fact is an unverified forecast. `test/events.test.js` is expanding by 9 test cases with substantial fixtures, making an estimate of 150–180 lines likely, while the actual governing standard (02 Coding Practices §3) defines 250 lines as the review trigger.
+- **Council Lead Verdict**: **Adopted**. In accordance with Principle 4 (*Evidence or Nothing*), a specification must not state an unverified projection as an active code fact.
+- **Specification Changes Made**:
+  1. Replaced the speculative `< 130 lines` statement in *Engineering Standards Compliance → S-00 Master Manifest* with the normative, testable RFC 2119 requirement: "each modified or new file MUST be ≤ 250 lines (02 Coding Practices §3), checked with `wc -l` on the PR diff."
+  2. Updated *Engineering Standards Compliance → S-02 Coding Practices §3* to explicitly require that all modified and new files adhere to the ≤ 250 line review trigger, verified via `wc -l` during review.

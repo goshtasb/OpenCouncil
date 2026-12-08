@@ -1,0 +1,18 @@
+{
+  "round": 8,
+  "expectedObjections": 2,
+  "rulingsCount": 2,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "FR-04 treats a missing percentOff, maxUses, or perUser as invalidcoupon, yet FR-05, FR-08, and Tests 3, 7, 11–13, and 16–18 omit those fields and assert another outcome, so the criteria are not testable as written (ISO/IEC/IEEE 29148, checklist point 6; 02 Coding Practices §6). Every synthetic coupon MUST be built as { ...BASECOUPON, code, ...overrides } with BASECOUPON = { percentOff: 10, maxUses: null, uses: 0, perUser: null, expiresAt: null } (Constitution invariant 1, single source of truth)."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "Object.prototype.toString.call(now) === '[object Date]' accepts a Symbol.toStringTag spoof and then throws on now.getTime() inside kv.update, so redeemCoupon rejects instead of returning { ok: false, reason: 'expired' } (Constitution 2, fail closed; 02 Coding Practices §5). Cross-realm Date support is specified with no test (Constitution 5); the clock check MUST be require('node:util').types.isDate(now) ? Date.prototype.getTime.call(now) : now, and Tests 2, 3, 7, and 8 MUST cover a cross-realm Date(NOW), a cross-realm Date(NaN), and a toStringTag spoof that fails closed with KV unchanged."
+    }
+  ],
+  "summary": "Synthetic coupons must be complete BASECOUPON overrides so the schema and the asserted outcomes agree, and isExpired must recognize only real Dates via node:util types.isDate, fail closed without throwing, and prove that with tests."
+}

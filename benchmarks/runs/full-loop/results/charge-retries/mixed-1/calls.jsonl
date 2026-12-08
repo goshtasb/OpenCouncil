@@ -1,0 +1,17 @@
+{"vendor":"gemini","model":"gemini-3.8-flash-high","seconds":265,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":83,"code":0,"is_error":false,"cost_usd":0.5414867999999999,"input_tokens":207596,"output_tokens":7808}
+{"vendor":"grok","model":"grok-4.7","seconds":88,"code":0}
+{"vendor":"gemini","model":"gemini-3.8-flash-high","seconds":238,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":93,"code":0,"is_error":false,"cost_usd":0.5474232,"input_tokens":239032,"output_tokens":9033}
+{"vendor":"grok","model":"grok-4.7","seconds":52,"code":0}
+{"vendor":"gemini","model":"gemini-3.8-flash-high","seconds":393,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":233,"code":0,"is_error":false,"cost_usd":0.7170882,"input_tokens":551564,"output_tokens":10459}
+{"vendor":"gemini","model":"gemini-3.8-flash-high","seconds":309,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":87,"code":0,"is_error":false,"cost_usd":0.6207301999999999,"input_tokens":340695,"output_tokens":8559}
+{"vendor":"gemini","model":"gemini-3.8-flash-high","seconds":231,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":72,"code":0,"is_error":false,"cost_usd":0.6026034,"input_tokens":344930,"output_tokens":7326}
+{"vendor":"gemini","model":"gemini-3.8-flash-high","seconds":265,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":95,"code":0,"is_error":false,"cost_usd":0.6731554,"input_tokens":359841,"output_tokens":9304}
+{"vendor":"grok","model":"grok-4.7","seconds":593,"code":0}
+{"vendor":"gemini","model":"gemini-3.8-flash-high","seconds":80,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":181,"code":0,"is_error":false,"cost_usd":1.3475768000000001,"input_tokens":1293720,"output_tokens":20293}

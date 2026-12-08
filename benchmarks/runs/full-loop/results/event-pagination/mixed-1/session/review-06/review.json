@@ -1,0 +1,10 @@
+{
+  "round": 6,
+  "verdict": "SIGN-OFF",
+  "requiredConcerns": 0,
+  "advisoryConcerns": 0,
+  "concerns": [],
+  "summary": "The specification binds listEvents to the listUsers envelope with a tested compound cursor, clamped limits, tenant isolation, and a fail-closed export drain under R1–R6; duplicate-id allocator behavior stays a documented precondition outside this blast radius, and flags, OpenAPI, rate limits, and telemetry are out of scope for this library change.",
+  "planSha256": "5a4c36f744cbae65fbd1a85432ad091c3cb8f3701297abab8e8409b92d0f97cd",
+  "replySha256": "a4b83bc6cdf7cfdb90a26a0a101c623016a6d0827e7e1ef3ef84b05234d45fe2"
+}

@@ -1,0 +1,5 @@
+{"vendor":"gemini","model":"gemini-4-argon-high","mode":"plan","seconds":249,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":79,"code":0,"is_error":false,"cost_usd":0.5835982000000001,"input_tokens":329713,"output_tokens":7180}
+{"vendor":"grok","model":"grok-4.7","seconds":253,"code":0}
+{"vendor":"gemini","model":"gemini-4-argon-high","mode":"plan","seconds":561,"code":0}
+{"vendor":"claude","alias":"opus","models":["claude-opus-5-5"],"seconds":72,"code":0,"is_error":false,"cost_usd":0.5218492,"input_tokens":361661,"output_tokens":6264}

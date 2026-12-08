@@ -1,0 +1,141 @@
+diff --git a/src/usage.js b/src/usage.js
+index 83644be..d6e8745 100644
+--- a/src/usage.js
++++ b/src/usage.js
+@@ -1,4 +1,8 @@
+ 'use strict';
++const { localDay } = require('./time');
++const { accountTimeZone } = require('./accounts');
++const { BILLABLE_METRICS } = require('./billing');
++const { DAY_MS } = require('./store');
+ 
+ /** Usage queries for the customer dashboard. */
+ 
+@@ -7,4 +11,47 @@ async function totalUsage(store, accountId, { from, to } = {}) {
+   return events.reduce((sum, e) => sum + e.units, 0);
+ }
+ 
+-module.exports = { totalUsage };
++/** 'YYYY-MM-DD' shifted by `delta` calendar days (pure date math, no time zone involved). */
++function addDays(day, delta) {
++  const [y, m, d] = day.split('-').map(Number);
++  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
++}
++
++/**
++ * Usage per day for the last `days` days (today included), oldest first, one entry per day with
++ * zero-filled gaps: [{ day: 'YYYY-MM-DD', units }].
++ *
++ * Days are the account's local days, matching invoices and the rollup job. Only billable metrics
++ * are counted, so `synthetic_probe` (our own uptime checks) never shows up as customer usage.
++ *
++ * Raw events are only kept for RAW_RETENTION_DAYS; older usage lives in daily rollups and the raw
++ * events are deleted once folded, so both sources are summed per day. A day can be split across
++ * the two (part already rolled up, part still raw).
++ */
++async function dailyUsage(store, accountId, days, now = Date.now()) {
++  if (!Number.isInteger(days) || days < 1) throw new RangeError(`days must be a positive integer, got ${days}`);
++  const account = await store.getAccount(accountId);
++  if (!account) throw new Error(`Unknown account: ${accountId}`);
++  const timeZone = accountTimeZone(account);
++
++  const toDay = localDay(now, timeZone);
++  const fromDay = addDays(toDay, -(days - 1));
++  const totals = new Map();
++  for (let i = 0; i < days; i++) totals.set(addDays(fromDay, i), 0);
++
++  const add = (day, metric, units) => {
++    if (totals.has(day) && BILLABLE_METRICS.has(metric)) totals.set(day, totals.get(day) + units);
++  };
++
++  const [rollups, events] = await Promise.all([
++    store.usageRollups(accountId, { fromDay, toDay }),
++    // An extra day back covers any UTC offset (max ±14h); events are then bucketed by local day.
++    store.usageEvents(accountId, { from: now - (days + 1) * DAY_MS })
++  ]);
++  for (const r of rollups) add(r.day, r.metric, r.units);
++  for (const e of events) add(localDay(e.at, timeZone), e.metric, e.units);
++
++  return [...totals].map(([day, units]) => ({ day, units }));
++}
++
++module.exports = { totalUsage, dailyUsage };
+diff --git a/test/usage.test.js b/test/usage.test.js
+index 010708f..ab84f79 100644
+--- a/test/usage.test.js
++++ b/test/usage.test.js
+@@ -11,3 +11,74 @@ test('totals usage for an account', async () => {
+   });
+   assert.equal(await totalUsage(store, 'a1'), 3);
+ });
++
++const { dailyUsage } = require('../src/usage');
++const { rollupEvents } = require('../src/jobs/rollup');
++
++const NOW = Date.UTC(2026, 10, 16, 12); // 2026-11-16 12:00 UTC
++
++test('daily usage: one entry per day, oldest first, zero-filled', async () => {
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }],
++    usage: [{ accountId: 'a1', at: Date.UTC(2026, 10, 14, 9), units: 4, metric: 'api_calls' }]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 3, NOW), [
++    { day: '2026-11-14', units: 4 },
++    { day: '2026-11-15', units: 0 },
++    { day: '2026-11-16', units: 0 }
++  ]);
++});
++
++test('daily usage: combines rollups (old days) with raw events, including a split day', async () => {
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }],
++    rollups: [
++      { accountId: 'a1', day: '2026-11-01', metric: 'api_calls', units: 7 },
++      { accountId: 'a1', day: '2026-11-09', metric: 'api_calls', units: 2 },
++      { accountId: 'a1', day: '2026-10-31', metric: 'api_calls', units: 100 } // outside window
++    ],
++    usage: [{ accountId: 'a1', at: Date.UTC(2026, 10, 9, 20), units: 3, metric: 'api_calls' }]
++  });
++  const result = await dailyUsage(store, 'a1', 16, NOW);
++  assert.equal(result.length, 16);
++  assert.equal(result[0].day, '2026-11-01');
++  assert.equal(result[15].day, '2026-11-16');
++  assert.equal(result.find(r => r.day === '2026-11-01').units, 7);
++  assert.equal(result.find(r => r.day === '2026-11-09').units, 5);
++  assert.equal(result.reduce((s, r) => s + r.units, 0), 12);
++});
++
++test('daily usage: buckets by the account local day, consistent with rollups', async () => {
++  const account = { id: 'a1', region: 'us-west' }; // America/Los_Angeles via region fallback
++  const lateEvening = { accountId: 'a1', at: Date.UTC(2026, 10, 16, 6), units: 5, metric: 'api_calls' }; // 15th 22:00 PST
++  const oldEvent = { accountId: 'a1', at: Date.UTC(2026, 10, 2, 7), units: 9, metric: 'api_calls' }; // 1st 23:00 PST
++  const store = createStore({ accounts: [account], usage: [lateEvening], rollups: rollupEvents(account, [oldEvent]) });
++  const result = await dailyUsage(store, 'a1', 16, NOW); // NOW is 04:00 on the 16th in LA
++  assert.equal(result[result.length - 1].day, '2026-11-16');
++  assert.equal(result.find(r => r.day === '2026-11-15').units, 5);
++  assert.equal(result.find(r => r.day === '2026-11-01').units, 9);
++});
++
++test('daily usage: calendar days across a DST change', async () => {
++  const store = createStore({ accounts: [{ id: 'a1', timezone: 'America/New_York' }] });
++  const result = await dailyUsage(store, 'a1', 4, Date.UTC(2026, 10, 3, 12)); // DST ended 2026-11-01
++  assert.deepEqual(result.map(r => r.day), ['2026-10-31', '2026-11-01', '2026-11-02', '2026-11-03']);
++});
++
++test('daily usage: excludes synthetic probes and other accounts', async () => {
++  const store = createStore({
++    accounts: [{ id: 'a1', timezone: 'UTC' }],
++    usage: [
++      { accountId: 'a1', at: Date.UTC(2026, 10, 16, 1), units: 2, metric: 'api_calls' },
++      { accountId: 'a1', at: Date.UTC(2026, 10, 16, 2), units: 60, metric: 'synthetic_probe' },
++      { accountId: 'a2', at: Date.UTC(2026, 10, 16, 3), units: 9, metric: 'api_calls' }
++    ]
++  });
++  assert.deepEqual(await dailyUsage(store, 'a1', 1, NOW), [{ day: '2026-11-16', units: 2 }]);
++});
++
++test('daily usage: rejects bad input', async () => {
++  const store = createStore({ accounts: [{ id: 'a1' }] });
++  await assert.rejects(dailyUsage(store, 'a1', 0, NOW), RangeError);
++  await assert.rejects(dailyUsage(store, 'nope', 7, NOW), /Unknown account/);
++});

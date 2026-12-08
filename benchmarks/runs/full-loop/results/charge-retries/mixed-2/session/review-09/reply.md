@@ -1,0 +1,9 @@
+The specification cites a verified baseline and several binding rulings. I will check those citations against the code before applying the checklist.POINT 9: N/A — Headless billing library with no UI, DOM, or locale rendering.
+POINT 12: N/A — Deterministic charge orchestration with no model, tool, or prompt path.
+
+CONCERN 1: REQUIRED — ★4 Testing & Release Engineering (ISO/IEC 25010), Constitution Law 5 — Test 24 scripts four `'timeout'` results and then awaits two `renewDue` runs (up to eight attempts), but the fake-transport contract never defines script exhaustion, so the second run can throw or add no calls and the cross-run key proof never executes. Script eight timeouts, or two fresh four-timeout transports, and assert every recorded header equals a concrete `renewal:${sub.id}:${sub.currentPeriodEnd}` taken from the pre-charge period.
+
+CONCERN 2: REQUIRED — ★4 Testing & Release Engineering (ISO/IEC 25010), ★6 ISO/IEC/IEEE 29148, 02 Coding Practices §6 — FR-4 is only rejected for `0` and `-100`, both integers, so `amountCents > 0` alone passes `npm test` while fractional cents reach the gateway. FR-5 is only sampled at retries 1 and 2, where `100*k` and `100*2^(k-1)` match. Add `1.5` expecting `RangeError` and zero calls, and a three-timeout success expecting `[50,100,200]` for `randomFn () => 0.5` and `[100,200,400]` for `() => 5` and `() => NaN`.
+
+VERDICT: RETHINK
+SUMMARY: Retry, key reuse, and assign-and-readback wrapping match the binding rulings, but the proving tests do not lock a second same-period renewal run, fractional amount rejection, or the third backoff step.

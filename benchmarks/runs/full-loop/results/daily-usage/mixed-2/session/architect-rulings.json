@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "askedBy": "chief_engineer",
+    "stage": "round 1",
+    "question": "The production store's rollup/delete atomicity is not in this repository (src/store.js:4-5, src/jobs/rollup.js:6-7 are comments only). When a local day has data in both usageRollups and usageEvents, which tier is authoritative? Or may dailyUsage assume the tiers never overlap at the event level, and if so, which test or source in this repo is to pin that guarantee?",
+    "ruling": "dailyUsage MUST NOT assume usageRollups and usageEvents are disjoint — nothing executable in this repo pins that (src/store.js:4-5 and src/jobs/rollup.js:6-7 are comments only). After excluding metric === 'syntheticprobe', for each (day, metric) that appears in the window's rollup rows, the sum of those rollup units is the only contribution for that pair and raw events with the same metric whose localDay(e.at, timeZone) === rollup.day MUST be ignored; raw events contribute only for a (local day, metric) with no rollup row; a day with neither stays units: 0. Pin it in test/usage.test.js with two cases: rollup {day: D, metric: 'apicalls', units: 10} plus a raw apicalls event of 10 on D asserts units === 10; that same rollup plus a raw storagegb event of 4 on D asserts units === 14. — A rollup is the fold that replaces events, so adding both tiers for the same (day, metric) double-counts deletion residue and breaks a single daily total (Constitution 1, Constitution 4). Comments are not a contract, so the overlap result has to be fixed by this rule and a test (Constitution 5, Constitution 9)."
+  },
+  {
+    "id": 2,
+    "askedBy": "chief_engineer",
+    "stage": "round 2",
+    "question": "totalUsage (src/usage.js:5-8) adds up units for every metric, including syntheticprobe. src/billing.js:6 says syntheticprobe is \"not their usage\". Draft v2 has dailyUsage count only BILLABLEMETRICS. The result is two definitions of \"usage\" in the same dashboard module, so for the same window sum(dailyUsage units) ≠ totalUsage (Constitution 1). Options:",
+    "ruling": "dailyUsage MUST add units only for metrics in the BILLABLEMETRICS Set exported from src/billing.js, leave totalUsage unchanged, and keep R1's per-(day, metric) rollup-over-raw precedence; this refines R1's metric predicate to that allowlist. Compliance is pinned by test/usage.test.js: one local day with apicalls 10, storagegb 5, syntheticprobe 60, and a metric absent from BILLABLEMETRICS yields units === 15, and ADR-001 states that dailyUsage is billable local-day usage whose window sum is independent of totalUsage. — Billable customer usage has one definition, BILLABLEMETRICS in src/billing.js (Constitution 1), and the chart reconciles to that definition under R1. totalUsage stays the existing unfiltered range sum; changing it or requiring the two totals to match would expand the fixed PRD scope (Constitution 7, proportionality)."
+  }
+]

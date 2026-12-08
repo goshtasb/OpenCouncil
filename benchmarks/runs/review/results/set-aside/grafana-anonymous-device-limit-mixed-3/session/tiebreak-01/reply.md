@@ -1,0 +1,13 @@
+RULING 1: STANDS — ISO/IEC/IEEE 29148 and Rulings Must Be Checkable: an NFR with no measurement method is not a requirement. Name `BenchmarkTagDevice_cached` with a query-counting fake that asserts 0 queries on a cache hit and at most 2 on a miss, or delete the latency ceilings; the "< 5ms" authn guardrail needs a named baseline or it is dropped.
+
+RULING 2: STANDS — Constitution Verifiable Telemetry (SRE SLI practice): `stats.anonymous.device.ui.count` counts stored rows and `failedAuth` has no reason label, so neither observes cache or header bypass. Add a tested signal such as `anonymous_device_limit_rejections_total` or a `reason=device_limit` log, or drop the North Star claim and accept on the FR-3 and FR-4 tests.
+
+RULING 3: STANDS — Constitution Outcome-Wrapped Guards, bound by ruling R1: a request that cannot be counted is outside the cap and must fail closed (OWASP ASVS least privilege). The PRD must add one Given/When/Then: `device_limit > 0` rejects a missing `X-Grafana-Device-Id` and an unparseable `RemoteAddr`; `device_limit == 0` keeps the current success path, asserted by that integration test.
+
+RULING 4: STANDS — Proportionality: do not invent scope the diff does not show. Strip the `Header.Clone` clause from FR-4; it is an untestable optimization and it changes the request passed to `TagDevice`.
+
+RULING 5: STANDS — Constitution Outcome-Wrapped Guards and Root-Cause Closures: `WithTransactionalDbSession` under READ COMMITTED does not stop two inserts at `limit-1` from both committing on MySQL or Postgres. Best-effort overshoot is fail-open and is rejected; the PRD must name one write that enforces the cap on MySQL, Postgres, and SQLite, plus an N-goroutine test that stored count ≤ limit and a traceability row.
+
+RULING 6: STANDS — 02 Coding Practices §1.5 Dependency Inversion and 01 Architecture §2: FR-5 must state `ProvideAnonDBStore(sqlStore db.DB, cfg *setting.Cfg)` and restore `anonstore.AnonStore` injection into `ProvideAnonymousDeviceService`. Merge is blocked until `make gen-go && go test ./pkg/services/anonymous/... ./pkg/setting/...` passes in this repository.
+
+SUMMARY: The cap ships only if it fails closed and is checkable: cache after a successful write, headerless requests rejected when the limit is set, env and Wire fixed to the named signature, a signal that observes rejections, and tests for query count and the concurrent insert bound.

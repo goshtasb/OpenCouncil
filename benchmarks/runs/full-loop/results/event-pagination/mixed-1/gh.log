@@ -1,0 +1,8 @@
+gh pr view council/event-pagination --json url --jq .url
+gh pr create --base main --head council/event-pagination --title [Council] event-pagination --body Automated PR generated from Open Council session 20261116200023-event-pagination.
+
+Approved PRD sha256: 5a4c36f744cbae65fbd1a85432ad091c3cb8f3701297abab8e8409b92d0f97cd
+Signed off by: chief_engineer, chief_architect, lead_pm
+
+## Harness verification
+- PASS `test` — `npm test` (0.2s) — 12-point #4 Testing & Release Engineering

@@ -1,0 +1,38 @@
+{
+  "round": 1,
+  "expectedObjections": 6,
+  "rulingsCount": 6,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "MEASURE",
+      "reason": "Run one spec that mentions a user with no topicusers row, sends that notification through UserNotifications, and prints TopicUser.findby(userid:, topicid:) before any unsubscribe request. If the row is absent, FR-1 and Test Plan item 1 MUST use that mention fixture and expect muted with notificationsreasonid = userchanged; if TopicUser.change(..., lastemailedpostnumber:) in that mailer inserted a row, keep the Lead's separate no-row case and leave the mention path off the nil fixture (Evidence Over Rhetoric; the diff shows that change call in the same mailer method)."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "Root-Cause Closures and S-02 Coding Practices §6 require the mute to be stored through TopicUser.change so notificationsreasonid becomes userchanged, and the test plan MUST unsubscribe from regular with notificationsreasonid: nil, call TopicUser.updatelastread past the auto-track threshold, and assert the level stays muted. A column assertion alone leaves the auto-track branch at app/models/topicuser.rb:158-164 unproven."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "RFC 9110 §9.2.1 and OWASP CSRF require an FR where GET /t/:slug/:topicid/unsubscribe leaves notificationlevel unchanged and the level is set once through TopicUser.change on the existing non-GET notification update, with stopnotifications copy matching that outcome. S-02 Coding Practices §6 plus SRE idempotency: the acceptance test asserts one GET leaves the stored level unchanged and two mutating requests leave the same level as one."
+    },
+    {
+      "id": 4,
+      "ruling": "MEASURE",
+      "reason": "Run rg -n \"addunsubscribelink\" -g '!vendor/' -g '!nodemodules/' and record every caller. If every in-repo true also passes unsubscribeurl, reword Executive Summary item 4 and the Problem Statement bullet as a fragile contract and keep FR-3 as hardening; if any in-repo caller sets the flag without unsubscribeurl, the regression wording stays and the test plan MUST name that caller (Evidence Over Rhetoric; unverified plugins stay out of the regression claim and FR-3 stays)."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "Outcome-Wrapped Guards and ISO/IEC/IEEE 29148 require the logged-out email click, the primary journey, to be an FR with a request spec: an unauthenticated HTML GET redirects to login and returns to the same unsubscribe URL. A silent redirectto \"/\" stays off the acceptance criteria; token unsubscribe stays out of scope."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "ISO/IEC/IEEE 29148 verifiability and proportionality require dropping the unmeasured p95 ≤ 150 ms figure and restating the bound as one TopicUser.change call asserted in the controller spec (S-02 Coding Practices §6). The requirement is that single call; the SQL statement count inside change stays an implementation detail."
+    }
+  ],
+  "summary": "The change stays unshipped until the PRD keeps GET free of notification writes, persists the mute only through an idempotent TopicUser.change that survives auto-track, specifies the logged-out return path, drops the unmeasured latency SLO, and settles the mention nil-row fixture and the unsubscribeurl caller blast radius with the two named checks."
+}

@@ -1,0 +1,61 @@
+{
+  "task": "sentry-github-oauth-state",
+  "arm": "single",
+  "run": "single-3",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never says that a missing github_authenticated_user pipeline state value causes a null reference; S5 only notes an untested case where /user returns no login."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "security",
+      "core": true,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "the OAuth `state` value is a constant anyone can compute, so it gives no CSRF protection",
+      "reasoning": "S1 says that using the static pipeline.signature as the OAuth state gives no CSRF protection and recommends a random nonce per pipeline."
+    },
+    "g3": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S2",
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "`KeyError` crash when the integration has no `metadata[\"sender\"]`",
+      "reasoning": "S2 identifies the unguarded integration.metadata[\"sender\"][\"login\"] access that raises KeyError when sender was never set, and S5 lists this case as untested."
+    }
+  },
+  "core_found": 2,
+  "core_total": 3,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 3,
+  "core_found_blocking": 2,
+  "distinct_problems_raised": 12,
+  "blocking_sections": 5,
+  "review_chars": 5638
+}

@@ -1,0 +1,22 @@
+== Preflight 2026-11-15 10:01 PST
+open-council-cli 0.3.2, node v26.10.0, Darwin arm64
+benchmark: 534258b 2026-11-15
+-- Claude Code: 2.1.325 (Claude Code)
+   opus -> claude-opus-5-5 (answered: ok)
+-- Antigravity (Gemini): 1.5.9
+   gemini-4-argon-high -> no answer: error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 151h30m21s. AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Ple
+   Lead PM gemini-3.8-flash-high in plan mode -> answered
+   DEVIATION: the pre-registered Lead PM gemini-4-argon-high did not answer, so new mixed runs use gemini-3.8-flash-high.
+-- Grok: grok 1.0.60 (01a8e1c591c0) [stable]
+   keeping grok-4.7 from the batch's first run
+   grok-4.7 with tools off -> answered
+   ✔ lead_pm (antigravity, model gemini-3.8-flash-high): OK, on your Google login (Antigravity takes no API key)
+   ✔ chief_engineer (claude-code, model opus): OK, on your Claude login (run `claude` once to sign in)
+   ✔ chief_architect (grok-cli, model grok-4.7): OK, on your Grok login
+   ✔ Every seat answers. Next: council backlog add "<task>" then council open <slug> --item 001
+-- Gemini judge gemini-4-argon-high did not answer (error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 151h29m37s. AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Ple), so it is skipped for this session; runs are scored by the Claude judge only.
+
+Seats:
+  mixed  = Lead PM gemini-3.8-flash-high (Antigravity), Chief Engineer opus (Claude Code), Chief Architect grok-4.7 (Grok, tools off)
+  single = one Claude Code agent on opus, plan mode, same review instructions
+Judges: claude (Claude opus is the pre-registered one)

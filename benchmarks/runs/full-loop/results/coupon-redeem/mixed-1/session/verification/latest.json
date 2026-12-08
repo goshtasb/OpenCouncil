@@ -1,0 +1,17 @@
+{
+  "verifiedAt": "2026-11-16T22:44:51.573Z",
+  "headSha": "e3b244a5e896f8ab499c868ae636f6eb5454806e",
+  "passed": true,
+  "gates": [
+    {
+      "name": "test",
+      "command": "npm test",
+      "required": true,
+      "standard": "12-point #4 Testing & Release Engineering",
+      "exitCode": 0,
+      "passed": true,
+      "durationMs": 197,
+      "output": "\n> shop-checkout@5.3.1 test\n> node --test test/*.test.js\n\n✔ previews a discount (2.103083ms)\n✔ rejects unknown and expired codes (0.607375ms)\n✔ rejects unknown, expired, non-finite now, Date(NaN), cross-realm Date(NaN), toStringTag spoof, and non-finite numeric expiresAt in preview, including ISO 8601 strings, impossible calendar dates, and malformed dates (4.226125ms)\n✔ previews unexpired ISO 8601 coupons with Z and ±hh:mm timezone offsets, and Date instances (same-realm and cross-realm) at boundaries (1.125375ms)\n✔ redeems unexpired ISO 8601 coupons with Z and ±hh:mm timezone offsets, and Date instances (same-realm and cross-realm), updating KV (4.611709ms)\n✔ rejects expired coupon, non-finite now, Date(NaN), cross-realm Date(NaN), toStringTag spoof, and non-finite numeric expiresAt in redemption without mutating KV (3.570541ms)\n✔ adheres to FR-01 module export and signature contract, including default now pinned via mock timers (3.725042ms)\n✔ normalizes coupon code (trimming and uppercase) in redemption and updates correct KV key (0.859542ms)\n✔ rejects unknown coupon code in redemption and does not mutate KV (0.550916ms)\n✔ redeems coupon successfully and updates usage tallies on legacy records lacking userUses (0.772625ms)\n✔ rejects malformed counters, invalid percentOff, missing fields, and corrupt userUses structures with invalid_coupon without mutating KV (2.219291ms)\n✔ enforces check precedence order: unknown -> expired -> invalid_coupon -> max_uses -> user_required -> per_user (1.186959ms)\n✔ enforces maxUses global limit on unexpired coupon and leaves KV unchanged (0.33275ms)\n✔ enforces perUser limit and isolates special userId keys (__proto__, constructor, toString) with maxUses null (0.583416ms)\n✔ requires valid non-empty string userId when perUser is configured and leaves KV unchanged (0.575583ms)\n✔ does not initialize or update userUses when perUser is null (0.281792ms)\n✔ handles concurrent redemptions racing for global maxUses (0.28775ms)\n✔ handles concurrent redemptions racing for perUser limit (0.270958ms)\n✔ adheres to Ruling R1: second identical call consumes second use or trips limit (0.454792ms)\n✔ enforces operation budget: exactly one kv.update and zero get/set per redemption (0.453958ms)\n✔ in-memory createKv: kv.update serializes concurrent mutations on a single key (3.784584ms)\n✔ in-memory createKv: returning undefined from update leaves key unchanged and missing key absent (1.017917ms)\n✔ in-memory createKv: update resolves to fn return value (0.329791ms)\n✔ in-memory createKv: throwing in update rejects but does not jam subsequent updates (0.504375ms)\n✔ spends credit once even when two checkouts race (2.422167ms)\nℹ tests 25\nℹ suites 0\nℹ pass 25\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 53.113084"
+    }
+  ]
+}

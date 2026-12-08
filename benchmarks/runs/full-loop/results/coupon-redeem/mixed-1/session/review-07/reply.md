@@ -1,0 +1,9 @@
+The v5 concerns turn on date parsing, code normalization, and erasure. I'll check the cited sources and the new expiration algorithm against those rulings.CONCERN 1: REQUIRED — Checklist point 4 (Testing & Release Engineering) and point 6 (ISO/IEC/IEEE 29148) — The new rollover predicate `dt.getUTCFullYear() === y && dt.getUTCDate() === d` compares UTC numbers with regex captures, which are strings, so `2026 === "2026"` and `1 === "01"` are both false and every well-formed ISO instant, including the unexpired `Z` and `+02:00` acceptances, is expired before `targetEpoch` is computed. Convert each captured component with `Number` or `parseInt(..., 10)` before `Date.UTC` and before those strict equality checks.
+
+CONCERN 2: REQUIRED — Checklist point 5 (GDPR/CCPA, ISO/IEC 27701 retention and deletion) — The new retention sentence says expiring a coupon permanently purges `userUses`, but the Immediate Campaign Expiration runbook only sets `expiresAt: 0` and returns the rest of the record, identifiers included. State that deleting the `coupon:<CODE>` record purges tallies and that setting `expiresAt` retains them; erasure remains the runbook that rebuilds `userUses` without that user.
+
+POINT 9: N/A — No user interface is introduced or changed, so WCAG 2.2, EN 301 549, ARIA, and ICU/CLDR do not apply.
+POINT 12: N/A — The change is deterministic coupon accounting with no model, tools, or prompts.
+
+VERDICT: RETHINK
+SUMMARY: The v5 gaps (Z and offset instants, trimmed-code redemption, and a userUses erasure runbook) are closed, but sign-off is withheld until ISO calendar checks coerce captured components to numbers and retention stops treating expiration as deletion.

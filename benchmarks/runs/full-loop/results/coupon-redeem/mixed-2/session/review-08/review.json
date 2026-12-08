@@ -1,0 +1,29 @@
+{
+  "round": 8,
+  "verdict": "RETHINK",
+  "requiredConcerns": 3,
+  "advisoryConcerns": 0,
+  "concerns": [
+    {
+      "id": 1,
+      "type": "REQUIRED",
+      "principle": "Constitution Law 1 / ISO/IEC/IEEE 29148 (point 6)",
+      "description": "The binding-rulings appendix is a second rule source and, as written, states percentOff = 0, now = expiresAtMs, uses = 0, and reasons invalidcoupon / unknowncode, while the PRD states percentOff = 0, now = expiresAtMs, uses = 0, and invalidcoupon / unknowncode. Keep one ruling text that matches the PRD comparisons and snakecase tokens so a reviewer can verify a single checkable rule."
+    },
+    {
+      "id": 2,
+      "type": "REQUIRED",
+      "principle": "ISO/IEC/IEEE 29148 (point 6)",
+      "description": "NFR-4 requires typeof userId === 'string' before every operation, and Invariant 2 places every unknowncode decision inside kv.update, which contradicts FR-2 (non-string or blank code returns unknowncode with no KV call) and FR-7 (perUser == null still redeems when userId is missing). Rewrite NFR-4 and Invariant 2 so the userId check runs only before a userUses read when perUser != null, and so a bad code returns before any store call."
+    },
+    {
+      "id": 3,
+      "type": "REQUIRED",
+      "principle": "★4 Testing & Release Engineering / Constitution Law 5",
+      "description": "The suite never asserts FR-7’s success path (STAFF20, userId null), FR-13’s preview path (no expiresAt, now null), or the R2 order that invalidnow precedes maxusesreached, while the traceability matrix marks FR-7 and FR-13 covered. Add those three assertions and retarget the matrix so an implementation that rejects a guest redeem, rejects a valid preview, or reports quota exhaustion for a bad clock fails before merge."
+    }
+  ],
+  "summary": "Sign-off is blocked until the rulings text, NFR-4, and Invariant 2 match the FRs and the missing FR-7, FR-13, and invalidnow-before-maxuses tests exist; caller wiring, legacy backfill, idempotency keys, erasure, and production Redis parity stay out of scope because this checkout has no order service, historical orders, or Redis adapter.",
+  "planSha256": "b96d0bb4b68421b294f1ac3a83a8925650a08f3ce22ff57e3c64bf9520034745",
+  "replySha256": "4e99c68fc0636b79497fdd28446dbb219b21556fbba2a11edc96fb9fb85561bf"
+}

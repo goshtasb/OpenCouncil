@@ -1,0 +1,13 @@
+{
+  "id": "20261115201529-review-pr",
+  "slug": "review-pr",
+  "repoPath": "/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.frCeqf/app",
+  "worktreePath": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.frCeqf/h/projects/app-971abe2d/review-worktrees/1794773729885-44729",
+  "baseRef": "main",
+  "baseSha": "df0739a636e66f34a7236ae14ce4209f6a200bcd",
+  "maxRounds": 2,
+  "signoffRevisions": 1,
+  "tiebreakRound": 1,
+  "createdAt": "2026-11-15T20:15:30.941Z",
+  "profile": "quick"
+}

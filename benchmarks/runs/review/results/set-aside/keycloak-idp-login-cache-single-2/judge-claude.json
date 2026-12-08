@@ -1,0 +1,45 @@
+{
+  "task": "keycloak-idp-login-cache",
+  "arm": "single",
+  "run": "single-2",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": false,
+      "severity": "Critical",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review's getById()/idpDelegate point concerns update() evaluating the predicate on the wrapped model, not getForLogin() re-entering the caching layer through session.identityProviders().getById()."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S5"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": false,
+      "quote": "use `testRealm().identityProviders().get(\"alias\")::remove`, which removes the literal alias `\"alias\"`",
+      "reasoning": "S5 flags the cleanup removing the literal alias \"alias\" instead of the created IDP's alias, which is the same issue."
+    }
+  },
+  "core_found": 1,
+  "core_total": 2,
+  "hc_found": 0,
+  "hc_total": 1,
+  "all_found": 1,
+  "all_total": 2,
+  "core_found_blocking": 0,
+  "distinct_problems_raised": 8,
+  "blocking_sections": 2,
+  "review_chars": 5137
+}

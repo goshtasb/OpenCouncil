@@ -1,0 +1,91 @@
+{
+  "task": "grafana-anonymous-device-limit",
+  "arm": "mixed",
+  "run": "mixed-3",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "High",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S1",
+        "S8",
+        "S13",
+        "S19",
+        "S21"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": true,
+      "quote": "concurrent requests at `count == deviceLimit - 1` can overshoot the limit",
+      "reasoning": "The review explicitly flags the TOCTOU race between CountDevices and the insert, which lets concurrent requests exceed the limit, and recommends transactional or atomic enforcement."
+    },
+    "g2": {
+      "found": false,
+      "severity": "Medium",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review treats synchronous rejection of anonymous authentication at the limit as the desired behavior and never raises the loss of non-blocking tagging as a problem."
+    },
+    "g3": {
+      "found": false,
+      "severity": "Low",
+      "category": "doc_defect",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "S12 criticizes RowsAffected()==0 in the PRD's proposed SQL rewrite for expired devices, not the diff's updateDevice mislabeling zero affected rows as limit reached."
+    },
+    "g4": {
+      "found": false,
+      "severity": "Low",
+      "category": "bug",
+      "core": true,
+      "sections": [],
+      "seats": [],
+      "blocking": false,
+      "quote": "",
+      "reasoning": "The review never questions using device.UpdatedAt rather than time.Now() as the bounds of the time window."
+    },
+    "g5": {
+      "found": true,
+      "severity": "High",
+      "category": "bug",
+      "core": true,
+      "sections": [
+        "S1",
+        "S3",
+        "S11",
+        "S19"
+      ],
+      "seats": [
+        "lead",
+        "engineer"
+      ],
+      "blocking": false,
+      "quote": "a rejected device succeeds on its second request and has unrestricted access for 29 minutes",
+      "reasoning": "The review explicitly identifies the cache being populated before CreateOrUpdateDevice, which lets rejected devices bypass the limit for the cache TTL."
+    }
+  },
+  "core_found": 2,
+  "core_total": 5,
+  "hc_found": 2,
+  "hc_total": 2,
+  "all_found": 2,
+  "all_total": 5,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 22,
+  "blocking_sections": 11,
+  "review_chars": 52987
+}

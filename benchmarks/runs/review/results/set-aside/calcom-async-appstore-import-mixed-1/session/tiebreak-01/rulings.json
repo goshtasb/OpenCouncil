@@ -1,0 +1,38 @@
+{
+  "round": 1,
+  "expectedObjections": 6,
+  "rulingsCount": 6,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "S-02 Coding Practices §5 and Outcome-Wrapped Guards: the pre-change forEach already discarded deleteEvent, and the new async callback turns getCalendar failures (including CalendarService construction) into unhandled rejections that the vital/wipemycalother try and the requestReschedule caller never see. Rewrite the Problem Statement and Risk 1 as pre-existing unawaited deletes plus this new loss of synchronous-error handling, and replace all three loops with await Promise.all(bookingRefsFiltered.map(async …)), propagating rejection so requestReschedule fails closed while the two reschedule.ts handlers keep their existing try/logger.error."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "The recurring .forEach(async …) is unchanged context and this diff only adds await getCalendar, so FR-5 is an opportunistic fix of a defect already on 9d7b693 (Root-Cause Closures while these lines are open). S-02 Coding Practices §5 and §6: push each deleteEvent promise before Promise.all(prismaPromises.concat(apiDeletes)), replace the bare await apiDeletes with await Promise.all(apiDeletes), and T-4 must fail on 9d7b693 and on b188954 and pass only after that fix."
+    },
+    {
+      "id": 3,
+      "ruling": "STANDS",
+      "reason": "S-02 Coding Practices §6, at payment and calendar blast radius (Proportionality): T-1 through T-5 must be written and green on the merge commit, because tests/config/singleton.ts auto-mocks @calcom/core/CalendarManager and no test executes getCalendar, videoClient, the reschedule paths, handleCancelBooking, or the payment helpers. T-3 must assert a rejection raised by getCalendar itself, and every test must stub appStore entries as promises so the suite pins the new contract."
+    },
+    {
+      "id": 4,
+      "ruling": "STANDS",
+      "reason": "S-02 Coding Practices §5: every import(\"./…\") in the appStore object literal starts when @calcom/app-store is first imported, and a rejection on a key nobody awaits is unhandled. ISO/IEC/IEEE 29148 and S-03 Documentation §6: the PRD must commit to exactly one of (a) key: () = import(\"./…\") invoked as await appStore[k]() or (b) eager promises with a .catch log on every entry and no lazy-load claim, and apps/docs/pages/developer/app-store.mdx must match that choice; a load-time or bundle goal without a named measurement command is not an NFR."
+    },
+    {
+      "id": 5,
+      "ruling": "STANDS",
+      "reason": "Verifiable Telemetry: performance.mark(\"getBusyCalendarTimesStart\") runs after calendar resolution and times getAvailability, and getVideoAdapters has no mark, so the ≤5 ms p95 figures are not SLIs for this change. Drop NFR-2 and that guardrail; a numeric target may return only with a stubbed N-iteration harness, a recorded 9d7b693 baseline, and a CI run (ISO/IEC/IEEE 29148)."
+    },
+    {
+      "id": 6,
+      "ruling": "STANDS",
+      "reason": "Evidence Over Rhetoric and S-02 Coding Practices §6: approval requires the attached green output of yarn type-check, yarn lint, and the Jest suite on the final commit. Any failure, including \"lib\" in app / \"PaymentService\" in app.lib narrowing over the Awaited dynamic-import union, blocks ship until that command is green; an empty nodemodules does not pass the gate."
+    }
+  ],
+  "summary": "Withhold ship of b188954 until the reschedule and recurring-cancel paths await every delete and preserve fail-closed errors, the PRD tells that history truthfully and locks one testable appStore design, the 5 ms targets are removed or actually measured, and type-check, lint, and T-1–T-5 are green."
+}

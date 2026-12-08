@@ -1,0 +1,30 @@
+ℹ Logins: Antigravity (1 seat): your Google login (Antigravity takes no API key); Claude Code (1 seat): your Claude login (run `claude` once to sign in); Grok (1 seat): your Grok login
+[HARNESS] Session opened: 20261115182751-review-pr (quick profile)
+ℹ Session 20261115182751-review-pr: the council is reviewing 4 files changed since main. This takes a few minutes.
+ℹ Sent to the seats' providers: the diff of pkg/services/authz/rbac.go, pkg/services/authz/rbac/cache.go, pkg/services/authz/rbac/service.go, pkg/services/authz/rbac/service_test.go
+[LEAD PM] Drafting v1...
+[CHIEF ENGINEER] Deliberating round 1...
+[CHIEF ENGINEER] Round 1: RETHINK, open objections 6
+[CHIEF ARCHITECT] Arbitrating deadlock after round 1...
+[LEAD PM] Revising v2...
+[CHIEF ENGINEER] Deliberating round 2...
+[CHIEF ENGINEER] Round 2: SHIP WITH CHANGES, open objections 4
+[HARNESS] Council stalled: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.
+[HARNESS] Partial result (last draft + open objections, not approved): /var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.uuqj2j/h/projects/app-0f5c7b7d/sessions/20261115182751-review-pr/stalled-draft-and-objections.md
+
+After 2 rounds the Chief Engineer still had 4 open objections (16 min 1 s).
+
+What it found (top 3 of 5 on the page):
+  1. The new denial-cache test does not test the denial cache. (pkg/services/authz/rbac/service_test.go:973-996)
+     Chief Engineer, round 1
+  2. Denied checks now go to the database even when the permission cache is warm. (service.go:123-139)
+     Chief Engineer, round 1
+  3. Denial cache keys can collide. (cache.go:30-32)
+     Chief Engineer, round 1
+
+Share it:
+  I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: "The new denial-cache test does not test the denial cache" (pkg/services/authz/rbac/service_test.go:973-996). Try it on yours: npx open-council-cli review
+
+Page:     /var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.uuqj2j/h/projects/app-0f5c7b7d/sessions/20261115182751-review-pr/review.html
+Markdown: /var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.uuqj2j/h/projects/app-0f5c7b7d/sessions/20261115182751-review-pr/review.md (paste into a gist or a PR comment)
+Nothing in your repo was changed, executed or committed. `council init` sets up the full loop, where the council also builds it and runs your gates.

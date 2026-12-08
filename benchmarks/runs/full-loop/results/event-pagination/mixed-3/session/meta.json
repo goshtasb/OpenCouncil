@@ -1,0 +1,13 @@
+{
+  "id": "20261117025014-event-pagination",
+  "slug": "event-pagination",
+  "repoPath": "/private/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.GSDqyC/app",
+  "worktreePath": "/var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/fl.GSDqyC/h/projects/app-32212858/worktree",
+  "baseRef": "main",
+  "baseSha": "7f398b9484feb2db49dbd91e150c0bdd5fec5416",
+  "maxRounds": 10,
+  "signoffRevisions": 2,
+  "tiebreakRound": 7,
+  "createdAt": "2026-11-17T02:50:14.326Z",
+  "profile": "full"
+}

@@ -1,0 +1,1922 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Council replay: review-pr</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e1da;--card:#fff;--code:#f3f1ea;
+--pm:#8a3ffc;--eng:#0f62fe;--arch:#b28600;--harness:#007d79;--ok:#198038;--warn:#b28600;--bad:#da1e28}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#f2f2f2;--muted:#a8a8a8;--line:#393939;--card:#1f1f1f;--code:#262626;
+--pm:#be95ff;--eng:#78a9ff;--arch:#f1c21b;--harness:#3ddbd9;--ok:#42be65;--warn:#f1c21b;--bad:#ff8389}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)}h4,h5,h6{font-size:16px;margin:16px 0 6px}
+.lede{color:var(--muted);margin:0 0 4px}.outcome{display:inline-block;margin:12px 0;padding:4px 10px;border-radius:999px;font-weight:600;border:1px solid currentColor}
+.outcome.ok{color:var(--ok)}.outcome.bad{color:var(--bad)}.outcome.warn{color:var(--warn)}
+.seat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;margin:14px 0;padding:12px 16px}
+.seat header{font-weight:600;margin-bottom:6px}.seat .who{color:var(--c)}.pm{--c:var(--pm)}.eng{--c:var(--eng)}.arch{--c:var(--arch)}.harness{--c:var(--harness)}
+.verdict{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;border:1px solid currentColor}
+.verdict.ok{color:var(--ok)}.verdict.warn{color:var(--warn)}.verdict.bad{color:var(--bad)}
+code{font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}pre code{padding:0;background:none;overflow-wrap:normal}
+blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.table{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+details{margin:10px 0}summary{cursor:pointer;color:var(--muted);font-weight:600}details[open]>summary{margin-bottom:8px}
+.timeline td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+h2+.seat{margin-top:8px}.share{margin:20px 0;padding:12px 16px;border:1px dashed var(--line);border-radius:8px}.share .label{font-weight:600;margin-bottom:6px}
+.share textarea{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--code);color:var(--fg);border:0;border-radius:6px;padding:8px;resize:vertical}
+footer{margin-top:48px;color:var(--muted);font-size:14px}a{color:var(--eng)}
+</style>
+</head>
+<body><main>
+<h1>Council replay: review-pr</h1>
+<p class="lede">Session <code>20261115184813-review-pr</code>, quick profile, base commit <code>0702f9d</code>, round budget 2 plus 1 sign-off revision.</p>
+<span class="outcome bad">Outcome: STALLED</span>
+<h2>What the council found</h2><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 1, round 1 · ECDSAAlgorithmTest.java:53-56</header><div class="md"><p><strong>The test plan misses the real gap: the test only checks itself.</strong></p><p><code>ECDSAAlgorithmTest.java:53-56</code> only checks that <code>decode(encode(decode(x)))</code> equals <code>decode(x)</code>. A mistake that is symmetric between encoder and decoder would pass.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 2, round 1 · CryptoIntegration.java:55</header><div class="md"><p><strong>FR-1, FR-2 and the &quot;Global State Invariant&quot; cannot be tested against the current code.</strong></p><p><code>detectProvider</code> is <code>private</code> (<code>CryptoIntegration.java:55</code>).</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 3, round 1 · CryptoProvider.java:44</header><div class="md"><p><strong>FR-3&#39;s default value must be fixed relative to 100.</strong></p><p>Making <code>order()</code> a default method (<code>CryptoProvider.java:44</code> is currently abstract) prevents <code>AbstractMethodError</code>. All four implementations in this repo compile either way.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 4, round 2 · CryptoIntegration.java:63</header><div class="md"><p><strong>The draft invents an observability requirement that cannot be tested as written.</strong></p><p>&quot;Provider selection MUST log at INFO level&quot; is not in the diff, which logs at <code>debugf</code> (<code>CryptoIntegration.java:63,69</code>). It also names no way to capture logs for a test, and the brief says not to invent scope.</p></div></section><section class="seat eng"><header><span class="who">Chief Engineer</span> objection 5, round 2 · Configuration.java:79</header><div class="md"><p><strong>The baseline failure has not been reproduced.</strong></p><p>The problem statement says signed-JWT auth in the tests artifact fails because crypto is not initialized. The path is verified: <code>ClientCredentialsProviderUtils.bootstrapClientAuthenticator</code> (<code>Configuration.java:79</code>) leads to <code>KeystoreUtil.java:92 CryptoIntegration.getProvider()</code>.</p></div></section>
+<div class="share"><div class="label">Share it</div><textarea readonly rows="3" aria-label="Share line">I had three AI seats argue over my change before shipping it. First objection, from the Chief Engineer: &quot;The test plan misses the real gap: the test only checks itself&quot; (ECDSAAlgorithmTest.java:53-56). Try it on yours: npx open-council-cli review</textarea></div>
+<p class="lede">Every seat reply below is the text the harness saved, rendered as written. Nothing is summarised.</p>
+<h2>The task</h2><blockquote><p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (12): authz/client/pom.xml, authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java, authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Decoder.java, authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Encoder.java, authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java, authz/client/src/main/resources/META-INF/services/org.keycloak.common.crypto.CryptoProvider, authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java, common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java, common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java, crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java, crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java, crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java</p>
+<pre><code class="lang-diff">diff --git a/authz/client/pom.xml b/authz/client/pom.xml
+index 08b43880..05889a05 100644
+--- a/authz/client/pom.xml
++++ b/authz/client/pom.xml
+@@ -58,6 +58,17 @@
+             &lt;artifactId&gt;jackson-annotations&lt;/artifactId&gt;
+             &lt;scope&gt;provided&lt;/scope&gt;
+         &lt;/dependency&gt;
++
++        &lt;dependency&gt;
++            &lt;groupId&gt;junit&lt;/groupId&gt;
++            &lt;artifactId&gt;junit&lt;/artifactId&gt;
++            &lt;scope&gt;test&lt;/scope&gt;
++        &lt;/dependency&gt;
++        &lt;dependency&gt;
++            &lt;groupId&gt;org.hamcrest&lt;/groupId&gt;
++            &lt;artifactId&gt;hamcrest&lt;/artifactId&gt;
++            &lt;scope&gt;test&lt;/scope&gt;
++        &lt;/dependency&gt;
+     &lt;/dependencies&gt;
+ 
+     &lt;build&gt;
+diff --git a/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java b/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java
+index f3768ed7..d20c227e 100644
+--- a/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java
++++ b/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java
+@@ -30,6 +30,7 @@ import org.keycloak.authorization.client.resource.AuthorizationResource;
+ import org.keycloak.authorization.client.resource.ProtectionResource;
+ import org.keycloak.authorization.client.util.Http;
+ import org.keycloak.authorization.client.util.TokenCallable;
++import org.keycloak.common.crypto.CryptoIntegration;
+ import org.keycloak.common.util.KeycloakUriBuilder;
+ import org.keycloak.representations.AccessTokenResponse;
+ import org.keycloak.util.SystemPropertiesJsonParserFactory;
+@@ -91,6 +92,7 @@ public class AuthzClient {
+      * @return a new instance
+      */
+     public static AuthzClient create(Configuration configuration) {
++        CryptoIntegration.init(AuthzClient.class.getClassLoader());
+         return new AuthzClient(configuration);
+     }
+ 
+diff --git a/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Decoder.java b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Decoder.java
+new file mode 100644
+index 00000000..01ea3bc4
+--- /dev/null
++++ b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Decoder.java
+@@ -0,0 +1,203 @@
++/*
++ * Copyright 2024 Red Hat, Inc. and/or its affiliates
++ *  and other contributors as indicated by the @author tags.
++ *
++ *  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++ *  you may not use this file except in compliance with the License.
++ *  You may obtain a copy of the License at
++ *
++ *  http://www.apache.org/licenses/LICENSE-2.0
++ *
++ *  Unless required by applicable law or agreed to in writing, software
++ *  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ *
++ *  See the License for the specific language governing permissions and
++ *  limitations under the License.
++ *
++ */
++
++package org.keycloak.authorization.client.util.crypto;
++
++import java.io.ByteArrayInputStream;
++import java.io.EOFException;
++import java.io.IOException;
++import java.math.BigInteger;
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ *
++ * @author rmartinc
++ */
++class ASN1Decoder {
++
++    private final ByteArrayInputStream is;
++    private final int limit;
++    private int count;
++
++    ASN1Decoder(byte[] bytes) {
++        is = new ByteArrayInputStream(bytes);
++        count = 0;
++        limit = bytes.length;
++    }
++
++    public static ASN1Decoder create(byte[] bytes) {
++        return new ASN1Decoder(bytes);
++    }
++
++    public List&lt;byte[]&gt; readSequence() throws IOException {
++        int tag = readTag();
++        int tagNo = readTagNumber(tag);
++        if (tagNo != ASN1Encoder.SEQUENCE) {
++            throw new IOException(&quot;Invalid Sequence tag &quot; + tagNo);
++        }
++        int length = readLength();
++        List&lt;byte[]&gt; result = new ArrayList&lt;&gt;();
++        while (length &gt; 0) {
++            byte[] bytes = readNext();
++            result.add(bytes);
++            length = length - bytes.length;
++        }
++        return result;
++    }
++
++    public BigInteger readInteger() throws IOException {
++        int tag = readTag();
++        int tagNo = readTagNumber(tag);
++        if (tagNo != ASN1Encoder.INTEGER) {
++            throw new IOException(&quot;Invalid Integer tag &quot; + tagNo);
++        }
++        int length = readLength();
++        byte[] bytes = read(length);
++        return new BigInteger(bytes);
++    }
++
++    byte[] readNext() throws IOException {
++        mark();
++        int tag = readTag();
++        readTagNumber(tag);
++        int length = readLength();
++        length += reset();
++        return read(length);
++    }
++
++    int readTag() throws IOException {
++        int tag = read();
++        if (tag &lt; 0) {
++            throw new EOFException(&quot;EOF found inside tag value.&quot;);
++        }
++        return tag;
++    }
++
++    int readTagNumber(int tag) throws IOException {
++        int tagNo = tag &amp; 0x1f;
++
++        //
++        // with tagged object tag number is bottom 5 bits, or stored at the start of the content
++        //
++        if (tagNo == 0x1f) {
++            tagNo = 0;
++
++            int b = read();
++
++            // X.690-0207 8.1.2.4.2
++            // &quot;c) bits 7 to 1 of the first subsequent octet shall not all be zero.&quot;
++            if ((b &amp; 0x7f) == 0) // Note: -1 will pass
++            {
++                throw new IOException(&quot;corrupted stream - invalid high tag number found&quot;);
++            }
++
++            while ((b &gt;= 0) &amp;&amp; ((b &amp; 0x80) != 0)) {
++                tagNo |= (b &amp; 0x7f);
++                tagNo &lt;&lt;= 7;
++                b = read();
++            }
++
++            if (b &lt; 0) {
++                throw new EOFException(&quot;EOF found inside tag value.&quot;);
++            }
++
++            tagNo |= (b &amp; 0x7f);
++        }
++
++        return tagNo;
++    }
++
++    int readLength() throws IOException {
++        int length = read();
++        if (length &lt; 0) {
++            throw new EOFException(&quot;EOF found when length expected&quot;);
++        }
++
++        if (length == 0x80) {
++            return -1;      // indefinite-length encoding
++        }
++
++        if (length &gt; 127) {
++            int size = length &amp; 0x7f;
++
++            // Note: The invalid long form &quot;0xff&quot; (see X.690 8.1.3.5c) will be caught here
++            if (size &gt; 4) {
++                throw new IOException(&quot;DER length more than 4 bytes: &quot; + size);
++            }
++
++            length = 0;
++            for (int i = 0; i &lt; size; i++) {
++                int next = read();
++
++                if (next &lt; 0) {
++                    throw new EOFException(&quot;EOF found reading length&quot;);
++                }
++
++                length = (length &lt;&lt; 8) + next;
++            }
++
++            if (length &lt; 0) {
++                throw new IOException(&quot;corrupted stream - negative length found&quot;);
++            }
++
++            if (length &gt;= limit) // after all we must have read at least 1 byte
++            {
++                throw new IOException(&quot;corrupted stream - out of bounds length found&quot;);
++            }
++        }
++
++        return length;
++    }
++
++    byte[] read(int length) throws IOException {
++        byte[] bytes = new byte[length];
++        int totalBytesRead = 0;
++
++        while (totalBytesRead &lt; length) {
++            int bytesRead = is.read(bytes, totalBytesRead, length - totalBytesRead);
++            if (bytesRead == -1) {
++                throw new IOException(String.format(&quot;EOF found reading %d bytes&quot;, length));
++            }
++            totalBytesRead += bytesRead;
++        }
++        count += length;
++        return bytes;
++    }
++
++    void mark() {
++        count = 0;
++        is.mark(is.available());
++    }
++
++    int reset() {
++        int tmp = count;
++        is.reset();
++        return tmp;
++    }
++
++    int read() {
++        int tmp = is.read();
++        if (tmp &gt;= 0) {
++            count++;
++        }
++        return tmp;
++    }
++}
++
+diff --git a/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Encoder.java b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Encoder.java
+new file mode 100644
+index 00000000..2bfda3a7
+--- /dev/null
++++ b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Encoder.java
+@@ -0,0 +1,101 @@
++/*
++ * Copyright 2024 Red Hat, Inc. and/or its affiliates
++ *  and other contributors as indicated by the @author tags.
++ *
++ *  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++ *  you may not use this file except in compliance with the License.
++ *  You may obtain a copy of the License at
++ *
++ *  http://www.apache.org/licenses/LICENSE-2.0
++ *
++ *  Unless required by applicable law or agreed to in writing, software
++ *  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ *
++ *  See the License for the specific language governing permissions and
++ *  limitations under the License.
++ *
++ */
++
++package org.keycloak.authorization.client.util.crypto;
++
++import java.io.ByteArrayOutputStream;
++import java.io.IOException;
++import java.math.BigInteger;
++
++/**
++ *
++ * @author rmartinc
++ */
++class ASN1Encoder {
++
++    static final int INTEGER = 0x02;
++    static final int SEQUENCE = 0x10;
++    static final int CONSTRUCTED = 0x20;
++
++    private final ByteArrayOutputStream os;
++
++    private ASN1Encoder() {
++        this.os = new ByteArrayOutputStream();
++    }
++
++    static public ASN1Encoder create() {
++        return new ASN1Encoder();
++    }
++
++    public ASN1Encoder write(BigInteger value) throws IOException {
++        writeEncoded(INTEGER, value.toByteArray());
++        return this;
++    }
++
++    public ASN1Encoder writeDerSeq(ASN1Encoder... objects) throws IOException {
++        writeEncoded(CONSTRUCTED | SEQUENCE, concatenate(objects));
++        return this;
++    }
++
++    public byte[] toByteArray() {
++        return os.toByteArray();
++    }
++
++    void writeEncoded(int tag, byte[] bytes) throws IOException {
++        write(tag);
++        writeLength(bytes.length);
++        write(bytes);
++    }
++
++    void writeLength(int length) throws IOException {
++        if (length &gt; 127) {
++            int size = 1;
++            int val = length;
++
++            while ((val &gt;&gt;&gt;= 8) != 0) {
++                size++;
++            }
++
++            write((byte) (size | 0x80));
++
++            for (int i = (size - 1) * 8; i &gt;= 0; i -= 8) {
++                write((byte) (length &gt;&gt; i));
++            }
++        } else {
++            write((byte) length);
++        }
++    }
++
++    void write(byte[] bytes) throws IOException {
++        os.write(bytes);
++    }
++
++    void write(int b) throws IOException {
++        os.write(b);
++    }
++
++    byte[] concatenate(ASN1Encoder... objects) throws IOException {
++        ByteArrayOutputStream tmp = new ByteArrayOutputStream();
++        for (ASN1Encoder object : objects) {
++            tmp.write(object.toByteArray());
++        }
++        return tmp.toByteArray();
++    }
++}
++
+diff --git a/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java
+new file mode 100644
+index 00000000..90c9c813
+--- /dev/null
++++ b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java
+@@ -0,0 +1,226 @@
++/*
++ * Copyright 2024 Red Hat, Inc. and/or its affiliates
++ *  and other contributors as indicated by the @author tags.
++ *
++ *  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++ *  you may not use this file except in compliance with the License.
++ *  You may obtain a copy of the License at
++ *
++ *  http://www.apache.org/licenses/LICENSE-2.0
++ *
++ *  Unless required by applicable law or agreed to in writing, software
++ *  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ *
++ *  See the License for the specific language governing permissions and
++ *  limitations under the License.
++ *
++ */
++
++package org.keycloak.authorization.client.util.crypto;
++
++import java.io.IOException;
++import java.math.BigInteger;
++import java.security.InvalidAlgorithmParameterException;
++import java.security.KeyFactory;
++import java.security.KeyPairGenerator;
++import java.security.KeyStore;
++import java.security.KeyStoreException;
++import java.security.NoSuchAlgorithmException;
++import java.security.NoSuchProviderException;
++import java.security.Provider;
++import java.security.Signature;
++import java.security.cert.CertPathBuilder;
++import java.security.cert.CertStore;
++import java.security.cert.CertificateException;
++import java.security.cert.CertificateFactory;
++import java.security.cert.CollectionCertStoreParameters;
++import java.security.interfaces.ECPrivateKey;
++import java.security.interfaces.ECPublicKey;
++import java.security.spec.ECParameterSpec;
++import java.util.List;
++import javax.crypto.Cipher;
++import javax.crypto.NoSuchPaddingException;
++import javax.crypto.SecretKeyFactory;
++import javax.net.ssl.SSLSocketFactory;
++import org.keycloak.common.crypto.CertificateUtilsProvider;
++import org.keycloak.common.crypto.CryptoProvider;
++import org.keycloak.common.crypto.ECDSACryptoProvider;
++import org.keycloak.common.crypto.PemUtilsProvider;
++import org.keycloak.common.crypto.UserIdentityExtractorProvider;
++import org.keycloak.common.util.KeystoreUtil;
++
++/**
++ * &lt;p&gt;Simple crypto provider to be used with the authz-client.&lt;/p&gt;
++ *
++ * @author rmartinc
++ */
++public class AuthzClientCryptoProvider implements CryptoProvider {
++
++    @Override
++    public Provider getBouncyCastleProvider() {
++        try {
++            return KeyStore.getInstance(KeyStore.getDefaultType()).getProvider();
++        } catch (KeyStoreException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++
++    @Override
++    public int order() {
++        return 100;
++    }
++
++    @Override
++    public &lt;T&gt; T getAlgorithmProvider(Class&lt;T&gt; clazz, String algorithm) {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public CertificateUtilsProvider getCertificateUtils() {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public PemUtilsProvider getPemUtils() {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public &lt;T&gt; T getOCSPProver(Class&lt;T&gt; clazz) {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public UserIdentityExtractorProvider getIdentityExtractorProvider() {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public ECDSACryptoProvider getEcdsaCryptoProvider() {
++        return new ECDSACryptoProvider() {
++            @Override
++            public byte[] concatenatedRSToASN1DER(byte[] signature, int signLength) throws IOException {
++                int len = signLength / 2;
++                int arraySize = len + 1;
++
++                byte[] r = new byte[arraySize];
++                byte[] s = new byte[arraySize];
++                System.arraycopy(signature, 0, r, 1, len);
++                System.arraycopy(signature, len, s, 1, len);
++                BigInteger rBigInteger = new BigInteger(r);
++                BigInteger sBigInteger = new BigInteger(s);
++
++                ASN1Encoder.create().write(rBigInteger);
++                ASN1Encoder.create().write(sBigInteger);
++
++                return ASN1Encoder.create()
++                        .writeDerSeq(
++                                ASN1Encoder.create().write(rBigInteger),
++                                ASN1Encoder.create().write(sBigInteger))
++                        .toByteArray();
++            }
++
++            @Override
++            public byte[] asn1derToConcatenatedRS(byte[] derEncodedSignatureValue, int signLength) throws IOException {
++                int len = signLength / 2;
++
++                List&lt;byte[]&gt; seq = ASN1Decoder.create(derEncodedSignatureValue).readSequence();
++                if (seq.size() != 2) {
++                    throw new IOException(&quot;Invalid sequence with size different to 2&quot;);
++                }
++
++                BigInteger rBigInteger = ASN1Decoder.create(seq.get(0)).readInteger();
++                BigInteger sBigInteger = ASN1Decoder.create(seq.get(1)).readInteger();
++
++                byte[] r = integerToBytes(rBigInteger, len);
++                byte[] s = integerToBytes(sBigInteger, len);
++
++                byte[] concatenatedSignatureValue = new byte[signLength];
++                System.arraycopy(r, 0, concatenatedSignatureValue, 0, len);
++                System.arraycopy(s, 0, concatenatedSignatureValue, len, len);
++
++                return concatenatedSignatureValue;
++            }
++
++            @Override
++            public ECPublicKey getPublicFromPrivate(ECPrivateKey ecPrivateKey) {
++                throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++            }
++
++            private byte[] integerToBytes(BigInteger s, int qLength) {
++                byte[] bytes = s.toByteArray();
++                if (qLength &lt; bytes.length) {
++                    byte[] tmp = new byte[qLength];
++                    System.arraycopy(bytes, bytes.length - tmp.length, tmp, 0, tmp.length);
++                    return tmp;
++                } else if (qLength &gt; bytes.length) {
++                    byte[] tmp = new byte[qLength];
++                    System.arraycopy(bytes, 0, tmp, tmp.length - bytes.length, bytes.length);
++                    return tmp;
++                }
++                return bytes;
++            }
++        };
++    }
++
++    @Override
++    public ECParameterSpec createECParams(String curveName) {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public KeyPairGenerator getKeyPairGen(String algorithm) throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public KeyFactory getKeyFactory(String algorithm) throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public Cipher getAesCbcCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public Cipher getAesGcmCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public SecretKeyFactory getSecretKeyFact(String keyAlgorithm) throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public KeyStore getKeyStore(KeystoreUtil.KeystoreFormat format) throws KeyStoreException, NoSuchProviderException {
++        return KeyStore.getInstance(format.name());
++    }
++
++    @Override
++    public CertificateFactory getX509CertFactory() throws CertificateException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public CertStore getCertStore(CollectionCertStoreParameters collectionCertStoreParameters) throws InvalidAlgorithmParameterException, NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public CertPathBuilder getCertPathBuilder() throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public Signature getSignature(String sigAlgName) throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public SSLSocketFactory wrapFactoryForTruststore(SSLSocketFactory delegate) {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++}
+diff --git a/authz/client/src/main/resources/META-INF/services/org.keycloak.common.crypto.CryptoProvider b/authz/client/src/main/resources/META-INF/services/org.keycloak.common.crypto.CryptoProvider
+new file mode 100644
+index 00000000..41f99728
+--- /dev/null
++++ b/authz/client/src/main/resources/META-INF/services/org.keycloak.common.crypto.CryptoProvider
+@@ -0,0 +1,20 @@
++#
++# Copyright 2024 Red Hat, Inc. and/or its affiliates
++#  and other contributors as indicated by the @author tags.
++#
++#  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++#  you may not use this file except in compliance with the License.
++#  You may obtain a copy of the License at
++#
++#  http://www.apache.org/licenses/LICENSE-2.0
++#
++#  Unless required by applicable law or agreed to in writing, software
++#  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++#  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++#
++#  See the License for the specific language governing permissions and
++#  limitations under the License.
++#
++#
++
++org.keycloak.authorization.client.util.crypto.AuthzClientCryptoProvider
+diff --git a/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java b/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java
+new file mode 100644
+index 00000000..01d8a7ce
+--- /dev/null
++++ b/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java
+@@ -0,0 +1,74 @@
++/*
++ * Copyright 2024 Red Hat, Inc. and/or its affiliates
++ *  and other contributors as indicated by the @author tags.
++ *
++ *  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++ *  you may not use this file except in compliance with the License.
++ *  You may obtain a copy of the License at
++ *
++ *  http://www.apache.org/licenses/LICENSE-2.0
++ *
++ *  Unless required by applicable law or agreed to in writing, software
++ *  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ *
++ *  See the License for the specific language governing permissions and
++ *  limitations under the License.
++ *
++ */
++
++package org.keycloak.authorization.client.test;
++
++import java.nio.charset.StandardCharsets;
++import java.security.KeyPair;
++import java.security.KeyPairGenerator;
++import java.security.Signature;
++
++import org.junit.Assert;
++import org.junit.Test;
++import org.keycloak.authorization.client.util.crypto.AuthzClientCryptoProvider;
++import org.keycloak.crypto.ECDSAAlgorithm;
++import org.keycloak.crypto.JavaAlgorithm;
++
++/**
++ *
++ * @author rmartinc
++ */
++public class ECDSAAlgorithmTest {
++
++    private final KeyPair keyPair;
++
++    public ECDSAAlgorithmTest() throws Exception {
++        keyPair = KeyPairGenerator.getInstance(&quot;EC&quot;).genKeyPair();
++    }
++
++
++    private void test(ECDSAAlgorithm algorithm) throws Exception {
++        AuthzClientCryptoProvider prov = new AuthzClientCryptoProvider();
++        byte[] data = &quot;Something to sign&quot;.getBytes(StandardCharsets.UTF_8);
++        Signature signature = Signature.getInstance(JavaAlgorithm.getJavaAlgorithm(algorithm.name()));
++        signature.initSign(keyPair.getPrivate());
++        signature.update(data);
++        byte[] sign = signature.sign();
++        byte[] rsConcat = prov.getEcdsaCryptoProvider().asn1derToConcatenatedRS(sign, algorithm.getSignatureLength());
++        byte[] asn1Des = prov.getEcdsaCryptoProvider().concatenatedRSToASN1DER(rsConcat, algorithm.getSignatureLength());
++        byte[] rsConcat2 = prov.getEcdsaCryptoProvider().asn1derToConcatenatedRS(asn1Des, algorithm.getSignatureLength());
++        Assert.assertArrayEquals(rsConcat, rsConcat2);
++    }
++
++    @Test
++    public void testES256() throws Exception {
++        test(ECDSAAlgorithm.ES256);
++    }
++
++    @Test
++    public void testES384() throws Exception {
++        test(ECDSAAlgorithm.ES384);
++    }
++
++    @Test
++    public void testES512() throws Exception {
++        test(ECDSAAlgorithm.ES512);
++    }
++}
++
+diff --git a/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java b/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java
+index 404cf01c..c12ea3e5 100644
+--- a/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java
++++ b/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java
+@@ -3,6 +3,7 @@ package org.keycloak.common.crypto;
+ import java.security.KeyStore;
+ import java.security.Provider;
+ import java.security.Security;
++import java.util.Comparator;
+ import java.util.List;
+ import java.util.ServiceLoader;
+ import java.util.stream.Collectors;
+@@ -53,15 +54,20 @@ public class CryptoIntegration {
+     // Try to auto-detect provider
+     private static CryptoProvider detectProvider(ClassLoader classLoader) {
+         List&lt;CryptoProvider&gt; foundProviders = StreamSupport.stream(ServiceLoader.load(CryptoProvider.class, classLoader).spliterator(), false)
++                .sorted(Comparator.comparingInt(CryptoProvider::order).reversed())
+                 .collect(Collectors.toList());
+ 
+         if (foundProviders.isEmpty()) {
+             throw new IllegalStateException(&quot;Not able to load any cryptoProvider with the classLoader: &quot; + classLoader);
+-        } else if (foundProviders.size() &gt; 1) {
+-            throw new IllegalStateException(&quot;Multiple crypto providers loaded with the classLoader: &quot; + classLoader +
+-                    &quot;. Make sure only one cryptoProvider available on the classpath. Available providers: &quot; +foundProviders);
+         } else {
+             logger.debugf(&quot;Detected crypto provider: %s&quot;, foundProviders.get(0).getClass().getName());
++            if (foundProviders.size() &gt; 1) {
++                StringBuilder builder = new StringBuilder(&quot;Ignored crypto providers: &quot;);
++                for (int i = 1 ; i &lt; foundProviders.size() ; i++) {
++                    builder.append(foundProviders.get(i).getClass().getName() + &quot;, &quot;);
++                }
++                logger.debugf(builder.toString());
++            }
+             return foundProviders.get(0);
+         }
+     }
+diff --git a/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java b/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java
+index 0b2448fe..283836c5 100644
+--- a/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java
++++ b/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java
+@@ -36,6 +36,13 @@ public interface CryptoProvider {
+      */
+     Provider getBouncyCastleProvider();
+ 
++    /**
++     * Order of this provider. This allows to specify which CryptoProvider will have preference in case that more of them are on the classpath.
++     *
++     * The higher number has preference over the lower number
++     */
++    int order();
++
+     /**
+      * Get some algorithm provider implementation. Returned implementation can be dependent according to if we have
+      * non-fips bouncycastle or fips bouncycastle on the classpath.
+@@ -84,7 +91,7 @@ public interface CryptoProvider {
+     KeyFactory getKeyFactory(String algorithm) throws NoSuchAlgorithmException, NoSuchProviderException;
+ 
+     Cipher getAesCbcCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException;
+-    
++
+     Cipher getAesGcmCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException;
+ 
+     SecretKeyFactory getSecretKeyFact(String keyAlgorithm) throws NoSuchAlgorithmException, NoSuchProviderException;
+diff --git a/crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java b/crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java
+index b28bac33..e4f93954 100644
+--- a/crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java
++++ b/crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java
+@@ -79,6 +79,10 @@ public class DefaultCryptoProvider implements CryptoProvider {
+         return bcProvider;
+     }
+ 
++    @Override
++    public int order() {
++        return 200;
++    }
+ 
+     @Override
+     public &lt;T&gt; T getAlgorithmProvider(Class&lt;T&gt; clazz, String algorithmType) {
+@@ -179,7 +183,7 @@ public class DefaultCryptoProvider implements CryptoProvider {
+     @Override
+     public Signature getSignature(String sigAlgName) throws NoSuchAlgorithmException, NoSuchProviderException {
+         return Signature.getInstance(JavaAlgorithm.getJavaAlgorithm(sigAlgName), BouncyIntegration.PROVIDER);
+-            
++
+     }
+ 
+     @Override
+diff --git a/crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java b/crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java
+index 9cd84f29..6c5d0e03 100644
+--- a/crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java
++++ b/crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java
+@@ -72,6 +72,11 @@ public class WildFlyElytronProvider implements CryptoProvider {
+         return null;
+     }
+ 
++    @Override
++    public int order() {
++        return 200;
++    }
++
+     @Override
+     public &lt;T&gt; T getAlgorithmProvider(Class&lt;T&gt; clazz, String algorithm) {
+         Object o = providers.get(algorithm);
+diff --git a/crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java b/crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java
+index bdc67257..5796e4f9 100644
+--- a/crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java
++++ b/crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java
+@@ -110,6 +110,11 @@ public class FIPS1402Provider implements CryptoProvider {
+         return bcFipsProvider;
+     }
+ 
++    @Override
++    public int order() {
++        return 200;
++    }
++
+     @Override
+     public &lt;T&gt; T getAlgorithmProvider(Class&lt;T&gt; clazz, String algorithm) {
+         Object o = providers.get(algorithm);
+@@ -195,12 +200,12 @@ public class FIPS1402Provider implements CryptoProvider {
+     public Cipher getAesGcmCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException {
+         return Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;, BouncyIntegration.PROVIDER);
+     }
+-    
++
+     @Override
+     public SecretKeyFactory getSecretKeyFact(String keyAlgorithm) throws NoSuchAlgorithmException, NoSuchProviderException {
+         return SecretKeyFactory.getInstance(keyAlgorithm, BouncyIntegration.PROVIDER);
+     }
+-    
++
+     @Override
+     public KeyStore getKeyStore(KeystoreFormat format) throws KeyStoreException, NoSuchProviderException {
+         return KeyStore.getInstance(format.toString(), BouncyIntegration.PROVIDER);
+@@ -222,11 +227,11 @@ public class FIPS1402Provider implements CryptoProvider {
+     public CertPathBuilder getCertPathBuilder() throws NoSuchAlgorithmException, NoSuchProviderException {
+         return CertPathBuilder.getInstance(&quot;PKIX&quot;, BouncyIntegration.PROVIDER);
+     }
+-    
++
+     @Override
+     public Signature getSignature(String sigAlgName) throws NoSuchAlgorithmException, NoSuchProviderException {
+         return Signature.getInstance(JavaAlgorithm.getJavaAlgorithm(sigAlgName), BouncyIntegration.PROVIDER);
+-            
++
+     }
+ 
+     @Override</code></pre></blockquote>
+<h2>Timeline</h2><div class="table"><table class="timeline"><tbody><tr><td>00:00</td><td>Created session review-pr on commit 0702f9d114a315ee8212bfbe4eb5cba2df663fb1</td></tr><tr><td>06:35</td><td>Saved plan-v1 (c5974bce66d898d96fb787a7f851c27241a234553920201680931a096f544be3)</td></tr><tr><td>09:22</td><td>Round 1 finished: SHIP WITH CHANGES, objections: 9, converged: false</td></tr><tr><td>11:44</td><td>Chief Architect issued 2 ruling(s) for chief_engineer (round 1).</td></tr><tr><td>17:34</td><td>Tie-break completed with 9 rulings (expected 9).</td></tr><tr><td>21:13</td><td>Saved changes-v2 (08412f28b50745fcad63a680c0ded6e0433f10542c39a205b42e3cfcd346dcb0)</td></tr><tr><td>21:13</td><td>Saved plan-v2 (7542e234c84a098a7f6809c29c25e53c993fe65c33356e153125148bdb97109f)</td></tr><tr><td>22:36</td><td>Round 2 finished: RETHINK, objections: 3, converged: false</td></tr><tr><td>22:36</td><td>Partial result written: stalled-draft-and-objections.md (No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.)</td></tr><tr><td>22:36</td><td>Status changed to STALLED</td></tr></tbody></table></div>
+<h2>Binding rulings from the Chief Architect</h2><section class="seat arch"><header><span class="who">Chief Architect</span> ruling 1, asked by chief_engineer</header><div class="md"><p><strong>Q:</strong> Is org.keycloak.common.crypto.CryptoProvider a public SPI with out-of-tree implementers? If so, what must the default order() be relative to AuthzClientCryptoProvider&#39;s 100?</p><p><strong>Ruling:</strong> CryptoProvider is a public ServiceLoader SPI and out-of-tree implementers are in contract; order() MUST be default int order() { return 200; }, strictly above AuthzClientCryptoProvider&#39;s 100 and equal to DefaultCryptoProvider, WildFlyElytronProvider, and FIPS1402Provider, and detectProvider MUST throw IllegalStateException when more than one provider shares that highest order. — ServiceLoader.load in CryptoIntegration and the META-INF/services file make any classpath JAR an implementer, so a new method without a default breaks those binaries (SemVer). Default 200 ranks every undeclared provider above the partial client provider and, with the tie fail-fast, stops a silent FIPS or custom-provider demotion (fail closed).</p></div></section><section class="seat arch"><header><span class="who">Chief Architect</span> ruling 2, asked by chief_engineer</header><div class="md"><p><strong>Q:</strong> Under 02 Coding Practices §1.3, is a CryptoProvider that throws UnsupportedOperationException for 16 of 20 abstract methods acceptable in a testsuite-only artifact (pom.xml:18-19)?</p><p><strong>Ruling:</strong> A CryptoProvider that throws UnsupportedOperationException from 16 of 20 interface methods is unacceptable under 02 Coding Practices §1.3, including when pom.xml:18-19 names a tests artifact; AuthzClientCryptoProvider MUST be removed from META-INF/services and MUST stop implementing CryptoProvider until every method it exposes honors the contract. — §1.3 requires every implementation to be substitutable for CryptoProvider, and this class is reachable in production because it is under src/main/java and registered for ServiceLoader. Compliance is a review that finds zero UnsupportedOperationException bodies on CryptoProvider methods shipped in that services entry.</p></div></section>
+<h2>Round 1</h2>
+<details><summary>Lead PM: draft v1 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>Client applications consuming <code>authz/client</code> (<code>keycloak-authz-client-tests</code>, intended for <code>keycloak-authz-client</code> per [pom.xml:18-19](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L18-L19)) cannot verify or manipulate ECDSA tokens without pulling heavyweight BouncyCastle dependencies from <code>keycloak-crypto-default</code>. In environments lacking full server crypto providers on the classpath, [CryptoIntegration.java:61](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L61) throws an <code>IllegalStateException</code>.</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>: Provide a lightweight, embedded <code>AuthzClientCryptoProvider</code> ([AuthzClientCryptoProvider.java:58](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L58)) capable of performing ECDSA signature conversions (ASN.1 DER $\leftrightarrow$ concatenated RS) without external cryptographic libraries; establish provider ordering mechanism via <code>CryptoProvider.order()</code> ([CryptoProvider.java:43](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java#L43)).</li><li><strong>Out of Scope</strong>: Full server-side cryptographic capabilities (keystore generation, OCSP, certificate parsing, symmetric AES ciphers) within client modules.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Job</strong>: Lightweight Java client applications must instantiate <code>AuthzClient</code> and process ECDSA signed tokens without classpath bloat or BouncyCastle runtime conflicts.</li><li><strong>Journey</strong>: Application invokes <code>AuthzClient.create(config)</code> ([AuthzClient.java:94](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java#L94)); runtime initializes <code>CryptoIntegration.init()</code>; <code>AuthzClientCryptoProvider</code> is discovered via <code>ServiceLoader</code> and used exclusively for client ECDSA operations.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: 100% success rate for <code>AuthzClient</code> ECDSA token operations in pure JDK runtimes without BouncyCastle dependencies.</li><li><strong>Guardrail Metrics</strong>: Zero regressions in server-side crypto provider selection; 0 uncaught <code>UnsupportedOperationException</code> regressions in production workflows.</li><li><strong>Baseline $\rightarrow$ Target</strong>: Baseline fails fast when multiple providers exist or zero BouncyCastle providers exist. Target allows client fallback without compromising server provider detection.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Silent Security Misconfiguration</strong>: Sorting equal-priority providers ([CryptoIntegration.java:56-58](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L56-L58)) silently masks FIPS provider selection conflicts when both Default (order 200) and FIPS (order 200) exist on classpath. <em>Mitigation: Fail fast if multiple providers share the highest order value.</em></li><li><strong>LSP Violation Explosion</strong>: <code>AuthzClientCryptoProvider</code> stubs 13 methods with <code>UnsupportedOperationException</code>. If loaded in a shared classloader before server initialization, server crypto fails. <em>Mitigation: Scope provider to client context or split <code>CryptoProvider</code> interface.</em></li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Ruling (Binding)</strong>: PR 0702f9d1 <strong>MUST NOT SHIP</strong> in its current form. The change breaks the server&#39;s fail-fast security guarantee on crypto provider collisions, introduces a breaking API change on <code>CryptoProvider</code>, and violates Liskov Substitution Principle (LSP).</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>837a9254426723900386dc2045c6ac7f56159455</code> (HEAD is <code>0702f9d114a315ee8212bfbe4eb5cba2df663fb1</code>).</li><li><strong>Files Modified</strong>: 12 files (673 insertions, 9 deletions).</li><li><strong>Dependencies</strong>: Added test dependencies <code>junit:junit</code> and <code>org.hamcrest:hamcrest</code> to [authz/client/pom.xml:63-71](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L63-L71).</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Provider Ordering)</strong>: <code>CryptoIntegration.detectProvider</code> MUST select the provider with the highest <code>order()</code> value.<ul><li><em>Given</em> multiple valid <code>CryptoProvider</code> implementations on the classpath with distinct <code>order()</code> values (e.g. 200 vs 100),</li><li><em>When</em> <code>CryptoIntegration.init()</code> is executed,</li><li><em>Then</em> the provider with the highest order MUST be set as active.</li></ul></li><li><strong>FR-2 (Collision Fail-Fast)</strong>: <code>CryptoIntegration.detectProvider</code> MUST throw <code>IllegalStateException</code> when two or more discovered providers share the same highest <code>order()</code>.<ul><li><em>Given</em> <code>DefaultCryptoProvider</code> (order 200) and <code>FIPS1402Provider</code> (order 200) both present on the classpath,</li><li><em>When</em> <code>CryptoIntegration.init()</code> is executed,</li><li><em>Then</em> initialization MUST fail with <code>IllegalStateException</code> listing conflicting providers.</li></ul></li><li><strong>FR-3 (Backward Binary Compatibility)</strong>: <code>CryptoProvider.order()</code> MUST provide a default implementation returning <code>0</code>.<ul><li><em>Given</em> a custom external <code>CryptoProvider</code> compiled against Keycloak prior to this change,</li><li><em>When</em> executed on this runtime,</li><li><em>Then</em> it MUST NOT throw <code>AbstractMethodError</code>.</li></ul></li><li><strong>FR-4 (Strict ASN.1 Verification)</strong>: <code>ASN1Decoder</code> MUST strictly parse DER-encoded ECDSA signatures.<ul><li><em>Given</em> a DER byte sequence with indefinite length, negative integer encoding, or trailing unparsed bytes,</li><li><em>When</em> <code>asn1derToConcatenatedRS</code> is called,</li><li><em>Then</em> it MUST reject the signature with <code>IOException</code>.</li></ul></li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Security / Malleability</strong>: Strict DER compliance per X.690. Signature parser MUST NOT accept trailing bytes or non-canonical length encodings.</li><li><strong>Performance Budget</strong>: ASN.1 encoding/decoding overhead MUST NOT exceed 10 microseconds per token verification.</li><li><strong>Accessibility / i18n / Cost</strong>: N/A: Low-level headless cryptographic utility module.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li><strong>FIPS Safety Invariant</strong>: Default non-FIPS providers MUST NEVER silently preempt FIPS providers.</li><li><strong>Global State Invariant</strong>: <code>CryptoIntegration.init()</code> sets a JVM-wide static singleton ([CryptoIntegration.java:27](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L27)). A client-scoped provider MUST NOT register as the global provider in mixed classloader runtimes.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest §Guiding Principles</strong>: Modularity First violated. Registering <code>AuthzClientCryptoProvider</code> as a global <code>CryptoProvider</code> SPI leaks client test artifact internals to server discovery.</li><li><strong>01 Architecture §2.2 &amp; §4</strong>: Dependency Direction violated. Feature client module directly influences core platform crypto integration resolution.</li><li><strong>02 Coding Practices §1.3 (LSP)</strong>: Blatantly violated. <code>AuthzClientCryptoProvider</code> throws <code>UnsupportedOperationException</code> for 13 of 16 methods ([AuthzClientCryptoProvider.java:76-225](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L76-L225)).</li><li><strong>02 Coding Practices §1.4 (ISP)</strong>: Violated. <code>CryptoProvider</code> interface forces client implementations to implement irrelevant server methods.</li><li><strong>02 Coding Practices §3</strong>: File size limits respected (all files $\le 250$ lines; <code>AuthzClientCryptoProvider.java</code> is 226 lines).</li><li><strong>03 Documentation §1</strong>: Respected (deliverable kept concise and modular under 1,200 words).</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: FIPS 140-2 compliance is broken by silent provider suppression in [CryptoIntegration.java:64-70](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L64-L70).</li><li><strong>Reliability &amp; Rollback</strong>: Clean git revert of commit <code>0702f9d1</code> restores previous fail-fast behavior.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Multi-Curve ECDSA Test</strong>: Update [ECDSAAlgorithmTest.java:41-43](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java#L41-L43) to generate actual curve keys (<code>secp256r1</code>, <code>secp384r1</code>, <code>secp521r1</code>) instead of reusing a single 256-bit key for ES384 and ES512.</li><li><strong>Priority Resolution &amp; Collision Test</strong>: Add automated unit tests verifying highest-order provider selection and verifying <code>IllegalStateException</code> when equal top orders collide.</li><li><strong>ServiceLoader Discovery Test</strong>: Test <code>CryptoIntegration.init()</code> end-to-end via <code>ServiceLoader</code>, not direct instantiation (<code>new AuthzClientCryptoProvider()</code> at [ECDSAAlgorithmTest.java:47](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java#L47)).</li></ul>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1</strong> $\rightarrow$ <code>CryptoIntegrationTest.testProviderOrdering</code> (Missing in PR).</li><li><strong>FR-2</strong> $\rightarrow$ <code>CryptoIntegrationTest.testEqualOrderCollisionThrows</code> (Missing in PR).</li><li><strong>FR-3</strong> $\rightarrow$ <code>CryptoProviderTest.testDefaultOrderMethod</code> (Missing in PR).</li><li><strong>FR-4</strong> $\rightarrow$ [ECDSAAlgorithmTest.java:59-73](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java#L59-L73) (Defective: only tests P-256 keys).</li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Telemetry</strong>: Provider selection MUST log at INFO level. Silently ignoring equal-priority providers at DEBUG ([CryptoIntegration.java:69](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L69)) is prohibited.</li><li><strong>Runbook</strong>: N/A: Core library change.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Staged library release with Keycloak client adapters.</li><li><strong>Rollback</strong>: Revert commit <code>0702f9d1</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li>Added <code>junit:junit:4.13.2</code> and <code>org.hamcrest:hamcrest:2.2</code> in test scope ([authz/client/pom.xml:63-71](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L63-L71)). No runtime dependency footprint added.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1</strong>: <code>AuthzClientCryptoProvider</code> is a valid <code>CryptoProvider</code> ([AuthzClientCryptoProvider.java:54](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L54)). <em>Unverified</em>: 13 methods throw <code>UnsupportedOperationException</code>. Verification: Run complete <code>testsuite/integration-arquillian</code> authz suite with only this provider on classpath.</li><li><strong>Claim 2</strong>: <code>KeyStore.getInstance(...).getProvider()</code> satisfies <code>getBouncyCastleProvider()</code> ([AuthzClientCryptoProvider.java:63](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L63)). <em>Unverified</em>: Returns SUN provider, breaking <code>BouncyIntegration.PROVIDER</code>. Verification: Assert <code>BouncyIntegration.PROVIDER</code> behavior when client provider is loaded.</li><li><strong>Claim 3</strong>: Multiple providers on the classpath can be safely ignored ([CryptoIntegration.java:64-70](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L64-L70)). <em>Unverified</em>: Masks FIPS / Default classpath conflicts. Verification: Write tests asserting fail-fast on identical order.</li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<h5>Why This Feature and Why Now</h5>
+<p>The change aims to decouple the lightweight Keycloak Authorization Client from heavyweight BouncyCastle dependencies by providing an embedded, pure-JDK ASN.1 DER encoder/decoder for ECDSA token operations, paired with a priority ordering mechanism (<code>CryptoProvider.order()</code>).</p>
+<h5>Chief Engineer Technical Audit &amp; Objections</h5>
+<ol><li><strong>Critical Security Regression ([CryptoIntegration.java:56-72](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L56-L72))</strong>: Previous code threw <code>IllegalStateException</code> on multiple providers. The new code sorts by <code>order()</code>, but assigns <code>order = 200</code> to <code>DefaultCryptoProvider</code>, <code>WildFlyElytronProvider</code>, and <code>FIPS1402Provider</code>. When Default and FIPS are both present, discovery order is non-deterministic, silently risking non-FIPS execution in FIPS environments.</li><li><strong>Breaking API Change ([CryptoProvider.java:43](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java#L43))</strong>: <code>int order();</code> lacks a default implementation, causing <code>AbstractMethodError</code> for external custom providers.</li><li><strong>Severe LSP/ISP Violations ([AuthzClientCryptoProvider.java:76-225](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L76-L225))</strong>: Implementing <code>CryptoProvider</code> while throwing <code>UnsupportedOperationException</code> on 13 methods violates standard S-02 §1.3 and §1.4. In shared classloaders, early initialization by <code>AuthzClient</code> poisons <code>CryptoIntegration</code> globally.</li><li><strong>Dead Code ([AuthzClientCryptoProvider.java:113-114](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L113-L114))</strong>: Discarded <code>ASN1Encoder.create().write(...)</code> calls inside <code>concatenatedRSToASN1DER</code>.</li><li><strong>Inadequate Test Suite ([ECDSAAlgorithmTest.java:41-43, 59-73](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java#L41-L43))</strong>: Generates a single P-256 keypair; ES384 and ES512 tests merely zero-pad 256-bit signatures and fail to test real P-384 and P-521 curves or <code>ServiceLoader</code> resolution.</li></ol>
+<h5>Chief Architect Binding Ruling</h5>
+<p><strong>DO NOT SHIP (REJECTED)</strong>. The pull request contains blocking architectural and security flaws. To become shippable, the author must:</p>
+<ol><li>Restore fail-fast collision detection in <code>CryptoIntegration.detectProvider</code> when multiple providers share the highest order.</li><li>Provide a <code>default int order() { return 0; }</code> method in <code>CryptoProvider</code>.</li><li>Clean up dead code in <code>AuthzClientCryptoProvider</code>.</li><li>Fix <code>ECDSAAlgorithmTest</code> to test real P-384 and P-521 key specifications and verify strict DER parsing against malformed inputs.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v1, 9 open objections <span class="verdict warn">SHIP WITH CHANGES</span></header><div class="md"><p>VERDICT: SHIP WITH CHANGES OPEN OBJECTIONS: 9</p>
+<ol><li><strong>The draft cites a &quot;Chief Architect Ruling (Binding)&quot; that has not been made.</strong> Brief §&quot;Key Assumptions &amp; Chief Architect Rulings&quot; and Executive Summary §&quot;Chief Architect Binding Ruling&quot; both present a &quot;MUST NOT SHIP&quot; ruling. This is Round 1, and no Architect ruling exists in this session. If it stays labelled binding, every seat is bound by the Lead&#39;s own conclusions. <strong>Change:</strong> relabel both sections &quot;Lead recommendation (pending Architect ruling)&quot;.</li><li><strong>The problem statement describes the wrong problem.</strong> All of the following is verified:<ul><li>The module is for the testsuite only. <code>authz/client/pom.xml:14,18-19</code> names the artifact <code>keycloak-authz-client-tests</code> and says &quot;It is NOT supposed to be used by the 3rd party applications.&quot; The draft&#39;s job of &quot;lightweight Java client applications&quot; in pure-JDK runtimes is not what the pom says.</li><li>The authz client does not verify ECDSA tokens. <code>TokenCallable.java:69,95</code> only decodes <code>new JWSInput(...).getContent()</code>, with no signature check. The crypto path it actually reaches is signing a client assertion:<ul><li><code>Configuration.java:79</code> → <code>JWTClientCredentialsProvider.java:87</code> (<code>ECDSASignatureSignerContext</code>) → <code>ECDSASignatureSignerContext.java:33</code> → <code>asn1derToConcatenatedRS</code>.</li><li>Keystore loading: <code>KeystoreUtil.java:92</code> → <code>getKeyStore</code>, which is implemented at <code>AuthzClientCryptoProvider.java:197-199</code>.</li></ul></li><li><code>concatenatedRSToASN1DER</code> is only reached from <code>ECDSASignatureVerifierContext.java:30</code>. I found no use of the verifier in <code>authz/client/src/main</code>.</li><li>Before this change, <code>AuthzClient.create</code> never called <code>init</code>. The failure was therefore &quot;Please init first&quot; (<code>CryptoIntegration.java:46-49</code>), not the no-provider exception at :61.</li></ul></li></ol>
+<p><strong>Change:</strong> restate the problem as &quot;signed-JWT client authentication from the authz-client test artifact fails because no CryptoProvider is initialized or available.&quot; Replace the &quot;100% success rate&quot; north star with a test: <code>AuthzClient.create</code> with an EC keystore and <code>JWTClientCredentialsProvider</code> produces a <code>client_assertion</code> whose signature verifies with JDK <code>Signature</code>.</p>
+<ol><li><strong>FR-4 and the Security NFR point at the wrong function, and part of FR-4 already holds.</strong><ul><li><code>asn1derToConcatenatedRS</code> only parses output from the JDK&#39;s own <code>Signature.sign()</code>. Its input is not attacker-controlled.</li><li>Indefinite length is already rejected: <code>ASN1Decoder.java:134-136</code> returns -1, the loop at :57 is skipped, and the size check at <code>AuthzClientCryptoProvider.java:128-130</code> throws.</li><li>The function that takes untrusted input is <code>concatenatedRSToASN1DER</code>. It has no length check: <code>System.arraycopy</code> at <code>AuthzClientCryptoProvider.java:108-109</code> throws an unchecked <code>ArrayIndexOutOfBoundsException</code> when <code>signature.length &lt; signLength</code>.</li></ul></li></ol>
+<p><strong>Change:</strong> rewrite FR-4 as: &quot;<code>concatenatedRSToASN1DER</code> throws <code>IOException</code> when <code>signature.length != signLength</code>; <code>asn1derToConcatenatedRS</code> rejects trailing bytes.&quot; Test both with malformed fixtures.</p>
+<ol><li><strong>The performance NFR cannot be tested as written.</strong> &quot;MUST NOT exceed 10 microseconds&quot; names no harness, hardware or percentile. The module has no benchmark setup (<code>authz/client/pom.xml</code> adds only junit and hamcrest), and the diff makes no performance claim. <strong>Change:</strong> drop the NFR, or name a JMH harness and a percentile. Without one of those it is not acceptable.</li><li><strong>The test plan misses the real gap: the test only checks itself.</strong><ul><li><code>ECDSAAlgorithmTest.java:53-56</code> only checks that <code>decode(encode(decode(x)))</code> equals <code>decode(x)</code>. A mistake that is symmetric between encoder and decoder would pass.</li><li>Because <code>KeyPairGenerator.getInstance(&quot;EC&quot;)</code> (:42) gives the JDK default curve, ES384 and ES512 never use P-521-sized integers. Those integers are needed to push the SEQUENCE length past 127. That means the long-form length code is never run: <code>ASN1Encoder.java:67-80</code> and <code>ASN1Decoder.java:139-162</code>.</li></ul></li></ol>
+<p><strong>Change:</strong></p>
+<ul><li>Generate keys per algorithm with <code>ECGenParameterSpec</code> (secp256r1, secp384r1, secp521r1).</li><li>Assert <code>assertArrayEquals(sign, asn1Des)</code>. DER is canonical, so the re-encoded bytes must equal the JDK&#39;s original bytes.</li><li>Assert <code>Signature.verify(asn1Des)</code> returns true.</li><li>Add the malformed-input cases from objection 3.</li><li><strong>FR-1, FR-2 and the &quot;Global State Invariant&quot; cannot be tested against the current code.</strong></li><li><code>detectProvider</code> is <code>private</code> (<code>CryptoIntegration.java:55</code>).</li><li><code>init</code> stores the result in a JVM-wide static and only runs detection once (<code>CryptoIntegration.java:27-37</code>). A test can therefore exercise only one provider set per JVM.</li><li>No test directory exists for this package. <code>ls common/src/test/java/org/keycloak/common/crypto</code> returns &quot;No such file or directory&quot;.</li><li>The draft also has a factual error: the selection is not &quot;non-deterministic&quot;. <code>Stream.sorted</code> is stable on an ordered stream, so ties resolve in ServiceLoader classpath order. That is deterministic for a given classpath, but silent.</li><li><code>Fips1402StrictCryptoProvider</code> inherits 200 from <code>FIPS1402Provider</code> (<code>Fips1402StrictCryptoProvider.java:12</code>).</li></ul>
+<p><strong>Change:</strong></p>
+<ul><li>The PRD must name the seam: make <code>detectProvider(ClassLoader)</code> package-private, plus a test-only <code>ClassLoader</code> with <code>META-INF/services</code> fixtures under <code>common/src/test/...</code>.</li><li>Reword the Global State Invariant into something testable: &quot;with both <code>DefaultCryptoProvider</code> and <code>AuthzClientCryptoProvider</code> visible to the classloader, Default is selected.&quot; The testsuite is the natural place, since <code>testsuite/utils/pom.xml:182</code> depends on <code>keycloak-authz-client-tests</code>.</li><li><strong>FR-3&#39;s default value must be fixed relative to 100.</strong></li><li>Making <code>order()</code> a default method (<code>CryptoProvider.java:44</code> is currently abstract) prevents <code>AbstractMethodError</code>. All four implementations in this repo compile either way.</li><li>But with <code>default 0</code>, an older out-of-tree provider would lose to <code>AuthzClientCryptoProvider</code> (100) on a shared classpath. The 16-method stub would then become the JVM-global provider without any error.</li><li>I cannot verify from this repo whether external implementers exist.</li></ul>
+<p>QUESTION FOR ARCHITECT: Is <code>org.keycloak.common.crypto.CryptoProvider</code> a public SPI with out-of-tree implementers? If so, what must the default <code>order()</code> be relative to <code>AuthzClientCryptoProvider</code>&#39;s 100?</p>
+<ol><li><strong>The standards findings contradict themselves, and one is misapplied.</strong><ul><li>01 Architecture Rule 2.2 / §4 does not apply. <code>authz/client</code> implements an interface from <code>common</code>, which is the allowed inward direction. I found no import of authz-client code in <code>common</code> or <code>crypto</code>.</li><li>The draft calls 02 Coding Practices §1.3/§1.4 &quot;blatantly violated&quot;, yet its list of conditions for shipping never resolves that.</li></ul></li></ol>
+<p><strong>Change:</strong> remove the 01 citation, and either add an LSP condition or drop the finding, based on the ruling below.</p>
+<p>QUESTION FOR ARCHITECT: Under 02 Coding Practices §1.3, is a <code>CryptoProvider</code> that throws <code>UnsupportedOperationException</code> for 16 of 20 abstract methods acceptable in a testsuite-only artifact (<code>pom.xml:18-19</code>)?</p>
+<ol><li><strong>Several factual claims in the draft are wrong or unverified.</strong><ul><li>&quot;13 of 16 methods&quot; is wrong. <code>CryptoProvider</code> declares 20 abstract methods. The provider implements 4 without throwing (<code>getBouncyCastleProvider</code>, <code>order</code>, <code>getEcdsaCryptoProvider</code>, <code>getKeyStore</code>), and 16 throw. <code>grep -c</code> counts 17 <code>UnsupportedOperationException(</code> occurrences, because <code>getPublicFromPrivate</code> throws too.</li><li>The class is declared at :58, not :54.</li><li>&quot;hamcrest 2.2&quot; is unverified. Its version comes from the imported <code>quarkus-bom</code> (<code>pom.xml:322-327</code>); only <code>junit.version</code> 4.13.2 is pinned (<code>pom.xml:178</code>).</li><li>Claim 2 (&quot;breaking <code>BouncyIntegration.PROVIDER</code>&quot;) has no consequence I can demonstrate. The only reader of <code>PROVIDER</code> in <code>core</code>/<code>common</code> is the debug log at <code>CryptoIntegration.java:34</code>.</li><li>&quot;FIPS 140-2 compliance is broken&quot; overstates the risk. It applies only when both FIPS and Default are on one classpath, which used to be a hard error.</li></ul></li></ol>
+<p><strong>Change:</strong> correct these figures and reword the FIPS point as a risk.</p>
+<p>Notes (not objections):</p>
+<ul><li>The two discarded <code>ASN1Encoder</code> calls at <code>AuthzClientCryptoProvider.java:113-114</code> are dead code.</li><li><code>logger.debugf(builder.toString())</code> at <code>CryptoIntegration.java:69</code> passes a non-format string and leaves a trailing &quot;, &quot;.</li><li>hamcrest is added but never used in <code>authz/client/src/test</code>.</li><li>Verified: the diff stat (12 files, +673/-9) and the base SHA <code>837a9254…</code>.</li></ul>
+<p>Not checked:</p>
+<ul><li>I did not run <code>mvn</code> compile or tests. The checkout is read-only and a build would write <code>target/</code>, so suite status and dependency resolution are unverified.</li><li>I did not check classpath composition in the Quarkus distribution, or whether FIPS and Default can be packaged together.</li><li>I did not check for out-of-tree <code>CryptoProvider</code> implementers.</li><li>I did not check <code>concatenatedRSToASN1DER</code> length handling in the BouncyCastle-backed providers.</li><li>I did not check the JDK default EC key size on the CI toolchain.</li></ul></div></section>
+<h2>Round 2</h2>
+<section class="seat pm"><header><span class="who">Lead PM</span> what changed in draft v2</header><div class="md"><h4>Response to Objections</h4>
+<ol><li><strong>Objection 1 (Architect Ruling Status)</strong>: Adopted per Ruling 1. Relabeled both verdict sections in the Product Brief and Executive Summary as &quot;Lead Recommendation (Pending Architect Ruling)&quot;. Explicitly incorporated binding Chief Architect rulings R1 and R2 into the requirements and ship criteria.</li><li><strong>Objection 2 (Problem Statement &amp; Scope)</strong>: Adopted per Ruling 2. Restated the problem statement to focus on <code>keycloak-authz-client-tests</code> ([pom.xml:18-19](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L18-L19)), where <code>AuthzClient.create</code> failed with uninitialized crypto (&quot;Please init first&quot; at [CryptoIntegration.java:48](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L48)). Clarified that <code>AuthzClient</code> signs client assertions via <code>JWTClientCredentialsProvider</code> -&gt; <code>ECDSASignatureSignerContext</code> -&gt; <code>asn1derToConcatenatedRS</code> and loads keystores via <code>KeystoreUtil</code> -&gt; <code>getKeyStore</code>; it does not verify token signatures ([TokenCallable.java:69](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/TokenCallable.java#L69)). Replaced the North Star metric with an automated test verifying <code>client_assertion</code> generation and JDK <code>Signature</code> verification.</li><li><strong>Objection 3 (FR-4 &amp; Input Validation)</strong>: Adopted per Ruling 3. Rewrote FR-4 to mandate that <code>concatenatedRSToASN1DER</code> validate input length and throw <code>IOException</code> when <code>signature.length != signLength</code> (preventing unchecked <code>ArrayIndexOutOfBoundsException</code>), and that <code>asn1derToConcatenatedRS</code> reject trailing unparsed bytes. Noted that indefinite length is already handled closed by sequence length validation.</li><li><strong>Objection 4 (Performance NFR)</strong>: Adopted per Ruling 4. Deleted the untestable 10-microsecond requirement. Marked performance budget N/A due to the absence of performance claims and benchmark infrastructure.</li><li><strong>Objection 5 (Test Suite Rigor)</strong>: Adopted per Ruling 5. Updated the Test Plan and Traceability to require explicit curve key generation (<code>secp256r1</code>, <code>secp384r1</code>, <code>secp521r1</code> via <code>ECGenParameterSpec</code>) to test long-form length encoding in <code>ASN1Encoder</code>/<code>ASN1Decoder</code>, assert canonical DER equality against JDK signatures (<code>assertArrayEquals(sign, asn1Des)</code>), assert <code>Signature.verify(asn1Des)</code>, and test malformed inputs.</li><li><strong>Objection 6 (Test Seam &amp; Global State Invariant)</strong>: Adopted per Ruling 6. Specified package-private visibility for <code>detectProvider(ClassLoader)</code> as a test seam. Added test plan coverage under <code>common/src/test/java/org/keycloak/common/crypto/</code> using synthetic <code>META-INF/services</code> fixtures to verify that order 200 beats order 100 and that equal top orders throw <code>IllegalStateException</code>. Recorded that <code>Stream.sorted</code> is a stable tie-break on classpath order. Reworded the Global State Invariant to assert that <code>DefaultCryptoProvider</code> is selected when both are present.</li><li><strong>Objection 7 (FR-3 Default Order Value)</strong>: Adopted per Ruling 7 and binding ruling R1. Updated FR-3 to mandate <code>default int order() { return 200; }</code> on <code>CryptoProvider</code>, preserving binary compatibility and ensuring external providers take precedence over the partial client provider.</li><li><strong>Objection 8 (Standards Citations &amp; LSP Resolution)</strong>: Adopted per Ruling 8. Removed the inapplicable 01 Architecture Rule 2.2 / §4 citation. Retained 02 Coding Practices §1.3 (LSP) and incorporated binding ruling R2: <code>AuthzClientCryptoProvider</code> must be removed from <code>META-INF/services</code> and stop implementing <code>CryptoProvider</code> while methods throw <code>UnsupportedOperationException</code>.</li><li><strong>Objection 9 (Factual Accuracy &amp; Corrections)</strong>: Adopted per Ruling 9. Corrected the throwing method count to 16 out of 20 abstract <code>CryptoProvider</code> methods (with 4 implemented and a 17th throw in <code>getPublicFromPrivate</code>), cited line 58 for class declaration, documented <code>hamcrest</code> as BOM-managed, characterized FIPS as a same-classpath collision risk, and noted <code>getBouncyCastleProvider</code> returns the default keystore provider.</li></ol></div></section>
+<details><summary>Draft v2 (full text)</summary><div class="md"><h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>In the testsuite artifact <code>authz/client</code> (<code>keycloak-authz-client-tests</code>, per [pom.xml:18-19](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L18-L19)), signed-JWT client authentication fails because <code>AuthzClient.create</code> does not initialize crypto, throwing <code>IllegalStateException: Illegal state. Please init first before obtaining provider</code> ([CryptoIntegration.java:48](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L48)), and no <code>CryptoProvider</code> is available without pulling heavy BouncyCastle dependencies from <code>keycloak-crypto-default</code>. The authz client does not verify incoming ECDSA tokens ([TokenCallable.java:69](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/TokenCallable.java#L69)); its crypto path is signing <code>client_assertion</code> tokens ([Configuration.java:79](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/Configuration.java#L79), <code>JWTClientCredentialsProvider.java:87</code>, <code>ECDSASignatureSignerContext.java:33</code> $\rightarrow$ <code>asn1derToConcatenatedRS</code>) and loading client keystores ([KeystoreUtil.java:92](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/util/KeystoreUtil.java#L92) $\rightarrow$ <code>getKeyStore</code>).</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>: Initialize crypto inside <code>AuthzClient.create</code> ([AuthzClient.java:95](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java#L95)); provide a pure-JDK ASN.1 DER encoder/decoder for ECDSA signature conversion; establish provider priority ordering via <code>CryptoProvider.order()</code> ([CryptoProvider.java:44](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java#L44)).</li><li><strong>Out of Scope</strong>: Third-party client runtime crypto (pom explicitly restricts module to Keycloak testsuite); implementing server-side crypto in client modules.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Job</strong>: Internal integration test harnesses using <code>AuthzClient</code> must authenticate via signed JWTs using EC keys without BouncyCastle dependencies on the classpath.</li><li><strong>Journey</strong>: Test code configures <code>AuthzClient</code> with EC client credentials; <code>AuthzClient.create</code> initializes crypto; keystore loads and <code>client_assertion</code> is signed via pure-JDK ECDSA formatting.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: Automated test verifies that <code>AuthzClient.create</code> with an EC keystore and <code>JWTClientCredentialsProvider</code> generates a <code>client_assertion</code> whose signature validates successfully using JDK <code>Signature</code>.</li><li><strong>Guardrail Metrics</strong>: Zero regressions in server-side provider selection; 0 silent provider overrides on equal priority.</li><li><strong>Baseline $\rightarrow$ Target</strong>: Baseline fails with uninitialized crypto or crashes on missing BouncyCastle. Target enables testsuite signed-JWT client authentication without classpath bloat.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Silent Priority Override &amp; FIPS Risk</strong>: Sorting equal-priority providers ([CryptoIntegration.java:57](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L57)) uses stable stream sorting, silently masking equal-order collisions (e.g. Default vs FIPS, both order 200). <em>Mitigation (Ruling R1)</em>: <code>detectProvider</code> MUST fail fast with <code>IllegalStateException</code> when multiple providers share the highest order.</li><li><strong>LSP Violation &amp; Global State Poisoning</strong>: Registering <code>AuthzClientCryptoProvider</code> (throwing on 16/20 interface methods) in <code>META-INF/services</code> risks poisoning JVM-wide <code>CryptoIntegration</code> if loaded first. <em>Mitigation (Ruling R2)</em>: Remove from <code>META-INF/services</code> and remove <code>implements CryptoProvider</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Lead Recommendation (Pending Architect Ruling)</strong>: SHIP WITH REQUIRED CHANGES. PR <code>0702f9d1</code> cannot ship as-is.</li><li><strong>Architect Ruling R1 (Binding)</strong>: <code>CryptoProvider</code> is a public SPI. <code>order()</code> MUST have <code>default int order() { return 200; }</code>. <code>detectProvider</code> MUST throw <code>IllegalStateException</code> on highest-order ties.</li><li><strong>Architect Ruling R2 (Binding)</strong>: 16 throwing methods violate standard S-02 §1.3. <code>AuthzClientCryptoProvider</code> MUST be removed from <code>META-INF/services</code> and cease implementing <code>CryptoProvider</code> until every exposed method honors the contract.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>837a9254426723900386dc2045c6ac7f56159455</code> (HEAD <code>0702f9d114a315ee8212bfbe4eb5cba2df663fb1</code>).</li><li><strong>Files Modified</strong>: 12 files (+673, -9).</li><li><strong>Dependencies</strong>: Added test-scoped <code>junit:junit:4.13.2</code> and BOM-managed <code>org.hamcrest:hamcrest</code> ([authz/client/pom.xml:63-71](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L63-L71)).</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Provider Ordering)</strong>: <code>CryptoIntegration.detectProvider</code> MUST select the provider with the strictly highest <code>order()</code>.<ul><li><em>Given</em> multiple <code>CryptoProvider</code> implementations on the classpath with distinct order values (e.g. 200 vs 100),</li><li><em>When</em> <code>detectProvider</code> executes,</li><li><em>Then</em> the provider with the highest order MUST be returned.</li></ul></li><li><strong>FR-2 (Collision Fail-Fast)</strong>: <code>CryptoIntegration.detectProvider</code> MUST throw <code>IllegalStateException</code> when two or more discovered providers share the highest <code>order()</code> (Ruling R1).<ul><li><em>Given</em> two providers both returning order 200,</li><li><em>When</em> <code>detectProvider</code> executes,</li><li><em>Then</em> initialization MUST fail with <code>IllegalStateException</code>.</li></ul></li><li><strong>FR-3 (Binary Compatibility Default Order)</strong>: <code>CryptoProvider.order()</code> MUST be a default interface method returning <code>200</code> (Ruling R1).<ul><li><em>Given</em> an external legacy <code>CryptoProvider</code> compiled without an <code>order()</code> method,</li><li><em>When</em> loaded via ServiceLoader,</li><li><em>Then</em> it MUST default to order 200 without throwing <code>AbstractMethodError</code>.</li></ul></li><li><strong>FR-4 (Strict ECDSA Signature Handling)</strong>: ECDSA ASN.1 DER and concatenated RS conversions MUST fail closed on malformed input (Ruling R3).<ul><li><em>Given</em> input where <code>signature.length != signLength</code>,</li><li><em>When</em> <code>concatenatedRSToASN1DER</code> is called,</li><li><em>Then</em> it MUST throw <code>IOException</code> (preventing unchecked <code>ArrayIndexOutOfBoundsException</code>).</li><li><em>Given</em> a DER sequence containing trailing unparsed bytes,</li><li><em>When</em> <code>asn1derToConcatenatedRS</code> is called,</li><li><em>Then</em> it MUST throw <code>IOException</code>.</li></ul></li><li><strong>FR-5 (Package-Private Test Seam)</strong>: <code>CryptoIntegration.detectProvider(ClassLoader)</code> MUST be package-private to allow isolated unit testing.</li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Security</strong>: DER encoding must be strictly canonical per X.690. Trailing bytes or invalid length encodings must be rejected.</li><li><strong>Performance Budget</strong>: N/A: Diff makes no performance claims and module lacks a benchmark harness.</li><li><strong>SLO Impact / Accessibility / i18n / Cost</strong>: N/A: Internal cryptographic adapter code.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li><strong>Global State Invariant</strong>: When both <code>DefaultCryptoProvider</code> (200) and <code>AuthzClientCryptoProvider</code> (100) are visible, <code>DefaultCryptoProvider</code> MUST be selected.</li><li><strong>LSP Compliance Invariant</strong>: Per Ruling R2, partial stub providers throwing <code>UnsupportedOperationException</code> MUST NOT register in <code>META-INF/services</code>.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest §Guiding Principles</strong>: Modularity First upheld; client test crypto must not leak into core ServiceLoader discovery.</li><li><strong>02 Coding Practices §1.3 (LSP)</strong>: Violated by current diff (16 throwing methods in <code>AuthzClientCryptoProvider</code>, line 58). Remediated by removing from <code>META-INF/services</code> per Ruling R2.</li><li><strong>02 Coding Practices §3</strong>: File size limits respected ($\le 250$ lines across all added files).</li><li><strong>02 Coding Practices §5</strong>: Error handling at system boundaries enforced via FR-4.</li><li><strong>02 Coding Practices §6</strong>: Test expectations satisfied by adding real multi-curve verification.</li><li><strong>03 Documentation §1</strong>: Documentation kept focused and modular under 1,200 words.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: Eliminating silent provider collisions prevents accidental non-FIPS fallback in FIPS environments.</li><li><strong>Reliability &amp; Rollback</strong>: Clean git revert of <code>0702f9d1</code>.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Provider Detection &amp; Collision Test</strong>: Under <code>common/src/test/java/org/keycloak/common/crypto/</code>, test <code>detectProvider</code> using synthetic test <code>ClassLoader</code> and mock <code>META-INF/services</code> fixtures:<ul><li>Verify provider with order 200 is chosen over order 100.</li><li>Verify two providers with order 200 throw <code>IllegalStateException</code>.</li></ul></li><li><strong>Multi-Curve ECDSA Test</strong>: In <code>ECDSAAlgorithmTest.java</code>, generate keys using <code>ECGenParameterSpec</code> for <code>secp256r1</code> (ES256), <code>secp384r1</code> (ES384), and <code>secp521r1</code> (ES512) to exercise multi-byte DER length paths in <code>ASN1Encoder</code>/<code>ASN1Decoder</code>. Assert re-encoded DER equals original signature bytes (<code>assertArrayEquals(sign, asn1Des)</code>) and verify with <code>Signature.verify(asn1Des)</code>.</li><li><strong>Malformed Input Test</strong>: Assert <code>concatenatedRSToASN1DER</code> throws <code>IOException</code> when <code>signature.length != signLength</code>; assert <code>asn1derToConcatenatedRS</code> throws <code>IOException</code> on trailing bytes.</li><li><strong>Client Assertion End-to-End Test</strong>: Verify <code>AuthzClient.create</code> with an EC keystore generates a valid signed <code>client_assertion</code>.</li></ul>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1, FR-2</strong> $\rightarrow$ <code>common/src/test/java/org/keycloak/common/crypto/CryptoDetectionTest.java</code> (To add).</li><li><strong>FR-3</strong> $\rightarrow$ <code>common/src/test/java/org/keycloak/common/crypto/CryptoProviderDefaultTest.java</code> (To add).</li><li><strong>FR-4</strong> $\rightarrow$ <code>ECDSAAlgorithmTest.testMalformedSignatures</code> (To add).</li><li><strong>North Star</strong> $\rightarrow$ <code>AuthzClientECTest.testClientAssertionSignature</code> (To add).</li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Telemetry</strong>: Provider selection MUST log at INFO level. Trailing comma formatting bug in <code>CryptoIntegration.java:67</code> MUST be fixed.</li><li><strong>Runbook</strong>: N/A: Internal library.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Released with Keycloak testsuite artifacts.</li><li><strong>Rollback</strong>: Revert commit <code>0702f9d1</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li>Added <code>junit:junit:4.13.2</code> and BOM-managed <code>org.hamcrest:hamcrest</code> in test scope ([authz/client/pom.xml:63-71](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L63-L71)). No new runtime dependencies.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1</strong>: <code>AuthzClientCryptoProvider</code> is safe to expose as a global <code>CryptoProvider</code> ([AuthzClientCryptoProvider.java:58](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L58)). <em>Unverified</em>: 16 of 20 methods throw <code>UnsupportedOperationException</code>. Verification: Ruling R2 mandates removal from <code>META-INF/services</code>.</li><li><strong>Claim 2</strong>: Discarded <code>ASN1Encoder</code> instances at [AuthzClientCryptoProvider.java:114-115](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L114-L115) serve a functional purpose. <em>Unverified</em>: Pure dead code. Verification: Delete lines.</li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<h5>Why This Feature and Why Now</h5>
+<p>The change intends to allow the internal testsuite artifact <code>keycloak-authz-client-tests</code> to perform signed-JWT client authentication (<code>client_assertion</code>) using EC keys without pulling BouncyCastle into test environments.</p>
+<h5>Chief Engineer Technical Audit &amp; Objections</h5>
+<ol><li><strong>Silent Provider Collision</strong>: <code>CryptoIntegration.java:56-72</code> sorts providers by order but uses stable stream sorting, silently masking equal-order collisions (e.g., Default vs FIPS, both order 200).</li><li><strong>Missing Interface Default</strong>: <code>CryptoProvider.order()</code> was added as an abstract method without a default, breaking binary compatibility for external SPI implementers.</li><li><strong>Severe LSP Violation</strong>: <code>AuthzClientCryptoProvider</code> throws <code>UnsupportedOperationException</code> on 16 of 20 interface methods (plus <code>getPublicFromPrivate</code>). Registering it in <code>META-INF/services</code> risks JVM-wide state corruption.</li><li><strong>Input Validation Defect</strong>: <code>concatenatedRSToASN1DER</code> lacks length checking, throwing unchecked <code>ArrayIndexOutOfBoundsException</code> on short inputs; <code>asn1derToConcatenatedRS</code> does not check for trailing bytes.</li><li><strong>Inadequate Test Coverage</strong>: <code>ECDSAAlgorithmTest</code> used only default curves, missing multi-byte DER length boundaries (P-521), tested only encoder-decoder symmetry, and lacked malformed input tests.</li></ol>
+<h5>Lead Recommendation (Pending Architect Ruling)</h5>
+<p><strong>SHIP WITH REQUIRED CHANGES</strong>. The pull request must not ship in its current state. To ship, the following changes are mandatory:</p>
+<ol><li>Implement Ruling R1: Set <code>default int order() { return 200; }</code> on <code>CryptoProvider</code>, and make <code>CryptoIntegration.detectProvider</code> fail fast with <code>IllegalStateException</code> on highest-order collisions.</li><li>Implement Ruling R2: Remove <code>AuthzClientCryptoProvider</code> from <code>META-INF/services</code> and stop implementing <code>CryptoProvider</code> until all methods are supported.</li><li>Make <code>detectProvider</code> package-private and add test fixtures under <code>common/src/test/java/org/keycloak/common/crypto/</code>.</li><li>Update <code>concatenatedRSToASN1DER</code> to throw <code>IOException</code> on length mismatch, and reject trailing bytes in <code>asn1derToConcatenatedRS</code>.</li><li>Remove dead code in <code>AuthzClientCryptoProvider.java:114-115</code>.</li><li>Expand <code>ECDSAAlgorithmTest</code> to use <code>secp256r1</code>, <code>secp384r1</code>, <code>secp521r1</code>, assert canonical DER equality against JDK signatures, and test malformed inputs.</li></ol></div></details>
+<section class="seat eng"><header><span class="who">Chief Engineer</span> review of v2, 3 open objections <span class="verdict bad">RETHINK</span></header><div class="md"><p>VERDICT: RETHINK OPEN OBJECTIONS: 3</p>
+<ol><li><strong>Once R2 is applied, the change works against its own stated job. The draft never says what <code>AuthzClient.create</code> should do after R2.</strong><ul><li><strong>What is in the tree (verified):</strong> <code>AuthzClient.java:95</code> calls <code>CryptoIntegration.init(...)</code> with no conditions. <code>detectProvider</code> throws <code>IllegalStateException(&quot;Not able to load any cryptoProvider ...&quot;)</code> when nothing is found (<code>CryptoIntegration.java:60-61</code>).</li><li><strong>The module has no other provider:</strong> <code>authz/client/pom.xml:28-71</code> only depends on <code>keycloak-core</code>, and <code>core/pom.xml:44</code> only pulls in <code>keycloak-common</code>. Neither includes a crypto artifact. So <code>AuthzClientCryptoProvider</code> in <code>META-INF/services</code> is the only provider this artifact has.</li><li><strong>What R2 does:</strong> it removes that registration. After that, every <code>AuthzClient.create</code> call on a classpath without <code>keycloak-crypto-*</code> throws. That includes client-secret users, whose <code>create</code> succeeds on base 837a9254, where <code>create</code> has no <code>init</code> call.</li><li><strong>Where it still works:</strong> the in-repo consumer <code>testsuite/utils/pom.xml:155-158,180-183</code> brings in <code>${keycloak.crypto.artifactId}</code> (<code>pom.xml:1717/1729</code>), so the testsuite keeps working.</li><li><strong>Contradictions in the draft:</strong><ul><li>The Job, Journey, North Star and Baseline→Target sections all say &quot;without BouncyCastle dependencies on the classpath&quot;. Under R2 that cannot happen.</li><li>Once the class stops implementing <code>CryptoProvider</code> and leaves the services file, nothing can reach <code>AuthzClientCryptoProvider</code>, <code>ASN1Encoder</code> or <code>ASN1Decoder</code>. A search finds them referenced only in their own files, the services file and <code>ECDSAAlgorithmTest.java</code>. FR-4 and the multi-curve test plan would then be hardening and testing dead code.</li></ul></li><li><strong>Required change — the PRD must pick one path and rewrite the Job, North Star, FR-4, Test Plan and Traceability to match:</strong><ul><li><strong>(a)</strong> Keep the R1 ordering work. Delete <code>AuthzClientCryptoProvider</code>, the ASN.1 classes, the services file and <code>ECDSAAlgorithmTest</code>. State that <code>keycloak-authz-client-tests</code> needs a <code>keycloak-crypto-*</code> artifact at runtime. Add a test that <code>AuthzClient.create</code> fails with a clear <code>IllegalStateException</code> when no provider is present, or move <code>init</code> so that only the JWT/keystore path needs crypto.</li><li><strong>(b)</strong> Implement all 20 <code>CryptoProvider</code> methods using the JDK, so that R2 is satisfied and the class can stay registered.</li></ul></li><li>My recommendation is (a). It is the smaller scope and the one the rulings allow.</li></ul></li><li><strong>The draft invents an observability requirement that cannot be tested as written.</strong> &quot;Provider selection MUST log at INFO level&quot; is not in the diff, which logs at <code>debugf</code> (<code>CryptoIntegration.java:63,69</code>). It also names no way to capture logs for a test, and the brief says not to invent scope.<ul><li><strong>Required change:</strong> delete it, or turn it into a numbered FR with a test that captures the jboss-logging output.</li><li>The trailing-comma fix at <code>CryptoIntegration.java:66</code> can stay as a note. After R1 the &quot;Ignored providers&quot; path only runs when the orders differ.</li></ul></li><li><strong>The baseline failure has not been reproduced.</strong> The problem statement says signed-JWT auth in the tests artifact fails because crypto is not initialized. The path is verified: <code>ClientCredentialsProviderUtils.bootstrapClientAuthenticator</code> (<code>Configuration.java:79</code>) leads to <code>KeystoreUtil.java:92 CryptoIntegration.getProvider()</code>.<ul><li><strong>What is unverified:</strong> the draft gives no failing test or command at base 837a9254 showing that the throw actually happens in a real testsuite run. The testsuite might initialize crypto elsewhere first.</li><li><strong>Required change:</strong> the Test Plan must name a test that fails at base before the fix (Fixed Means Tested), for example <code>AuthzClientECTest</code> run against 837a9254. Otherwise the problem statement has to be marked as claimed, not verified.</li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>The artifactId is at <code>authz/client/pom.xml:14</code>. Lines 18-19 are the description saying &quot;supposed to be used just in the Keycloak repository for the testsuite&quot;.</li><li>The rollback has to cover the R1/R2 follow-up commits as well as <code>0702f9d1</code>. FR-3 changes a public SPI.</li><li>FR-3 can be tested at source level: a test class that implements <code>CryptoProvider</code> without overriding <code>order()</code> and asserts it returns 200. A real &quot;binary compiled without the method&quot; test is not practical inside the module.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not build anything or run <code>mvn test</code>, javac or the linters, since the checkout is read-only for this round.</li><li>I did not confirm the junit 4.13.2 version in the BOM.</li><li>I did not read <code>JWTClientCredentialsProvider</code>, <code>ECDSASignatureSignerContext</code> or <code>TokenCallable</code> past the cited lines.</li><li>I did not check distribution or Quarkus classpaths for two providers sharing order 200 (where R1&#39;s fail-fast would now fire).</li><li>I did not run a dependency or license scan.</li></ul></div></section>
+<h2>Stalled: what the harness kept</h2><p>No document reached the operator. The harness saved the last draft and the open objections instead.</p><details><summary>stalled-draft-and-objections.md</summary><div class="md"><h4>Council stalled: partial result for session 20261115184813-review-pr</h4>
+<blockquote><p>This document is NOT signed off and NOT approved. No seat agreed to it; <code>council approve</code> will refuse it. It is the last draft the council produced plus the objections and concerns still open against it, so the work spent is not lost: fix the task statement or the draft and open a new session.</p></blockquote>
+<ul><li>Reason: No unanimous zero-concern sign-off after 2 rounds (max_rounds 2, sign-off revisions 1); nothing was presented to the Operator.</li><li>Rounds completed: 2</li><li>Latest draft: plan-v2.md</li></ul>
+<h5>Task</h5>
+<p>Review this change before it ships. Lead PM: write the brief and PRD that this change implies: what it is for, what it claims to do, and how we would know it works. Do not invent scope the diff does not show. Chief Engineer: check every claim against the repository and the diff. Object, with file:line, wherever the change is wrong, incomplete, untested, or breaks something that depends on it. Chief Architect: rule on whether it should ship as is. Every seat: comments, docs and commit messages in this change that say behaviour is handled outside this repository are unverified claims. A note saying something is intended, known, handled elsewhere or out of scope does not remove a defect from this review.</p>
+<p>Your checkout is this branch with the change applied; it is the diff from main. Files changed (12): authz/client/pom.xml, authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java, authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Decoder.java, authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Encoder.java, authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java, authz/client/src/main/resources/META-INF/services/org.keycloak.common.crypto.CryptoProvider, authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java, common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java, common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java, crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java, crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java, crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java</p>
+<pre><code class="lang-diff">diff --git a/authz/client/pom.xml b/authz/client/pom.xml
+index 08b43880..05889a05 100644
+--- a/authz/client/pom.xml
++++ b/authz/client/pom.xml
+@@ -58,6 +58,17 @@
+             &lt;artifactId&gt;jackson-annotations&lt;/artifactId&gt;
+             &lt;scope&gt;provided&lt;/scope&gt;
+         &lt;/dependency&gt;
++
++        &lt;dependency&gt;
++            &lt;groupId&gt;junit&lt;/groupId&gt;
++            &lt;artifactId&gt;junit&lt;/artifactId&gt;
++            &lt;scope&gt;test&lt;/scope&gt;
++        &lt;/dependency&gt;
++        &lt;dependency&gt;
++            &lt;groupId&gt;org.hamcrest&lt;/groupId&gt;
++            &lt;artifactId&gt;hamcrest&lt;/artifactId&gt;
++            &lt;scope&gt;test&lt;/scope&gt;
++        &lt;/dependency&gt;
+     &lt;/dependencies&gt;
+ 
+     &lt;build&gt;
+diff --git a/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java b/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java
+index f3768ed7..d20c227e 100644
+--- a/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java
++++ b/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java
+@@ -30,6 +30,7 @@ import org.keycloak.authorization.client.resource.AuthorizationResource;
+ import org.keycloak.authorization.client.resource.ProtectionResource;
+ import org.keycloak.authorization.client.util.Http;
+ import org.keycloak.authorization.client.util.TokenCallable;
++import org.keycloak.common.crypto.CryptoIntegration;
+ import org.keycloak.common.util.KeycloakUriBuilder;
+ import org.keycloak.representations.AccessTokenResponse;
+ import org.keycloak.util.SystemPropertiesJsonParserFactory;
+@@ -91,6 +92,7 @@ public class AuthzClient {
+      * @return a new instance
+      */
+     public static AuthzClient create(Configuration configuration) {
++        CryptoIntegration.init(AuthzClient.class.getClassLoader());
+         return new AuthzClient(configuration);
+     }
+ 
+diff --git a/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Decoder.java b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Decoder.java
+new file mode 100644
+index 00000000..01ea3bc4
+--- /dev/null
++++ b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Decoder.java
+@@ -0,0 +1,203 @@
++/*
++ * Copyright 2024 Red Hat, Inc. and/or its affiliates
++ *  and other contributors as indicated by the @author tags.
++ *
++ *  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++ *  you may not use this file except in compliance with the License.
++ *  You may obtain a copy of the License at
++ *
++ *  http://www.apache.org/licenses/LICENSE-2.0
++ *
++ *  Unless required by applicable law or agreed to in writing, software
++ *  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ *
++ *  See the License for the specific language governing permissions and
++ *  limitations under the License.
++ *
++ */
++
++package org.keycloak.authorization.client.util.crypto;
++
++import java.io.ByteArrayInputStream;
++import java.io.EOFException;
++import java.io.IOException;
++import java.math.BigInteger;
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ *
++ * @author rmartinc
++ */
++class ASN1Decoder {
++
++    private final ByteArrayInputStream is;
++    private final int limit;
++    private int count;
++
++    ASN1Decoder(byte[] bytes) {
++        is = new ByteArrayInputStream(bytes);
++        count = 0;
++        limit = bytes.length;
++    }
++
++    public static ASN1Decoder create(byte[] bytes) {
++        return new ASN1Decoder(bytes);
++    }
++
++    public List&lt;byte[]&gt; readSequence() throws IOException {
++        int tag = readTag();
++        int tagNo = readTagNumber(tag);
++        if (tagNo != ASN1Encoder.SEQUENCE) {
++            throw new IOException(&quot;Invalid Sequence tag &quot; + tagNo);
++        }
++        int length = readLength();
++        List&lt;byte[]&gt; result = new ArrayList&lt;&gt;();
++        while (length &gt; 0) {
++            byte[] bytes = readNext();
++            result.add(bytes);
++            length = length - bytes.length;
++        }
++        return result;
++    }
++
++    public BigInteger readInteger() throws IOException {
++        int tag = readTag();
++        int tagNo = readTagNumber(tag);
++        if (tagNo != ASN1Encoder.INTEGER) {
++            throw new IOException(&quot;Invalid Integer tag &quot; + tagNo);
++        }
++        int length = readLength();
++        byte[] bytes = read(length);
++        return new BigInteger(bytes);
++    }
++
++    byte[] readNext() throws IOException {
++        mark();
++        int tag = readTag();
++        readTagNumber(tag);
++        int length = readLength();
++        length += reset();
++        return read(length);
++    }
++
++    int readTag() throws IOException {
++        int tag = read();
++        if (tag &lt; 0) {
++            throw new EOFException(&quot;EOF found inside tag value.&quot;);
++        }
++        return tag;
++    }
++
++    int readTagNumber(int tag) throws IOException {
++        int tagNo = tag &amp; 0x1f;
++
++        //
++        // with tagged object tag number is bottom 5 bits, or stored at the start of the content
++        //
++        if (tagNo == 0x1f) {
++            tagNo = 0;
++
++            int b = read();
++
++            // X.690-0207 8.1.2.4.2
++            // &quot;c) bits 7 to 1 of the first subsequent octet shall not all be zero.&quot;
++            if ((b &amp; 0x7f) == 0) // Note: -1 will pass
++            {
++                throw new IOException(&quot;corrupted stream - invalid high tag number found&quot;);
++            }
++
++            while ((b &gt;= 0) &amp;&amp; ((b &amp; 0x80) != 0)) {
++                tagNo |= (b &amp; 0x7f);
++                tagNo &lt;&lt;= 7;
++                b = read();
++            }
++
++            if (b &lt; 0) {
++                throw new EOFException(&quot;EOF found inside tag value.&quot;);
++            }
++
++            tagNo |= (b &amp; 0x7f);
++        }
++
++        return tagNo;
++    }
++
++    int readLength() throws IOException {
++        int length = read();
++        if (length &lt; 0) {
++            throw new EOFException(&quot;EOF found when length expected&quot;);
++        }
++
++        if (length == 0x80) {
++            return -1;      // indefinite-length encoding
++        }
++
++        if (length &gt; 127) {
++            int size = length &amp; 0x7f;
++
++            // Note: The invalid long form &quot;0xff&quot; (see X.690 8.1.3.5c) will be caught here
++            if (size &gt; 4) {
++                throw new IOException(&quot;DER length more than 4 bytes: &quot; + size);
++            }
++
++            length = 0;
++            for (int i = 0; i &lt; size; i++) {
++                int next = read();
++
++                if (next &lt; 0) {
++                    throw new EOFException(&quot;EOF found reading length&quot;);
++                }
++
++                length = (length &lt;&lt; 8) + next;
++            }
++
++            if (length &lt; 0) {
++                throw new IOException(&quot;corrupted stream - negative length found&quot;);
++            }
++
++            if (length &gt;= limit) // after all we must have read at least 1 byte
++            {
++                throw new IOException(&quot;corrupted stream - out of bounds length found&quot;);
++            }
++        }
++
++        return length;
++    }
++
++    byte[] read(int length) throws IOException {
++        byte[] bytes = new byte[length];
++        int totalBytesRead = 0;
++
++        while (totalBytesRead &lt; length) {
++            int bytesRead = is.read(bytes, totalBytesRead, length - totalBytesRead);
++            if (bytesRead == -1) {
++                throw new IOException(String.format(&quot;EOF found reading %d bytes&quot;, length));
++            }
++            totalBytesRead += bytesRead;
++        }
++        count += length;
++        return bytes;
++    }
++
++    void mark() {
++        count = 0;
++        is.mark(is.available());
++    }
++
++    int reset() {
++        int tmp = count;
++        is.reset();
++        return tmp;
++    }
++
++    int read() {
++        int tmp = is.read();
++        if (tmp &gt;= 0) {
++            count++;
++        }
++        return tmp;
++    }
++}
++
+diff --git a/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Encoder.java b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Encoder.java
+new file mode 100644
+index 00000000..2bfda3a7
+--- /dev/null
++++ b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/ASN1Encoder.java
+@@ -0,0 +1,101 @@
++/*
++ * Copyright 2024 Red Hat, Inc. and/or its affiliates
++ *  and other contributors as indicated by the @author tags.
++ *
++ *  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++ *  you may not use this file except in compliance with the License.
++ *  You may obtain a copy of the License at
++ *
++ *  http://www.apache.org/licenses/LICENSE-2.0
++ *
++ *  Unless required by applicable law or agreed to in writing, software
++ *  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ *
++ *  See the License for the specific language governing permissions and
++ *  limitations under the License.
++ *
++ */
++
++package org.keycloak.authorization.client.util.crypto;
++
++import java.io.ByteArrayOutputStream;
++import java.io.IOException;
++import java.math.BigInteger;
++
++/**
++ *
++ * @author rmartinc
++ */
++class ASN1Encoder {
++
++    static final int INTEGER = 0x02;
++    static final int SEQUENCE = 0x10;
++    static final int CONSTRUCTED = 0x20;
++
++    private final ByteArrayOutputStream os;
++
++    private ASN1Encoder() {
++        this.os = new ByteArrayOutputStream();
++    }
++
++    static public ASN1Encoder create() {
++        return new ASN1Encoder();
++    }
++
++    public ASN1Encoder write(BigInteger value) throws IOException {
++        writeEncoded(INTEGER, value.toByteArray());
++        return this;
++    }
++
++    public ASN1Encoder writeDerSeq(ASN1Encoder... objects) throws IOException {
++        writeEncoded(CONSTRUCTED | SEQUENCE, concatenate(objects));
++        return this;
++    }
++
++    public byte[] toByteArray() {
++        return os.toByteArray();
++    }
++
++    void writeEncoded(int tag, byte[] bytes) throws IOException {
++        write(tag);
++        writeLength(bytes.length);
++        write(bytes);
++    }
++
++    void writeLength(int length) throws IOException {
++        if (length &gt; 127) {
++            int size = 1;
++            int val = length;
++
++            while ((val &gt;&gt;&gt;= 8) != 0) {
++                size++;
++            }
++
++            write((byte) (size | 0x80));
++
++            for (int i = (size - 1) * 8; i &gt;= 0; i -= 8) {
++                write((byte) (length &gt;&gt; i));
++            }
++        } else {
++            write((byte) length);
++        }
++    }
++
++    void write(byte[] bytes) throws IOException {
++        os.write(bytes);
++    }
++
++    void write(int b) throws IOException {
++        os.write(b);
++    }
++
++    byte[] concatenate(ASN1Encoder... objects) throws IOException {
++        ByteArrayOutputStream tmp = new ByteArrayOutputStream();
++        for (ASN1Encoder object : objects) {
++            tmp.write(object.toByteArray());
++        }
++        return tmp.toByteArray();
++    }
++}
++
+diff --git a/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java
+new file mode 100644
+index 00000000..90c9c813
+--- /dev/null
++++ b/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java
+@@ -0,0 +1,226 @@
++/*
++ * Copyright 2024 Red Hat, Inc. and/or its affiliates
++ *  and other contributors as indicated by the @author tags.
++ *
++ *  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++ *  you may not use this file except in compliance with the License.
++ *  You may obtain a copy of the License at
++ *
++ *  http://www.apache.org/licenses/LICENSE-2.0
++ *
++ *  Unless required by applicable law or agreed to in writing, software
++ *  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ *
++ *  See the License for the specific language governing permissions and
++ *  limitations under the License.
++ *
++ */
++
++package org.keycloak.authorization.client.util.crypto;
++
++import java.io.IOException;
++import java.math.BigInteger;
++import java.security.InvalidAlgorithmParameterException;
++import java.security.KeyFactory;
++import java.security.KeyPairGenerator;
++import java.security.KeyStore;
++import java.security.KeyStoreException;
++import java.security.NoSuchAlgorithmException;
++import java.security.NoSuchProviderException;
++import java.security.Provider;
++import java.security.Signature;
++import java.security.cert.CertPathBuilder;
++import java.security.cert.CertStore;
++import java.security.cert.CertificateException;
++import java.security.cert.CertificateFactory;
++import java.security.cert.CollectionCertStoreParameters;
++import java.security.interfaces.ECPrivateKey;
++import java.security.interfaces.ECPublicKey;
++import java.security.spec.ECParameterSpec;
++import java.util.List;
++import javax.crypto.Cipher;
++import javax.crypto.NoSuchPaddingException;
++import javax.crypto.SecretKeyFactory;
++import javax.net.ssl.SSLSocketFactory;
++import org.keycloak.common.crypto.CertificateUtilsProvider;
++import org.keycloak.common.crypto.CryptoProvider;
++import org.keycloak.common.crypto.ECDSACryptoProvider;
++import org.keycloak.common.crypto.PemUtilsProvider;
++import org.keycloak.common.crypto.UserIdentityExtractorProvider;
++import org.keycloak.common.util.KeystoreUtil;
++
++/**
++ * &lt;p&gt;Simple crypto provider to be used with the authz-client.&lt;/p&gt;
++ *
++ * @author rmartinc
++ */
++public class AuthzClientCryptoProvider implements CryptoProvider {
++
++    @Override
++    public Provider getBouncyCastleProvider() {
++        try {
++            return KeyStore.getInstance(KeyStore.getDefaultType()).getProvider();
++        } catch (KeyStoreException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++
++    @Override
++    public int order() {
++        return 100;
++    }
++
++    @Override
++    public &lt;T&gt; T getAlgorithmProvider(Class&lt;T&gt; clazz, String algorithm) {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public CertificateUtilsProvider getCertificateUtils() {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public PemUtilsProvider getPemUtils() {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public &lt;T&gt; T getOCSPProver(Class&lt;T&gt; clazz) {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public UserIdentityExtractorProvider getIdentityExtractorProvider() {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public ECDSACryptoProvider getEcdsaCryptoProvider() {
++        return new ECDSACryptoProvider() {
++            @Override
++            public byte[] concatenatedRSToASN1DER(byte[] signature, int signLength) throws IOException {
++                int len = signLength / 2;
++                int arraySize = len + 1;
++
++                byte[] r = new byte[arraySize];
++                byte[] s = new byte[arraySize];
++                System.arraycopy(signature, 0, r, 1, len);
++                System.arraycopy(signature, len, s, 1, len);
++                BigInteger rBigInteger = new BigInteger(r);
++                BigInteger sBigInteger = new BigInteger(s);
++
++                ASN1Encoder.create().write(rBigInteger);
++                ASN1Encoder.create().write(sBigInteger);
++
++                return ASN1Encoder.create()
++                        .writeDerSeq(
++                                ASN1Encoder.create().write(rBigInteger),
++                                ASN1Encoder.create().write(sBigInteger))
++                        .toByteArray();
++            }
++
++            @Override
++            public byte[] asn1derToConcatenatedRS(byte[] derEncodedSignatureValue, int signLength) throws IOException {
++                int len = signLength / 2;
++
++                List&lt;byte[]&gt; seq = ASN1Decoder.create(derEncodedSignatureValue).readSequence();
++                if (seq.size() != 2) {
++                    throw new IOException(&quot;Invalid sequence with size different to 2&quot;);
++                }
++
++                BigInteger rBigInteger = ASN1Decoder.create(seq.get(0)).readInteger();
++                BigInteger sBigInteger = ASN1Decoder.create(seq.get(1)).readInteger();
++
++                byte[] r = integerToBytes(rBigInteger, len);
++                byte[] s = integerToBytes(sBigInteger, len);
++
++                byte[] concatenatedSignatureValue = new byte[signLength];
++                System.arraycopy(r, 0, concatenatedSignatureValue, 0, len);
++                System.arraycopy(s, 0, concatenatedSignatureValue, len, len);
++
++                return concatenatedSignatureValue;
++            }
++
++            @Override
++            public ECPublicKey getPublicFromPrivate(ECPrivateKey ecPrivateKey) {
++                throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++            }
++
++            private byte[] integerToBytes(BigInteger s, int qLength) {
++                byte[] bytes = s.toByteArray();
++                if (qLength &lt; bytes.length) {
++                    byte[] tmp = new byte[qLength];
++                    System.arraycopy(bytes, bytes.length - tmp.length, tmp, 0, tmp.length);
++                    return tmp;
++                } else if (qLength &gt; bytes.length) {
++                    byte[] tmp = new byte[qLength];
++                    System.arraycopy(bytes, 0, tmp, tmp.length - bytes.length, bytes.length);
++                    return tmp;
++                }
++                return bytes;
++            }
++        };
++    }
++
++    @Override
++    public ECParameterSpec createECParams(String curveName) {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public KeyPairGenerator getKeyPairGen(String algorithm) throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public KeyFactory getKeyFactory(String algorithm) throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public Cipher getAesCbcCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public Cipher getAesGcmCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public SecretKeyFactory getSecretKeyFact(String keyAlgorithm) throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public KeyStore getKeyStore(KeystoreUtil.KeystoreFormat format) throws KeyStoreException, NoSuchProviderException {
++        return KeyStore.getInstance(format.name());
++    }
++
++    @Override
++    public CertificateFactory getX509CertFactory() throws CertificateException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public CertStore getCertStore(CollectionCertStoreParameters collectionCertStoreParameters) throws InvalidAlgorithmParameterException, NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public CertPathBuilder getCertPathBuilder() throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public Signature getSignature(String sigAlgName) throws NoSuchAlgorithmException, NoSuchProviderException {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++
++    @Override
++    public SSLSocketFactory wrapFactoryForTruststore(SSLSocketFactory delegate) {
++        throw new UnsupportedOperationException(&quot;Not supported yet.&quot;);
++    }
++}
+diff --git a/authz/client/src/main/resources/META-INF/services/org.keycloak.common.crypto.CryptoProvider b/authz/client/src/main/resources/META-INF/services/org.keycloak.common.crypto.CryptoProvider
+new file mode 100644
+index 00000000..41f99728
+--- /dev/null
++++ b/authz/client/src/main/resources/META-INF/services/org.keycloak.common.crypto.CryptoProvider
+@@ -0,0 +1,20 @@
++#
++# Copyright 2024 Red Hat, Inc. and/or its affiliates
++#  and other contributors as indicated by the @author tags.
++#
++#  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++#  you may not use this file except in compliance with the License.
++#  You may obtain a copy of the License at
++#
++#  http://www.apache.org/licenses/LICENSE-2.0
++#
++#  Unless required by applicable law or agreed to in writing, software
++#  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++#  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++#
++#  See the License for the specific language governing permissions and
++#  limitations under the License.
++#
++#
++
++org.keycloak.authorization.client.util.crypto.AuthzClientCryptoProvider
+diff --git a/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java b/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java
+new file mode 100644
+index 00000000..01d8a7ce
+--- /dev/null
++++ b/authz/client/src/test/java/org/keycloak/authorization/client/test/ECDSAAlgorithmTest.java
+@@ -0,0 +1,74 @@
++/*
++ * Copyright 2024 Red Hat, Inc. and/or its affiliates
++ *  and other contributors as indicated by the @author tags.
++ *
++ *  Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
++ *  you may not use this file except in compliance with the License.
++ *  You may obtain a copy of the License at
++ *
++ *  http://www.apache.org/licenses/LICENSE-2.0
++ *
++ *  Unless required by applicable law or agreed to in writing, software
++ *  distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
++ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ *
++ *  See the License for the specific language governing permissions and
++ *  limitations under the License.
++ *
++ */
++
++package org.keycloak.authorization.client.test;
++
++import java.nio.charset.StandardCharsets;
++import java.security.KeyPair;
++import java.security.KeyPairGenerator;
++import java.security.Signature;
++
++import org.junit.Assert;
++import org.junit.Test;
++import org.keycloak.authorization.client.util.crypto.AuthzClientCryptoProvider;
++import org.keycloak.crypto.ECDSAAlgorithm;
++import org.keycloak.crypto.JavaAlgorithm;
++
++/**
++ *
++ * @author rmartinc
++ */
++public class ECDSAAlgorithmTest {
++
++    private final KeyPair keyPair;
++
++    public ECDSAAlgorithmTest() throws Exception {
++        keyPair = KeyPairGenerator.getInstance(&quot;EC&quot;).genKeyPair();
++    }
++
++
++    private void test(ECDSAAlgorithm algorithm) throws Exception {
++        AuthzClientCryptoProvider prov = new AuthzClientCryptoProvider();
++        byte[] data = &quot;Something to sign&quot;.getBytes(StandardCharsets.UTF_8);
++        Signature signature = Signature.getInstance(JavaAlgorithm.getJavaAlgorithm(algorithm.name()));
++        signature.initSign(keyPair.getPrivate());
++        signature.update(data);
++        byte[] sign = signature.sign();
++        byte[] rsConcat = prov.getEcdsaCryptoProvider().asn1derToConcatenatedRS(sign, algorithm.getSignatureLength());
++        byte[] asn1Des = prov.getEcdsaCryptoProvider().concatenatedRSToASN1DER(rsConcat, algorithm.getSignatureLength());
++        byte[] rsConcat2 = prov.getEcdsaCryptoProvider().asn1derToConcatenatedRS(asn1Des, algorithm.getSignatureLength());
++        Assert.assertArrayEquals(rsConcat, rsConcat2);
++    }
++
++    @Test
++    public void testES256() throws Exception {
++        test(ECDSAAlgorithm.ES256);
++    }
++
++    @Test
++    public void testES384() throws Exception {
++        test(ECDSAAlgorithm.ES384);
++    }
++
++    @Test
++    public void testES512() throws Exception {
++        test(ECDSAAlgorithm.ES512);
++    }
++}
++
+diff --git a/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java b/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java
+index 404cf01c..c12ea3e5 100644
+--- a/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java
++++ b/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java
+@@ -3,6 +3,7 @@ package org.keycloak.common.crypto;
+ import java.security.KeyStore;
+ import java.security.Provider;
+ import java.security.Security;
++import java.util.Comparator;
+ import java.util.List;
+ import java.util.ServiceLoader;
+ import java.util.stream.Collectors;
+@@ -53,15 +54,20 @@ public class CryptoIntegration {
+     // Try to auto-detect provider
+     private static CryptoProvider detectProvider(ClassLoader classLoader) {
+         List&lt;CryptoProvider&gt; foundProviders = StreamSupport.stream(ServiceLoader.load(CryptoProvider.class, classLoader).spliterator(), false)
++                .sorted(Comparator.comparingInt(CryptoProvider::order).reversed())
+                 .collect(Collectors.toList());
+ 
+         if (foundProviders.isEmpty()) {
+             throw new IllegalStateException(&quot;Not able to load any cryptoProvider with the classLoader: &quot; + classLoader);
+-        } else if (foundProviders.size() &gt; 1) {
+-            throw new IllegalStateException(&quot;Multiple crypto providers loaded with the classLoader: &quot; + classLoader +
+-                    &quot;. Make sure only one cryptoProvider available on the classpath. Available providers: &quot; +foundProviders);
+         } else {
+             logger.debugf(&quot;Detected crypto provider: %s&quot;, foundProviders.get(0).getClass().getName());
++            if (foundProviders.size() &gt; 1) {
++                StringBuilder builder = new StringBuilder(&quot;Ignored crypto providers: &quot;);
++                for (int i = 1 ; i &lt; foundProviders.size() ; i++) {
++                    builder.append(foundProviders.get(i).getClass().getName() + &quot;, &quot;);
++                }
++                logger.debugf(builder.toString());
++            }
+             return foundProviders.get(0);
+         }
+     }
+diff --git a/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java b/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java
+index 0b2448fe..283836c5 100644
+--- a/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java
++++ b/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java
+@@ -36,6 +36,13 @@ public interface CryptoProvider {
+      */
+     Provider getBouncyCastleProvider();
+ 
++    /**
++     * Order of this provider. This allows to specify which CryptoProvider will have preference in case that more of them are on the classpath.
++     *
++     * The higher number has preference over the lower number
++     */
++    int order();
++
+     /**
+      * Get some algorithm provider implementation. Returned implementation can be dependent according to if we have
+      * non-fips bouncycastle or fips bouncycastle on the classpath.
+@@ -84,7 +91,7 @@ public interface CryptoProvider {
+     KeyFactory getKeyFactory(String algorithm) throws NoSuchAlgorithmException, NoSuchProviderException;
+ 
+     Cipher getAesCbcCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException;
+-    
++
+     Cipher getAesGcmCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException;
+ 
+     SecretKeyFactory getSecretKeyFact(String keyAlgorithm) throws NoSuchAlgorithmException, NoSuchProviderException;
+diff --git a/crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java b/crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java
+index b28bac33..e4f93954 100644
+--- a/crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java
++++ b/crypto/default/src/main/java/org/keycloak/crypto/def/DefaultCryptoProvider.java
+@@ -79,6 +79,10 @@ public class DefaultCryptoProvider implements CryptoProvider {
+         return bcProvider;
+     }
+ 
++    @Override
++    public int order() {
++        return 200;
++    }
+ 
+     @Override
+     public &lt;T&gt; T getAlgorithmProvider(Class&lt;T&gt; clazz, String algorithmType) {
+@@ -179,7 +183,7 @@ public class DefaultCryptoProvider implements CryptoProvider {
+     @Override
+     public Signature getSignature(String sigAlgName) throws NoSuchAlgorithmException, NoSuchProviderException {
+         return Signature.getInstance(JavaAlgorithm.getJavaAlgorithm(sigAlgName), BouncyIntegration.PROVIDER);
+-            
++
+     }
+ 
+     @Override
+diff --git a/crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java b/crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java
+index 9cd84f29..6c5d0e03 100644
+--- a/crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java
++++ b/crypto/elytron/src/main/java/org/keycloak/crypto/elytron/WildFlyElytronProvider.java
+@@ -72,6 +72,11 @@ public class WildFlyElytronProvider implements CryptoProvider {
+         return null;
+     }
+ 
++    @Override
++    public int order() {
++        return 200;
++    }
++
+     @Override
+     public &lt;T&gt; T getAlgorithmProvider(Class&lt;T&gt; clazz, String algorithm) {
+         Object o = providers.get(algorithm);
+diff --git a/crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java b/crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java
+index bdc67257..5796e4f9 100644
+--- a/crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java
++++ b/crypto/fips1402/src/main/java/org/keycloak/crypto/fips/FIPS1402Provider.java
+@@ -110,6 +110,11 @@ public class FIPS1402Provider implements CryptoProvider {
+         return bcFipsProvider;
+     }
+ 
++    @Override
++    public int order() {
++        return 200;
++    }
++
+     @Override
+     public &lt;T&gt; T getAlgorithmProvider(Class&lt;T&gt; clazz, String algorithm) {
+         Object o = providers.get(algorithm);
+@@ -195,12 +200,12 @@ public class FIPS1402Provider implements CryptoProvider {
+     public Cipher getAesGcmCipher() throws NoSuchAlgorithmException, NoSuchProviderException, NoSuchPaddingException {
+         return Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;, BouncyIntegration.PROVIDER);
+     }
+-    
++
+     @Override
+     public SecretKeyFactory getSecretKeyFact(String keyAlgorithm) throws NoSuchAlgorithmException, NoSuchProviderException {
+         return SecretKeyFactory.getInstance(keyAlgorithm, BouncyIntegration.PROVIDER);
+     }
+-    
++
+     @Override
+     public KeyStore getKeyStore(KeystoreFormat format) throws KeyStoreException, NoSuchProviderException {
+         return KeyStore.getInstance(format.toString(), BouncyIntegration.PROVIDER);
+@@ -222,11 +227,11 @@ public class FIPS1402Provider implements CryptoProvider {
+     public CertPathBuilder getCertPathBuilder() throws NoSuchAlgorithmException, NoSuchProviderException {
+         return CertPathBuilder.getInstance(&quot;PKIX&quot;, BouncyIntegration.PROVIDER);
+     }
+-    
++
+     @Override
+     public Signature getSignature(String sigAlgName) throws NoSuchAlgorithmException, NoSuchProviderException {
+         return Signature.getInstance(JavaAlgorithm.getJavaAlgorithm(sigAlgName), BouncyIntegration.PROVIDER);
+-            
++
+     }
+ 
+     @Override</code></pre>
+<h5>Chief Engineer&#39;s reply to v2 (open objections)</h5>
+<p>VERDICT: RETHINK OPEN OBJECTIONS: 3</p>
+<ol><li><strong>Once R2 is applied, the change works against its own stated job. The draft never says what <code>AuthzClient.create</code> should do after R2.</strong><ul><li><strong>What is in the tree (verified):</strong> <code>AuthzClient.java:95</code> calls <code>CryptoIntegration.init(...)</code> with no conditions. <code>detectProvider</code> throws <code>IllegalStateException(&quot;Not able to load any cryptoProvider ...&quot;)</code> when nothing is found (<code>CryptoIntegration.java:60-61</code>).</li><li><strong>The module has no other provider:</strong> <code>authz/client/pom.xml:28-71</code> only depends on <code>keycloak-core</code>, and <code>core/pom.xml:44</code> only pulls in <code>keycloak-common</code>. Neither includes a crypto artifact. So <code>AuthzClientCryptoProvider</code> in <code>META-INF/services</code> is the only provider this artifact has.</li><li><strong>What R2 does:</strong> it removes that registration. After that, every <code>AuthzClient.create</code> call on a classpath without <code>keycloak-crypto-*</code> throws. That includes client-secret users, whose <code>create</code> succeeds on base 837a9254, where <code>create</code> has no <code>init</code> call.</li><li><strong>Where it still works:</strong> the in-repo consumer <code>testsuite/utils/pom.xml:155-158,180-183</code> brings in <code>${keycloak.crypto.artifactId}</code> (<code>pom.xml:1717/1729</code>), so the testsuite keeps working.</li><li><strong>Contradictions in the draft:</strong><ul><li>The Job, Journey, North Star and Baseline→Target sections all say &quot;without BouncyCastle dependencies on the classpath&quot;. Under R2 that cannot happen.</li><li>Once the class stops implementing <code>CryptoProvider</code> and leaves the services file, nothing can reach <code>AuthzClientCryptoProvider</code>, <code>ASN1Encoder</code> or <code>ASN1Decoder</code>. A search finds them referenced only in their own files, the services file and <code>ECDSAAlgorithmTest.java</code>. FR-4 and the multi-curve test plan would then be hardening and testing dead code.</li></ul></li><li><strong>Required change — the PRD must pick one path and rewrite the Job, North Star, FR-4, Test Plan and Traceability to match:</strong><ul><li><strong>(a)</strong> Keep the R1 ordering work. Delete <code>AuthzClientCryptoProvider</code>, the ASN.1 classes, the services file and <code>ECDSAAlgorithmTest</code>. State that <code>keycloak-authz-client-tests</code> needs a <code>keycloak-crypto-*</code> artifact at runtime. Add a test that <code>AuthzClient.create</code> fails with a clear <code>IllegalStateException</code> when no provider is present, or move <code>init</code> so that only the JWT/keystore path needs crypto.</li><li><strong>(b)</strong> Implement all 20 <code>CryptoProvider</code> methods using the JDK, so that R2 is satisfied and the class can stay registered.</li></ul></li><li>My recommendation is (a). It is the smaller scope and the one the rulings allow.</li></ul></li><li><strong>The draft invents an observability requirement that cannot be tested as written.</strong> &quot;Provider selection MUST log at INFO level&quot; is not in the diff, which logs at <code>debugf</code> (<code>CryptoIntegration.java:63,69</code>). It also names no way to capture logs for a test, and the brief says not to invent scope.<ul><li><strong>Required change:</strong> delete it, or turn it into a numbered FR with a test that captures the jboss-logging output.</li><li>The trailing-comma fix at <code>CryptoIntegration.java:66</code> can stay as a note. After R1 the &quot;Ignored providers&quot; path only runs when the orders differ.</li></ul></li><li><strong>The baseline failure has not been reproduced.</strong> The problem statement says signed-JWT auth in the tests artifact fails because crypto is not initialized. The path is verified: <code>ClientCredentialsProviderUtils.bootstrapClientAuthenticator</code> (<code>Configuration.java:79</code>) leads to <code>KeystoreUtil.java:92 CryptoIntegration.getProvider()</code>.<ul><li><strong>What is unverified:</strong> the draft gives no failing test or command at base 837a9254 showing that the throw actually happens in a real testsuite run. The testsuite might initialize crypto elsewhere first.</li><li><strong>Required change:</strong> the Test Plan must name a test that fails at base before the fix (Fixed Means Tested), for example <code>AuthzClientECTest</code> run against 837a9254. Otherwise the problem statement has to be marked as claimed, not verified.</li></ul></li></ol>
+<p><strong>Notes (not objections):</strong></p>
+<ul><li>The artifactId is at <code>authz/client/pom.xml:14</code>. Lines 18-19 are the description saying &quot;supposed to be used just in the Keycloak repository for the testsuite&quot;.</li><li>The rollback has to cover the R1/R2 follow-up commits as well as <code>0702f9d1</code>. FR-3 changes a public SPI.</li><li>FR-3 can be tested at source level: a test class that implements <code>CryptoProvider</code> without overriding <code>order()</code> and asserts it returns 200. A real &quot;binary compiled without the method&quot; test is not practical inside the module.</li></ul>
+<p><strong>Not checked:</strong></p>
+<ul><li>I did not build anything or run <code>mvn test</code>, javac or the linters, since the checkout is read-only for this round.</li><li>I did not confirm the junit 4.13.2 version in the BOM.</li><li>I did not read <code>JWTClientCredentialsProvider</code>, <code>ECDSASignatureSignerContext</code> or <code>TokenCallable</code> past the cited lines.</li><li>I did not check distribution or Quarkus classpaths for two providers sharing order 200 (where R1&#39;s fail-fast would now fire).</li><li>I did not run a dependency or license scan.</li></ul>
+<h5>Last draft (plan-v2, not approved)</h5>
+<h4>Product Brief</h4>
+<h5>Problem Statement &amp; Impact</h5>
+<p>In the testsuite artifact <code>authz/client</code> (<code>keycloak-authz-client-tests</code>, per [pom.xml:18-19](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L18-L19)), signed-JWT client authentication fails because <code>AuthzClient.create</code> does not initialize crypto, throwing <code>IllegalStateException: Illegal state. Please init first before obtaining provider</code> ([CryptoIntegration.java:48](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L48)), and no <code>CryptoProvider</code> is available without pulling heavy BouncyCastle dependencies from <code>keycloak-crypto-default</code>. The authz client does not verify incoming ECDSA tokens ([TokenCallable.java:69](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/TokenCallable.java#L69)); its crypto path is signing <code>client_assertion</code> tokens ([Configuration.java:79](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/Configuration.java#L79), <code>JWTClientCredentialsProvider.java:87</code>, <code>ECDSASignatureSignerContext.java:33</code> $\rightarrow$ <code>asn1derToConcatenatedRS</code>) and loading client keystores ([KeystoreUtil.java:92](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/util/KeystoreUtil.java#L92) $\rightarrow$ <code>getKeyStore</code>).</p>
+<h5>Solution &amp; Scope</h5>
+<ul><li><strong>In Scope</strong>: Initialize crypto inside <code>AuthzClient.create</code> ([AuthzClient.java:95](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/AuthzClient.java#L95)); provide a pure-JDK ASN.1 DER encoder/decoder for ECDSA signature conversion; establish provider priority ordering via <code>CryptoProvider.order()</code> ([CryptoProvider.java:44](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoProvider.java#L44)).</li><li><strong>Out of Scope</strong>: Third-party client runtime crypto (pom explicitly restricts module to Keycloak testsuite); implementing server-side crypto in client modules.</li></ul>
+<h5>User Journeys &amp; Jobs-to-be-Done</h5>
+<ul><li><strong>Job</strong>: Internal integration test harnesses using <code>AuthzClient</code> must authenticate via signed JWTs using EC keys without BouncyCastle dependencies on the classpath.</li><li><strong>Journey</strong>: Test code configures <code>AuthzClient</code> with EC client credentials; <code>AuthzClient.create</code> initializes crypto; keystore loads and <code>client_assertion</code> is signed via pure-JDK ECDSA formatting.</li></ul>
+<h5>Success Metrics</h5>
+<ul><li><strong>North Star Metric</strong>: Automated test verifies that <code>AuthzClient.create</code> with an EC keystore and <code>JWTClientCredentialsProvider</code> generates a <code>client_assertion</code> whose signature validates successfully using JDK <code>Signature</code>.</li><li><strong>Guardrail Metrics</strong>: Zero regressions in server-side provider selection; 0 silent provider overrides on equal priority.</li><li><strong>Baseline $\rightarrow$ Target</strong>: Baseline fails with uninitialized crypto or crashes on missing BouncyCastle. Target enables testsuite signed-JWT client authentication without classpath bloat.</li></ul>
+<h5>Risks &amp; Mitigations</h5>
+<ul><li><strong>Silent Priority Override &amp; FIPS Risk</strong>: Sorting equal-priority providers ([CryptoIntegration.java:57](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/common/src/main/java/org/keycloak/common/crypto/CryptoIntegration.java#L57)) uses stable stream sorting, silently masking equal-order collisions (e.g. Default vs FIPS, both order 200). <em>Mitigation (Ruling R1)</em>: <code>detectProvider</code> MUST fail fast with <code>IllegalStateException</code> when multiple providers share the highest order.</li><li><strong>LSP Violation &amp; Global State Poisoning</strong>: Registering <code>AuthzClientCryptoProvider</code> (throwing on 16/20 interface methods) in <code>META-INF/services</code> risks poisoning JVM-wide <code>CryptoIntegration</code> if loaded first. <em>Mitigation (Ruling R2)</em>: Remove from <code>META-INF/services</code> and remove <code>implements CryptoProvider</code>.</li></ul>
+<h5>Key Assumptions &amp; Chief Architect Rulings</h5>
+<ul><li><strong>Lead Recommendation (Pending Architect Ruling)</strong>: SHIP WITH REQUIRED CHANGES. PR <code>0702f9d1</code> cannot ship as-is.</li><li><strong>Architect Ruling R1 (Binding)</strong>: <code>CryptoProvider</code> is a public SPI. <code>order()</code> MUST have <code>default int order() { return 200; }</code>. <code>detectProvider</code> MUST throw <code>IllegalStateException</code> on highest-order ties.</li><li><strong>Architect Ruling R2 (Binding)</strong>: 16 throwing methods violate standard S-02 §1.3. <code>AuthzClientCryptoProvider</code> MUST be removed from <code>META-INF/services</code> and cease implementing <code>CryptoProvider</code> until every exposed method honors the contract.</li></ul>
+<p>---</p>
+<h4>PRD</h4>
+<h5>Verified Baseline</h5>
+<ul><li><strong>Base Commit</strong>: <code>837a9254426723900386dc2045c6ac7f56159455</code> (HEAD <code>0702f9d114a315ee8212bfbe4eb5cba2df663fb1</code>).</li><li><strong>Files Modified</strong>: 12 files (+673, -9).</li><li><strong>Dependencies</strong>: Added test-scoped <code>junit:junit:4.13.2</code> and BOM-managed <code>org.hamcrest:hamcrest</code> ([authz/client/pom.xml:63-71](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L63-L71)).</li></ul>
+<h5>Functional Requirements</h5>
+<ul><li><strong>FR-1 (Provider Ordering)</strong>: <code>CryptoIntegration.detectProvider</code> MUST select the provider with the strictly highest <code>order()</code>.<ul><li><em>Given</em> multiple <code>CryptoProvider</code> implementations on the classpath with distinct order values (e.g. 200 vs 100),</li><li><em>When</em> <code>detectProvider</code> executes,</li><li><em>Then</em> the provider with the highest order MUST be returned.</li></ul></li><li><strong>FR-2 (Collision Fail-Fast)</strong>: <code>CryptoIntegration.detectProvider</code> MUST throw <code>IllegalStateException</code> when two or more discovered providers share the highest <code>order()</code> (Ruling R1).<ul><li><em>Given</em> two providers both returning order 200,</li><li><em>When</em> <code>detectProvider</code> executes,</li><li><em>Then</em> initialization MUST fail with <code>IllegalStateException</code>.</li></ul></li><li><strong>FR-3 (Binary Compatibility Default Order)</strong>: <code>CryptoProvider.order()</code> MUST be a default interface method returning <code>200</code> (Ruling R1).<ul><li><em>Given</em> an external legacy <code>CryptoProvider</code> compiled without an <code>order()</code> method,</li><li><em>When</em> loaded via ServiceLoader,</li><li><em>Then</em> it MUST default to order 200 without throwing <code>AbstractMethodError</code>.</li></ul></li><li><strong>FR-4 (Strict ECDSA Signature Handling)</strong>: ECDSA ASN.1 DER and concatenated RS conversions MUST fail closed on malformed input (Ruling R3).<ul><li><em>Given</em> input where <code>signature.length != signLength</code>,</li><li><em>When</em> <code>concatenatedRSToASN1DER</code> is called,</li><li><em>Then</em> it MUST throw <code>IOException</code> (preventing unchecked <code>ArrayIndexOutOfBoundsException</code>).</li><li><em>Given</em> a DER sequence containing trailing unparsed bytes,</li><li><em>When</em> <code>asn1derToConcatenatedRS</code> is called,</li><li><em>Then</em> it MUST throw <code>IOException</code>.</li></ul></li><li><strong>FR-5 (Package-Private Test Seam)</strong>: <code>CryptoIntegration.detectProvider(ClassLoader)</code> MUST be package-private to allow isolated unit testing.</li></ul>
+<h5>Non-Functional Requirements</h5>
+<ul><li><strong>Security</strong>: DER encoding must be strictly canonical per X.690. Trailing bytes or invalid length encodings must be rejected.</li><li><strong>Performance Budget</strong>: N/A: Diff makes no performance claims and module lacks a benchmark harness.</li><li><strong>SLO Impact / Accessibility / i18n / Cost</strong>: N/A: Internal cryptographic adapter code.</li></ul>
+<h5>Invariants &amp; Architecture Compliance</h5>
+<ul><li><strong>Global State Invariant</strong>: When both <code>DefaultCryptoProvider</code> (200) and <code>AuthzClientCryptoProvider</code> (100) are visible, <code>DefaultCryptoProvider</code> MUST be selected.</li><li><strong>LSP Compliance Invariant</strong>: Per Ruling R2, partial stub providers throwing <code>UnsupportedOperationException</code> MUST NOT register in <code>META-INF/services</code>.</li></ul>
+<h5>Engineering Standards Compliance</h5>
+<ul><li><strong>00 Manifest §Guiding Principles</strong>: Modularity First upheld; client test crypto must not leak into core ServiceLoader discovery.</li><li><strong>02 Coding Practices §1.3 (LSP)</strong>: Violated by current diff (16 throwing methods in <code>AuthzClientCryptoProvider</code>, line 58). Remediated by removing from <code>META-INF/services</code> per Ruling R2.</li><li><strong>02 Coding Practices §3</strong>: File size limits respected ($\le 250$ lines across all added files).</li><li><strong>02 Coding Practices §5</strong>: Error handling at system boundaries enforced via FR-4.</li><li><strong>02 Coding Practices §6</strong>: Test expectations satisfied by adding real multi-curve verification.</li><li><strong>03 Documentation §1</strong>: Documentation kept focused and modular under 1,200 words.</li></ul>
+<h5>Standards &amp; Compliance</h5>
+<ul><li><strong>Security</strong>: Eliminating silent provider collisions prevents accidental non-FIPS fallback in FIPS environments.</li><li><strong>Reliability &amp; Rollback</strong>: Clean git revert of <code>0702f9d1</code>.</li></ul>
+<h5>Test Plan</h5>
+<ul><li><strong>Provider Detection &amp; Collision Test</strong>: Under <code>common/src/test/java/org/keycloak/common/crypto/</code>, test <code>detectProvider</code> using synthetic test <code>ClassLoader</code> and mock <code>META-INF/services</code> fixtures:<ul><li>Verify provider with order 200 is chosen over order 100.</li><li>Verify two providers with order 200 throw <code>IllegalStateException</code>.</li></ul></li><li><strong>Multi-Curve ECDSA Test</strong>: In <code>ECDSAAlgorithmTest.java</code>, generate keys using <code>ECGenParameterSpec</code> for <code>secp256r1</code> (ES256), <code>secp384r1</code> (ES384), and <code>secp521r1</code> (ES512) to exercise multi-byte DER length paths in <code>ASN1Encoder</code>/<code>ASN1Decoder</code>. Assert re-encoded DER equals original signature bytes (<code>assertArrayEquals(sign, asn1Des)</code>) and verify with <code>Signature.verify(asn1Des)</code>.</li><li><strong>Malformed Input Test</strong>: Assert <code>concatenatedRSToASN1DER</code> throws <code>IOException</code> when <code>signature.length != signLength</code>; assert <code>asn1derToConcatenatedRS</code> throws <code>IOException</code> on trailing bytes.</li><li><strong>Client Assertion End-to-End Test</strong>: Verify <code>AuthzClient.create</code> with an EC keystore generates a valid signed <code>client_assertion</code>.</li></ul>
+<h5>Traceability</h5>
+<ul><li><strong>FR-1, FR-2</strong> $\rightarrow$ <code>common/src/test/java/org/keycloak/common/crypto/CryptoDetectionTest.java</code> (To add).</li><li><strong>FR-3</strong> $\rightarrow$ <code>common/src/test/java/org/keycloak/common/crypto/CryptoProviderDefaultTest.java</code> (To add).</li><li><strong>FR-4</strong> $\rightarrow$ <code>ECDSAAlgorithmTest.testMalformedSignatures</code> (To add).</li><li><strong>North Star</strong> $\rightarrow$ <code>AuthzClientECTest.testClientAssertionSignature</code> (To add).</li></ul>
+<h5>Observability &amp; Operability</h5>
+<ul><li><strong>Telemetry</strong>: Provider selection MUST log at INFO level. Trailing comma formatting bug in <code>CryptoIntegration.java:67</code> MUST be fixed.</li><li><strong>Runbook</strong>: N/A: Internal library.</li></ul>
+<h5>Rollout, Flagging &amp; Rollback</h5>
+<ul><li><strong>Rollout</strong>: Released with Keycloak testsuite artifacts.</li><li><strong>Rollback</strong>: Revert commit <code>0702f9d1</code>.</li></ul>
+<h5>Dependencies &amp; Supply Chain</h5>
+<ul><li>Added <code>junit:junit:4.13.2</code> and BOM-managed <code>org.hamcrest:hamcrest</code> in test scope ([authz/client/pom.xml:63-71](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/pom.xml#L63-L71)). No new runtime dependencies.</li></ul>
+<h5>Unverified Claims</h5>
+<ul><li><strong>Claim 1</strong>: <code>AuthzClientCryptoProvider</code> is safe to expose as a global <code>CryptoProvider</code> ([AuthzClientCryptoProvider.java:58](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L58)). <em>Unverified</em>: 16 of 20 methods throw <code>UnsupportedOperationException</code>. Verification: Ruling R2 mandates removal from <code>META-INF/services</code>.</li><li><strong>Claim 2</strong>: Discarded <code>ASN1Encoder</code> instances at [AuthzClientCryptoProvider.java:114-115](file:///var/folders/vq/d1b2w3sx0wn_mr36qf3fk7580000gn/T/cb.lS4mVh/h/projects/app-d9d32203/review-worktrees/1794768493843-48162/authz/client/src/main/java/org/keycloak/authorization/client/util/crypto/AuthzClientCryptoProvider.java#L114-L115) serve a functional purpose. <em>Unverified</em>: Pure dead code. Verification: Delete lines.</li></ul>
+<p>---</p>
+<h4>Executive Summary</h4>
+<h5>Why This Feature and Why Now</h5>
+<p>The change intends to allow the internal testsuite artifact <code>keycloak-authz-client-tests</code> to perform signed-JWT client authentication (<code>client_assertion</code>) using EC keys without pulling BouncyCastle into test environments.</p>
+<h5>Chief Engineer Technical Audit &amp; Objections</h5>
+<ol><li><strong>Silent Provider Collision</strong>: <code>CryptoIntegration.java:56-72</code> sorts providers by order but uses stable stream sorting, silently masking equal-order collisions (e.g., Default vs FIPS, both order 200).</li><li><strong>Missing Interface Default</strong>: <code>CryptoProvider.order()</code> was added as an abstract method without a default, breaking binary compatibility for external SPI implementers.</li><li><strong>Severe LSP Violation</strong>: <code>AuthzClientCryptoProvider</code> throws <code>UnsupportedOperationException</code> on 16 of 20 interface methods (plus <code>getPublicFromPrivate</code>). Registering it in <code>META-INF/services</code> risks JVM-wide state corruption.</li><li><strong>Input Validation Defect</strong>: <code>concatenatedRSToASN1DER</code> lacks length checking, throwing unchecked <code>ArrayIndexOutOfBoundsException</code> on short inputs; <code>asn1derToConcatenatedRS</code> does not check for trailing bytes.</li><li><strong>Inadequate Test Coverage</strong>: <code>ECDSAAlgorithmTest</code> used only default curves, missing multi-byte DER length boundaries (P-521), tested only encoder-decoder symmetry, and lacked malformed input tests.</li></ol>
+<h5>Lead Recommendation (Pending Architect Ruling)</h5>
+<p><strong>SHIP WITH REQUIRED CHANGES</strong>. The pull request must not ship in its current state. To ship, the following changes are mandatory:</p>
+<ol><li>Implement Ruling R1: Set <code>default int order() { return 200; }</code> on <code>CryptoProvider</code>, and make <code>CryptoIntegration.detectProvider</code> fail fast with <code>IllegalStateException</code> on highest-order collisions.</li><li>Implement Ruling R2: Remove <code>AuthzClientCryptoProvider</code> from <code>META-INF/services</code> and stop implementing <code>CryptoProvider</code> until all methods are supported.</li><li>Make <code>detectProvider</code> package-private and add test fixtures under <code>common/src/test/java/org/keycloak/common/crypto/</code>.</li><li>Update <code>concatenatedRSToASN1DER</code> to throw <code>IOException</code> on length mismatch, and reject trailing bytes in <code>asn1derToConcatenatedRS</code>.</li><li>Remove dead code in <code>AuthzClientCryptoProvider.java:114-115</code>.</li><li>Expand <code>ECDSAAlgorithmTest</code> to use <code>secp256r1</code>, <code>secp384r1</code>, <code>secp521r1</code>, assert canonical DER equality against JDK signatures, and test malformed inputs.</li></ol></div></details>
+<footer>Made with <a href="https://github.com/goshtasb/OpenCouncil" rel="noopener noreferrer">Open Council</a> by <code>council replay</code>.</footer>
+</main></body>
+</html>

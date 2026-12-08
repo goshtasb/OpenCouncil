@@ -1,0 +1,18 @@
+{
+  "round": 6,
+  "expectedObjections": 2,
+  "rulingsCount": 2,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "REQ-FUNC-2 treats every finite now as valid, so the ECMA-262 Date.UTC 0–99 year remap and localDay labels outside years 0001–9999 can resolve a complete series for a window the caller did not request, which Constitution §4 and R1 forbid, and a finite now past the time-value limit can call the store before localDay throws, which Constitution §2 and 02 Coding Practices §5 forbid. Adopt binding ruling R7: after R5 accepts days and now is finite, and before the days <= 0 return, reject with RangeError and zero store calls when new Date(now) is invalid or either setUTCFullYear UTC endpoint (now shifted −max(days, 1) days, then +1 day) is not a localDay(..., 'UTC') year in 1..9999; step accepted windows with setUTCFullYear, and add the R7 tests (UTC year 10000, UTC year 0 via setUTCFullYear, 8.64e15 + 1, days = 0 with a year-10000 now, and 1969-12-31 acceptance)."
+    },
+    {
+      "id": 2,
+      "ruling": "MINOR",
+      "reason": "Test 13 already requires a RangeError for an invalid explicit zone, so the call fails closed; the inexact engine message quote and the unpinned unwrapped-identity check are specification wording and a tighter assertion under Proportionality and 03 Documentation §6. The Lead may restate REQ-FUNC-3 and §3.4 as unwrapped RangeError pass-through and compare that rejection to the error localDay(now, 'Not/AZone') throws."
+    }
+  ],
+  "summary": "Out-of-range finite clocks must fail at the input boundary under R7 so every returned day is a four-digit YYYY-MM-DD, and the invalid-zone objection is a non-blocking wording and assertion tightening."
+}

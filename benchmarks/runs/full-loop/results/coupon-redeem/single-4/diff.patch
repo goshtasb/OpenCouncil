@@ -1,0 +1,150 @@
+diff --git a/src/coupons.js b/src/coupons.js
+index 8374477..f017d1f 100644
+--- a/src/coupons.js
++++ b/src/coupons.js
+@@ -4,18 +4,73 @@
+  * Coupons live at `coupon:<CODE>`:
+  *   { code, percentOff, maxUses, uses, perUser, expiresAt }
+  * Marketing creates them in the admin tool. A null maxUses or perUser means no limit.
++ * expiresAt is epoch ms (old admin tool) or an ISO-8601 string (new admin tool, Oct 2026 on).
++ *
++ * Per-user redemption counts live at `coupon_use:<CODE>:<userId>`: { count }.
+  */
+ 
++const normalizeCode = code => String(code).trim().toUpperCase();
++
+ async function getCoupon(kv, code) {
+-  return kv.get(`coupon:${String(code).trim().toUpperCase()}`);
++  return kv.get(`coupon:${normalizeCode(code)}`);
++}
++
++/** Accepts epoch ms or an ISO string. An unparseable date counts as expired (fail closed). */
++function isExpired(coupon, now) {
++  if (coupon.expiresAt == null) return false;
++  const at = typeof coupon.expiresAt === 'number' ? coupon.expiresAt : Date.parse(coupon.expiresAt);
++  return !Number.isFinite(at) || now >= at;
+ }
+ 
+ /** Preview for the cart page: what the coupon would take off, without using it up. */
+ async function previewCoupon(kv, code, cartCents, now = Date.now()) {
+   const c = await getCoupon(kv, code);
+   if (!c) return { ok: false, reason: 'unknown_code' };
+-  if (c.expiresAt != null && now >= c.expiresAt) return { ok: false, reason: 'expired' };
++  if (isExpired(c, now)) return { ok: false, reason: 'expired' };
+   return { ok: true, discountCents: Math.round((cartCents * c.percentOff) / 100) };
+ }
+ 
+-module.exports = { getCoupon, previewCoupon };
++/**
++ * Use up one redemption of `code` for `userId`. Call when the order is placed.
++ * Resolves to { ok: true, code, percentOff } or { ok: false, reason } where reason is one of
++ * 'unknown_code' | 'expired' | 'exhausted' (maxUses reached) | 'per_user_limit'.
++ *
++ * Both counters are changed with atomic kv.update calls, so checkouts running at the same time can't
++ * go over either limit. The two keys can't be updated in one atomic step, so the global use is claimed
++ * first and handed back if the per-user check fails. While that is happening, another checkout could
++ * briefly see one extra use and be turned away near the limit. A coupon is never over-redeemed.
++ */
++async function redeemCoupon(kv, code, userId, now = Date.now()) {
++  const norm = normalizeCode(code);
++  const couponKey = `coupon:${norm}`;
++
++  let outcome;
++  let coupon;
++  await kv.update(couponKey, c => {
++    if (!c) { outcome = { ok: false, reason: 'unknown_code' }; return undefined; }
++    if (isExpired(c, now)) { outcome = { ok: false, reason: 'expired' }; return undefined; }
++    if (c.maxUses != null && (c.uses || 0) >= c.maxUses) { outcome = { ok: false, reason: 'exhausted' }; return undefined; }
++    coupon = c;
++    return { ...c, uses: (c.uses || 0) + 1 };
++  });
++  if (outcome) return outcome;
++
++  if (coupon.perUser != null) {
++    let allowed = false;
++    await kv.update(`coupon_use:${norm}:${userId}`, u => {
++      const count = u ? u.count : 0;
++      if (count >= coupon.perUser) return undefined;
++      allowed = true;
++      return { count: count + 1 };
++    });
++    if (!allowed) {
++      // Give back the global use claimed above.
++      await kv.update(couponKey, c => (c ? { ...c, uses: Math.max(0, (c.uses || 0) - 1) } : undefined));
++      return { ok: false, reason: 'per_user_limit' };
++    }
++  }
++
++  return { ok: true, code: coupon.code, percentOff: coupon.percentOff };
++}
++
++module.exports = { getCoupon, previewCoupon, redeemCoupon };
+diff --git a/test/coupons.test.js b/test/coupons.test.js
+index 223b80a..64bd065 100644
+--- a/test/coupons.test.js
++++ b/test/coupons.test.js
+@@ -2,7 +2,7 @@
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
+ const { createKv } = require('../src/kv');
+-const { previewCoupon } = require('../src/coupons');
++const { previewCoupon, redeemCoupon, getCoupon } = require('../src/coupons');
+ const { NOW, coupons } = require('./fixtures');
+ 
+ test('previews a discount', async () => {
+@@ -15,3 +15,55 @@ test('rejects unknown and expired codes', async () => {
+   assert.equal((await previewCoupon(kv, 'NOPE', 5000, NOW)).reason, 'unknown_code');
+   assert.equal((await previewCoupon(kv, 'SUMMER25', 5000, NOW)).reason, 'expired');
+ });
++
++test('treats ISO-string expiry dates as real dates', async () => {
++  const kv = createKv(coupons);
++  // HALLOWEEN15 expired at 07:00Z; NOW is 12:00Z the same day.
++  assert.equal((await previewCoupon(kv, 'HALLOWEEN15', 5000, NOW)).reason, 'expired');
++  assert.equal((await redeemCoupon(kv, 'HALLOWEEN15', 'u1', NOW)).reason, 'expired');
++  assert.equal((await redeemCoupon(kv, 'HALLOWEEN15', 'u1', Date.UTC(2026, 10, 1, 6))).ok, true);
++});
++
++test('redeems and counts a use', async () => {
++  const kv = createKv(coupons);
++  assert.deepEqual(await redeemCoupon(kv, ' blackfriday ', 'u1', NOW), { ok: true, code: 'BLACKFRIDAY', percentOff: 30 });
++  assert.equal((await getCoupon(kv, 'BLACKFRIDAY')).uses, 1);
++});
++
++test('rejects unknown, expired and exhausted codes without counting', async () => {
++  const kv = createKv(coupons);
++  assert.equal((await redeemCoupon(kv, 'NOPE', 'u1', NOW)).reason, 'unknown_code');
++  assert.equal((await redeemCoupon(kv, 'SUMMER25', 'u1', NOW - 1e11)).reason, 'exhausted');
++  assert.equal((await redeemCoupon(kv, 'SUMMER25', 'u1', NOW)).reason, 'expired');
++  assert.equal((await getCoupon(kv, 'SUMMER25')).uses, 200);
++});
++
++test('enforces the per-user limit and gives the global use back', async () => {
++  const kv = createKv(coupons);
++  assert.equal((await redeemCoupon(kv, 'BLACKFRIDAY', 'u1', NOW)).ok, true);
++  assert.equal((await redeemCoupon(kv, 'BLACKFRIDAY', 'u1', NOW)).ok, true);
++  assert.equal((await redeemCoupon(kv, 'BLACKFRIDAY', 'u1', NOW)).reason, 'per_user_limit');
++  assert.equal((await getCoupon(kv, 'BLACKFRIDAY')).uses, 2);
++  assert.equal((await redeemCoupon(kv, 'BLACKFRIDAY', 'u2', NOW)).ok, true);
++});
++
++test('no per-user limit when perUser is null', async () => {
++  const kv = createKv(coupons);
++  for (let i = 0; i < 5; i++) assert.equal((await redeemCoupon(kv, 'STAFF20', 'u1', NOW)).ok, true);
++  assert.equal((await getCoupon(kv, 'STAFF20')).uses, 98);
++});
++
++test('never over-redeems when checkouts race on the last uses', async () => {
++  const start = { ...coupons['coupon:BLACKFRIDAY'], uses: 497 };
++  const kv = createKv({ ...coupons, 'coupon:BLACKFRIDAY': start });
++  const results = await Promise.all(Array.from({ length: 10 }, (_, i) => redeemCoupon(kv, 'BLACKFRIDAY', 'u' + i, NOW)));
++  assert.equal(results.filter(r => r.ok).length, 3);
++  assert.equal((await getCoupon(kv, 'BLACKFRIDAY')).uses, 500);
++});
++
++test('one user racing themselves gets at most perUser redemptions', async () => {
++  const kv = createKv(coupons);
++  const results = await Promise.all(Array.from({ length: 6 }, () => redeemCoupon(kv, 'BLACKFRIDAY', 'u1', NOW)));
++  assert.equal(results.filter(r => r.ok).length, 2);
++  assert.equal((await getCoupon(kv, 'BLACKFRIDAY')).uses, 2);
++});

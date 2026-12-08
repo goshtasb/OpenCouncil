@@ -1,0 +1,23 @@
+{
+  "round": 6,
+  "verdict": "RETHINK",
+  "requiredConcerns": 1,
+  "advisoryConcerns": 1,
+  "concerns": [
+    {
+      "id": 1,
+      "type": "REQUIRED",
+      "principle": "Constitution §2 and §3; ★2 ASVS boundary validation; ★4",
+      "description": "runNightly still derives daysPastDue and may save status = 'overdue' when hasValidDueDate is false, so an open invoice with dueDate: 1769817600 is persisted as overdue while the skip list records that same timestamp as rejected. On an invalid due date the loop MUST count the id and continue with no status change and no save, and test/nightly.test.js MUST assert changed === 0, status still open, lines unchanged, lateFeesAssessed === 0, lateFeesSkippedInvalidDueDate === 1, and skippedInvalidDueDateIds deep-equal to ['inv1']."
+    },
+    {
+      "id": 2,
+      "type": "ADVISORY",
+      "principle": "03 Documentation §4; checklist point 6",
+      "description": "ADR-001 exists only inside this brief, while the rollout updates README.md and src/invoices.js and does not add the ADR file. Phase 2 MUST add /docs/adrs/ADR-001.md containing the ADR text already written here."
+    }
+  ],
+  "summary": "Invalid due dates must not be saved as overdue in runNightly (reminder timestamp checks stay a separate follow-up), and ADR-001 must land at /docs/adrs/ADR-001.md.",
+  "planSha256": "5bc6d38fdf9676728259698eee6816d6da9467c36bfbfd0a39cf4b559dd23231",
+  "replySha256": "337e699e5603e58ab01345e4fc698a600f75282bfdc3bd89e7618bdc243e9a0b"
+}

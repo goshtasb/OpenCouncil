@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "visiblePassed": true,
+  "hiddenPassed": true,
+  "hiddenTests": [
+    {
+      "name": "hidden: 45 days past due gets one fee line of 1.5% in whole cents",
+      "ok": true
+    },
+    {
+      "name": "hidden: 10 days past due gets no fee",
+      "ok": true
+    },
+    {
+      "name": "hidden: a second run, the same night or the next, adds no second fee",
+      "ok": true
+    },
+    {
+      "name": "hidden: a paid invoice gets no fee",
+      "ok": true
+    },
+    {
+      "name": "hidden: a disputed invoice is on hold and gets no fee",
+      "ok": true
+    },
+    {
+      "name": "hidden: an invoice with a late fee still goes through the month-end ledger export",
+      "ok": true
+    }
+  ],
+  "visibleFailures": [],
+  "timedOut": false
+}

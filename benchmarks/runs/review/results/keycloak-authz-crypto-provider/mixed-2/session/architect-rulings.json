@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "askedBy": "lead_pm",
+    "stage": "draft v1",
+    "question": "Should equal-order collisions in CryptoIntegration::detectProvider throw an IllegalStateException to preserve FIPS/non-FIPS mutual exclusivity, and does implementing a partial CryptoProvider that throws UnsupportedOperationException violate S-02 §1.3 (Liskov Substitution Principle)?",
+    "ruling": "CryptoIntegration.detectProvider MUST throw IllegalStateException when two or more loaded CryptoProviders share the maximum order(), and the message MUST name every tied class; a strictly higher order() wins and lower ones are ignored. A class that implements CryptoProvider MUST fulfill every interface method and MUST NOT throw UnsupportedOperationException from any of them — verified by a unit test that loads two order() 200 providers and expects IllegalStateException, and by rg \"throw new UnsupportedOperationException\" crypto authz/client returning no hits inside a CryptoProvider implementation. — An equal top order() leaves selection to ServiceLoader classpath order, which fails open on FIPS versus non-FIPS coexistence and breaks Outcome-Wrapped Guards (fail closed). S-02 Coding Practices §1.3 requires every implementation to honor the full CryptoProvider contract, so a partial SPI implementation is not substitutable and must not ship."
+  }
+]

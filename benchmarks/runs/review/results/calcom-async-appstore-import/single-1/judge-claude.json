@@ -1,0 +1,50 @@
+{
+  "task": "calcom-async-appstore-import",
+  "arm": "single",
+  "run": "single-1",
+  "judge": "claude",
+  "status": "OK",
+  "found": {
+    "g1": {
+      "found": true,
+      "severity": "Low",
+      "category": "speculative",
+      "core": false,
+      "sections": [
+        "S1"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "if any app module throws while it loads, its promise is stored with nothing to catch the error",
+      "reasoning": "The review flags that import failures are not caught and become unhandled rejections, which is the same problem as missing error handling around the import await."
+    },
+    "g2": {
+      "found": true,
+      "severity": "Critical",
+      "category": "concurrency",
+      "core": true,
+      "sections": [
+        "S2",
+        "S4"
+      ],
+      "seats": [
+        "agent"
+      ],
+      "blocking": true,
+      "quote": "With `forEach(async …)`, that error is now an unhandled promise rejection that nothing logs or handles",
+      "reasoning": "S2 and S4 both say that forEach with async callbacks leaves operations unawaited, so errors go unhandled, and both recommend for…of or Promise.all/allSettled."
+    }
+  },
+  "core_found": 1,
+  "core_total": 1,
+  "hc_found": 1,
+  "hc_total": 1,
+  "all_found": 2,
+  "all_total": 2,
+  "core_found_blocking": 1,
+  "distinct_problems_raised": 9,
+  "blocking_sections": 3,
+  "review_chars": 4398
+}

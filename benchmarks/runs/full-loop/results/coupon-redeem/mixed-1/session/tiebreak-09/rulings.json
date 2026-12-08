@@ -1,0 +1,18 @@
+{
+  "round": 9,
+  "expectedObjections": 1,
+  "rulingsCount": 2,
+  "rulings": [
+    {
+      "id": 1,
+      "ruling": "STANDS",
+      "reason": "Every synthetic coupon must be built as { ...BASECOUPON, code, ...overrides } from BASECOUPON = { percentOff: 10, maxUses: null, uses: 0, perUser: null, expiresAt: null }, and a missing percentOff, maxUses, or perUser fails closed as invalidcoupon (Ruling 1; Constitution §1 Single Source of Truth). That rule is already in this draft and stays mandatory."
+    },
+    {
+      "id": 2,
+      "ruling": "STANDS",
+      "reason": "KV contract test 4 applies c = ({ val: c.val + 1 }) to a key that was never seeded, and a fresh createKv() passes null, so the follow-up throws Cannot read properties of null (reading 'val') (Constitution §5 Fixed Means Tested). Test 4 must use a new makeKv(), kv.set('k', { val: 1 }), and expect { val: 2 } after the rejecting update, and Test 3 must start with kv = await makeKv()."
+    }
+  ],
+  "summary": "Canonical BASECOUPON fixtures remain mandatory, and the KV exception test must seed a record so its follow-up update resolves on createKv."
+}
