@@ -4,7 +4,7 @@ This folder fixes the question, the arms, the pass rule and the analysis **befor
 
 ## Why this benchmark
 
-The full-loop benchmark next door (`../full-loop-2026-11`) lost. The debate design (three seats argue over a plan, one builds, the gates run) passed every hidden test in 6 of 14 runs counting crashes, against 16 of 20 for one Claude Code agent, and took 67.8 minutes and $6.44 per run against 1.1 minutes and $0.34. The one useful signal: on `charge-retries` the council's final plan named the next-day renewal double charge in 3 of 3 runs and then deferred it, while the single agent missed it 4 of 4.
+The full-loop benchmark next door (`../full-loop-2026-11`) lost. These figures are the first version, code mode, November 2026. They say nothing about `council vet`. The debate design (three seats argue over a plan, one builds, the gates run) passed every hidden test in 6 of 14 runs counting crashes, against 16 of 20 for one Claude Code agent, and took 67.8 minutes and $6.44 per run against 1.1 minutes and $0.34. The one useful signal: on `charge-retries` the council's final plan named the next-day renewal double charge in 3 of 3 runs and then deferred it, while the single agent missed it 4 of 4.
 
 So the council's job changed. `council build` (this branch) has one agent build the task the way the single agent would. Then Claude, Gemini and Grok each read the built change in a read-only checkout and name up to five ways it can still be wrong, as a testable scenario. Every risk becomes a test the builder must write and pass; the harness checks that each risk's test exists, is tagged with its id, is not skipped and was run by `npm test`. The only way out is a rejection that quotes the task or the repository word for word. Nothing can be deferred.
 
