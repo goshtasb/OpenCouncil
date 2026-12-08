@@ -30,9 +30,37 @@ function nonEmpty(file) {
 }
 
 /**
+ * A bench root (`~/oc-idea-approval-v3`) and its results directory
+ * (`~/oc-idea-approval-v3/results`) are the same source. Prefer the directory
+ * that holds commit.txt or plan.json.
+ */
+function resolveResultsDir(p) {
+  const raw = path.resolve(String(p || ''));
+  const nested = path.join(raw, 'results');
+  const looks = dir => fs.existsSync(path.join(dir, 'plan.json')) || fs.existsSync(path.join(dir, 'commit.txt'));
+  if (looks(raw)) return raw;
+  if (looks(nested)) return nested;
+  try {
+    if (fs.existsSync(nested) && fs.statSync(nested).isDirectory()) return nested;
+  } catch { /* use the path as given */ }
+  return raw;
+}
+
+function sourceCommitOf(dir) {
+  const file = path.join(dir, 'commit.txt');
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : 'not recorded';
+}
+
+/**
  * Copy runs whose arm is not in `runningArms` from a previous results dir.
  * A run is reusable only when report.json exists and is not empty.
  * Writes reuse.json in the destination. Throws when a planned run cannot be copied.
+ *
+ * `options.also` is a list of fallback roots, searched after `from`. The first
+ * source that has a non-empty report wins, so a partial v3 run is not replaced
+ * by an older copy. `options.primaryModel` and `options.crossModel` mark a run
+ * `kept` when its judge output is already valid for those ids. A kept run that
+ * is already in the destination is not overwritten.
  */
 function recordedArmModel(dir) {
   try {
@@ -42,38 +70,77 @@ function recordedArmModel(dir) {
   return HISTORICAL_SINGLE_MODEL;
 }
 
-function copyReused(from, to, runningArms, harnessCommit, singleModel) {
+function copyReused(from, to, runningArms, harnessCommit, singleModel, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const sources = [from, ...(opts.also || [])].filter(Boolean).map(resolveResultsDir);
+  const seen = new Set();
+  const unique = sources.filter(dir => {
+    if (seen.has(dir)) return false;
+    seen.add(dir);
+    return true;
+  });
+  if (!unique.length) throw new Error('No reuse source was given');
   const plan = readJson(path.join(to, 'plan.json'));
   if (!plan || !Array.isArray(plan.lines)) throw new Error('plan.json has no lines yet');
   const running = new Set(String(runningArms || '').split(/\s+/).filter(Boolean));
-  const sourceCommitFile = path.join(from, 'commit.txt');
-  const sourceCommit = fs.existsSync(sourceCommitFile) ? fs.readFileSync(sourceCommitFile, 'utf8').trim() : 'not recorded';
+  const primaryModel = typeof opts.primaryModel === 'string' ? opts.primaryModel : '';
+  const crossModel = typeof opts.crossModel === 'string' ? opts.crossModel : '';
+  const judgeKnown = primaryModel.length > 0;
   const runs = [];
   const missing = [];
   const blocked = [];
   for (const line of plan.lines) {
     const run = runDir(to, line);
     if (running.has(run.arm)) continue;
-    const source = path.join(from, run.rel);
-    const report = path.join(source, 'report.json');
-    if ((run.arm === 'single' || run.arm === 'opus3') && singleModel) {
-      const used = recordedArmModel(source);
-      if (used !== singleModel) {
-        blocked.push(`${run.rel} used ${used}, this launch resolved ${singleModel}`);
-        continue;
-      }
-    }
-    if (!nonEmpty(report)) { missing.push(run.rel); continue; }
     const dest = path.join(to, run.rel);
-    fs.cpSync(source, dest, { recursive: true });
+    const name = path.basename(run.rel);
+    if (judgeKnown && judgeReady(dest, primaryModel, crossModel)) {
+      runs.push({
+        idea: run.idea,
+        arm: run.arm,
+        run: name,
+        source: dest,
+        bytes: fs.statSync(path.join(dest, 'report.json')).size,
+        commit: 'already in this directory',
+        kept: true,
+        reason: 'judge ids match and the judge output is valid'
+      });
+      continue;
+    }
+    let chosen = null;
+    let wrong = '';
+    for (const sourceRoot of unique) {
+      const dir = path.join(sourceRoot, run.rel);
+      if (!nonEmpty(path.join(dir, 'report.json'))) continue;
+      if ((run.arm === 'single' || run.arm === 'opus3') && singleModel) {
+        const used = recordedArmModel(dir);
+        if (used !== singleModel) {
+          wrong = `${run.rel} used ${used}, this launch resolved ${singleModel}`;
+          continue;
+        }
+      }
+      chosen = { dir, sourceRoot };
+      break;
+    }
+    if (!chosen) {
+      if (wrong) blocked.push(wrong);
+      else missing.push(run.rel);
+      continue;
+    }
+    fs.cpSync(chosen.dir, dest, { recursive: true });
     if (!nonEmpty(path.join(dest, 'report.json'))) { missing.push(run.rel); continue; }
+    const kept = judgeKnown && judgeReady(dest, primaryModel, crossModel);
     runs.push({
       idea: run.idea,
       arm: run.arm,
-      run: path.basename(run.rel),
-      source,
-      bytes: fs.statSync(report).size,
-      commit: sourceCommit
+      run: name,
+      source: chosen.dir,
+      bytes: fs.statSync(path.join(chosen.dir, 'report.json')).size,
+      commit: sourceCommitOf(chosen.sourceRoot),
+      kept,
+      reason: kept
+        ? 'judge ids match and the judge output is valid'
+        : 'judge output is missing, partial, or not the pinned ids'
     });
   }
   if (blocked.length) {
@@ -82,7 +149,13 @@ function copyReused(from, to, runningArms, harnessCommit, singleModel) {
   if (missing.length) {
     throw new Error(`No reusable non-empty report.json for: ${missing.join(', ')}`);
   }
-  const data = { from, sourceCommit, harnessCommit: harnessCommit || 'unknown', runs };
+  const data = {
+    from: unique[0],
+    sources: unique,
+    sourceCommit: sourceCommitOf(unique[0]),
+    harnessCommit: harnessCommit || 'unknown',
+    runs
+  };
   fs.writeFileSync(path.join(to, 'reuse.json'), JSON.stringify(data, null, 2) + '\n');
   return data;
 }
@@ -120,15 +193,33 @@ function judgeMismatch(dir, primaryModel, crossModel) {
   return { primary, cross };
 }
 
-/** Reused runs in reuse.json whose judge ids are missing or different. */
+/**
+ * A reused judge can be kept when the report is present, both recorded ids match
+ * the pinned ids (a Grok served id of exactly `<id>-build` counts), the primary
+ * status is OK, and the cross status is OK or NOT_CROSS_JUDGED. A missing file,
+ * a partial write, ERROR, or INVALID (including 402) is judged again.
+ */
+function judgeReady(dir, primaryModel, crossModel) {
+  if (!nonEmpty(path.join(dir, 'report.json'))) return false;
+  const mismatch = judgeMismatch(dir, primaryModel, crossModel);
+  if (mismatch.primary || mismatch.cross) return false;
+  const primary = readJson(path.join(dir, 'judge.json'));
+  if (!primary || primary.status !== 'OK') return false;
+  if (!crossModel) return true;
+  const cross = readJson(path.join(dir, 'cross.json'));
+  if (!cross) return false;
+  return cross.status === 'OK' || cross.status === 'NOT_CROSS_JUDGED';
+}
+
+/** Reused runs in reuse.json whose judge is missing, partial, or not the pinned ids. */
 function runsToRejudge(res, primaryModel, crossModel) {
   const data = readJson(path.join(res, 'reuse.json'));
   if (!data || !Array.isArray(data.runs)) return [];
   const out = [];
   for (const run of data.runs) {
     const dir = path.join(res, run.idea, run.run);
+    if (judgeReady(dir, primaryModel, crossModel)) continue;
     const mismatch = judgeMismatch(dir, primaryModel, crossModel);
-    if (!mismatch.primary && !mismatch.cross) continue;
     const syc = String(run.run || '').endsWith('-syc');
     const base = syc ? String(run.run).slice(0, -4) : String(run.run || '');
     const n = (base.match(/-(\d+)$/) || [])[1] || '';
@@ -155,7 +246,17 @@ function reuseSection(res) {
   const arms = [...new Set(data.runs.map(run => run.arm))];
   const lines = ['## Reused runs', ''];
   lines.push(`Reused ${arms.join(', ')} from \`${data.from}\` (source commit: ${data.sourceCommit}). This summary was written by harness commit \`${data.harnessCommit}\`.`, '');
-  for (const run of data.runs) lines.push(`- ${run.idea}/${run.run} from \`${run.source}\``);
+  if (Array.isArray(data.sources) && data.sources.length > 1) {
+    lines.push(`Also searched: ${data.sources.slice(1).map(dir => '`' + dir + '`').join(', ')}. The first source that has a report is the one that is copied.`, '');
+  }
+  const kept = data.runs.filter(run => run.kept).length;
+  if (data.runs.some(run => Object.prototype.hasOwnProperty.call(run, 'kept'))) {
+    lines.push(`${kept} of ${data.runs.length} reused runs already had the pinned judge ids and a valid judge output. The others are judged again.`, '');
+  }
+  for (const run of data.runs) {
+    const note = run.kept === true ? ' (kept)' : run.kept === false ? ' (rejudged)' : '';
+    lines.push(`- ${run.idea}/${run.run} from \`${run.source}\`${note}`);
+  }
   lines.push('');
   return lines.join('\n');
 }
@@ -212,10 +313,22 @@ function main() {
     process.stdout.write(idea);
     return;
   }
-  if (cmd === 'copy') {
+  if (cmd === 'copy' || cmd === 'copy-chain') {
     try {
-      const data = copyReused(args[0], args[1], args[3], args[2], args[4] || '');
-      process.stdout.write(`Reused ${data.runs.length} run(s) from ${data.from} (source commit: ${data.sourceCommit}).\n`);
+      let data;
+      if (cmd === 'copy-chain') {
+        const [to, commit, arms, singleModel, primary, cross, from, also] = args;
+        data = copyReused(from, to, arms, commit, singleModel || '', {
+          also: String(also || '').split(':').map(part => part.trim()).filter(Boolean),
+          primaryModel: primary || '',
+          crossModel: cross === '-' ? '' : (cross || '')
+        });
+        const kept = data.runs.filter(run => run.kept).length;
+        process.stdout.write(`Reused ${data.runs.length} run(s), ${kept} already judged, from ${data.sources.join(', ')}.\n`);
+      } else {
+        data = copyReused(args[0], args[1], args[3], args[2], args[4] || '');
+        process.stdout.write(`Reused ${data.runs.length} run(s) from ${data.from} (source commit: ${data.sourceCommit}).\n`);
+      }
     } catch (err) {
       process.stderr.write(String(err && err.message ? err.message : err) + '\n');
       process.exit(1);
@@ -240,9 +353,12 @@ function main() {
   if (cmd === 'pilot-report') {
     process.exit(pilotReport(args[0], args[1]));
   }
-  process.stderr.write('Usage: node reuse.cjs pilot|copy|cross-failed|mismatch|list-rejudge|pilot-report\n');
+  process.stderr.write('Usage: node reuse.cjs pilot|copy|copy-chain|cross-failed|mismatch|list-rejudge|pilot-report\n');
   process.exit(1);
 }
 
-module.exports = { pilotIdea, copyReused, crossFailed, judgeMismatch, runsToRejudge, reuseSection, seatCheckSection, pilotReport, servedAgrees, recordedArmModel };
+module.exports = {
+  pilotIdea, copyReused, crossFailed, judgeMismatch, judgeReady, runsToRejudge,
+  reuseSection, seatCheckSection, pilotReport, servedAgrees, recordedArmModel, resolveResultsDir
+};
 if (require.main === module) main();

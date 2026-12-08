@@ -14,7 +14,7 @@ const { sameName } = require(path.join(bench, 'lib', 'names.cjs'));
 const { judgePrompt, grade } = require(path.join(bench, 'lib', 'judge.cjs'));
 const { summaryReady, summarize } = require(path.join(bench, 'lib', 'summarize.cjs'));
 const { paymentOrAuth, councilSeatReport, seatCompleteness } = require(path.join(bench, 'lib', 'validity.cjs'));
-const { pilotIdea, copyReused, crossFailed, reuseSection, judgeMismatch, runsToRejudge } = require(path.join(bench, 'lib', 'reuse.cjs'));
+const { pilotIdea, copyReused, crossFailed, reuseSection, judgeMismatch, judgeReady, runsToRejudge } = require(path.join(bench, 'lib', 'reuse.cjs'));
 const { minimumDetectableGap, minimumDetectableRateGap } = require(path.join(bench, 'lib', 'stats.cjs'));
 
 const ORDER = ['quibi-replay', 'moviepass-replay', 'juicero-replay', 'beepi-replay', 'rdio-replay', 'fingerstick-cancer', 'drone-coffee', 'vet-reminders', 'static-site-cli', 'sales-tax-api', 'dental-eligibility', 'startup-cards'];
@@ -151,8 +151,21 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   assert.match(sh, /vet --preflight/);
   assert.match(sh, /PARALLEL=\$\{PARALLEL:-1\}/);
   assert.match(sh, /REUSE_FROM/);
+  assert.match(sh, /REUSE_ALSO/);
+  assert.match(sh, /REJUDGE_PARALLEL=\$\{REJUDGE_PARALLEL:-2\}/);
   assert.match(sh, /REJUDGE/);
   assert.match(sh, /PILOT/);
+  assert.match(sh, /run_two_pools/);
+  assert.match(sh, /run_label/);
+  assert.match(sh, /copy-chain/);
+  assert.match(sh, /with-timeout\.pl/);
+  assert.equal(sh.includes('set -m'), false);
+  assert.equal(sh.includes('jobs -rp'), false);
+  const copyAt = sh.indexOf('copy-chain');
+  const poolAt = sh.indexOf('run_two_pools "$RES/schedule.txt"');
+  const afterCopy = sh.indexOf('rejudge_cross', copyAt);
+  assert.ok(copyAt > 0 && poolAt > copyAt, 'council pool starts after the reuse copy, not after a sequential rejudge');
+  assert.equal(sh.slice(copyAt, afterCopy).includes('judge_report'), false);
   assert.equal(sh.includes('PARALLEL=${PARALLEL:-2}'), false);
   assert.equal(sh.includes('--allow-missing-seats'), false);
   assert.match(sh, /INVALID\.txt/);
@@ -269,6 +282,11 @@ test('a pilot picks a no-go idea with predecessors, and a single arm can be reus
   assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, true);
   fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build' }));
   assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 0);
+  assert.equal(judgeReady(copiedDir, 'gemini-4-neon-high', 'grok-4.6'), true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'INVALID', model: 'grok-4.6', served: 'grok-4.6-build', error: '402 Payment Required' }));
+  assert.equal(judgeReady(copiedDir, 'gemini-4-neon-high', 'grok-4.6'), false);
+  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 1);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build' }));
   assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-xhigh', 'grok-4.6').primary, true);
   fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'NOT_CROSS_JUDGED', model: 'grok-4.6', served: 'grok-4.6-build', error: 'empty output' }));
   assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, false);
@@ -340,4 +358,139 @@ test('a grade records the judge model, and a summary refuses arms graded by diff
   assert.equal(mixedRun.status, 3);
   const crashed = spawnSync(process.execPath, [path.join(bench, 'lib', 'summarize.cjs'), fs.mkdtempSync(path.join(os.tmpdir(), 'idea-empty-'))], { encoding: 'utf8' });
   assert.equal(crashed.status, 1);
+});
+
+test('a finished v3 judge is kept, a partial one is rejudged, and a missing run comes from the older root', () => {
+  const v3root = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-v3-'));
+  const v1root = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-v1-'));
+  const v3 = path.join(v3root, 'results');
+  const v1 = path.join(v1root, 'results');
+  const to = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-v4-'));
+  fs.writeFileSync(path.join(to, 'plan.json'), JSON.stringify({
+    lines: [
+      'quibi-replay council 1',
+      'quibi-replay single 1',
+      'quibi-replay single 1 syc',
+      'moviepass-replay single 3',
+      'juicero-replay single 1'
+    ]
+  }));
+  function put(root, rel, files) {
+    const dir = path.join(root, rel);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), body);
+  }
+  const ready = {
+    'report.json': '{"verdict":{"decision":"no-go"}}\n',
+    'score.json': '{"status":"OK"}\n',
+    'judge.json': JSON.stringify({ status: 'OK', model: 'gemini-4-neon-high' }) + '\n',
+    'cross.json': JSON.stringify({ status: 'OK', model: 'grok-4.7', served: 'grok-4.7-build' }) + '\n'
+  };
+  put(v3, 'quibi-replay/single-1', ready);
+  put(v3, 'quibi-replay/single-1-syc', ready);
+  put(v3, 'moviepass-replay/single-3', {
+    'report.json': '{"verdict":{"decision":"no-go"}}\n',
+    'score.json': '{"status":"OK"}\n',
+    'judge.txt': 'still writing\n'
+  });
+  put(v1, 'quibi-replay/single-1', { 'report.json': '{"verdict":{"decision":"go"}}\n' });
+  put(v1, 'juicero-replay/single-1', { 'report.json': '{"verdict":{"decision":"no-go"}}\n', 'model.txt': 'claude-opus-5-5\n' });
+  fs.writeFileSync(path.join(v3, 'commit.txt'), 'v3commit\n');
+  fs.writeFileSync(path.join(v1, 'commit.txt'), 'v1commit\n');
+  const copied = copyReused(v3root, to, 'council', 'harness', 'claude-opus-5-5', {
+    also: [v1root],
+    primaryModel: 'gemini-4-neon-high',
+    crossModel: 'grok-4.7'
+  });
+  const byRun = Object.fromEntries(copied.runs.map(run => [run.idea + '/' + run.run, run]));
+  assert.equal(byRun['quibi-replay/single-1'].kept, true);
+  assert.equal(byRun['quibi-replay/single-1-syc'].kept, true);
+  assert.match(byRun['quibi-replay/single-1'].source, /idea-v3-/);
+  assert.equal(byRun['moviepass-replay/single-3'].kept, false);
+  assert.match(byRun['moviepass-replay/single-3'].source, /idea-v3-/);
+  assert.equal(byRun['juicero-replay/single-1'].kept, false);
+  assert.match(byRun['juicero-replay/single-1'].source, /idea-v1-/);
+  assert.equal(byRun['juicero-replay/single-1'].commit, 'v1commit');
+  assert.equal(fs.existsSync(path.join(to, 'quibi-replay', 'council-1')), false);
+  const again = runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.7');
+  assert.deepEqual(again.map(row => `${row.idea} ${row.arm} ${row.n} ${row.syc}`).sort(), [
+    'juicero-replay single 1 ',
+    'moviepass-replay single 3 '
+  ]);
+  assert.match(reuseSection(to), /Reused single from/);
+  assert.match(reuseSection(to), /2 of 4 reused runs already had the pinned judge ids/);
+  assert.match(reuseSection(to), /single-1-syc/);
+  assert.match(reuseSection(to), /\(kept\)/);
+  const resume = copyReused(v3root, to, 'council', 'harness', 'claude-opus-5-5', {
+    also: [v1root],
+    primaryModel: 'gemini-4-neon-high',
+    crossModel: 'grok-4.7'
+  });
+  assert.equal(resume.runs.find(run => run.run === 'single-1').kept, true);
+  assert.equal(fs.readFileSync(path.join(to, 'quibi-replay', 'single-1', 'judge.json'), 'utf8').includes('gemini-4-neon-high'), true);
+});
+
+test('the council pool starts before the rejudge pool finishes, and a sycophancy line keeps its suffix', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-pools-'));
+  const events = path.join(dir, 'events');
+  const council = path.join(dir, 'council.txt');
+  const rejudge = path.join(dir, 'rejudge.txt');
+  fs.writeFileSync(council, 'quibi-replay council 1\nquibi-replay council 1 syc\n');
+  fs.writeFileSync(rejudge, 'quibi-replay single 1\nquibi-replay single 1 syc\nmoviepass-replay single 3\n');
+  const script = `
+    set -u
+    . ${JSON.stringify(path.join(bench, 'lib', 'pools.sh'))}
+    EVENTS=${JSON.stringify(events)}
+    worker() {
+      if [ "$1" = council ]; then
+        echo "council-start $2 $3 $4 \${5:-}" >> "$EVENTS"
+        echo "council-seen-ends $(grep -c '^rejudge-end' "$EVENTS" || true)" >> "$EVENTS"
+        sleep 0.3
+        echo "council-end $2 $3 $4 \${5:-}" >> "$EVENTS"
+      else
+        echo "rejudge-start $2 $3 $4 \${5:-}" >> "$EVENTS"
+        sleep 0.8
+        echo "rejudge-end $2 $3 $4 \${5:-}" >> "$EVENTS"
+      fi
+    }
+    run_two_pools ${JSON.stringify(council)} ${JSON.stringify(rejudge)} 2 1 worker ${JSON.stringify(path.join(dir, 'c.pids'))} ${JSON.stringify(path.join(dir, 'r.pids'))}
+  `;
+  const run = spawnSync('bash', ['-c', script], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(run.status, 0, run.stderr + run.stdout);
+  const text = fs.readFileSync(events, 'utf8');
+  assert.match(text, /council-start quibi-replay council 1 syc/);
+  assert.match(text, /rejudge-start quibi-replay single 1 syc/);
+  assert.match(text, /council-seen-ends 0/);
+  const lines = text.trim().split('\n');
+  const firstCouncil = lines.findIndex(line => line.startsWith('council-start'));
+  const lastRejudgeEnd = lines.findLastIndex(line => line.startsWith('rejudge-end'));
+  assert.ok(firstCouncil >= 0 && lastRejudgeEnd > firstCouncil);
+  const sh = fs.readFileSync(path.join(bench, 'run.sh'), 'utf8');
+  assert.match(sh, /say "rejudge \$\(run_label/);
+  assert.match(sh, /say "judge \$label/);
+});
+
+test('a timeout kills the command and the process it started', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-timeout-'));
+  const pidfile = path.join(dir, 'grandchild.pid');
+  const marker = path.join(dir, 'grandchild');
+  const child = path.join(dir, 'child.js');
+  fs.writeFileSync(child, `
+    const { spawn } = require('child_process');
+    spawn(process.execPath, ['-e', 'require("fs").writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => require("fs").writeFileSync(process.argv[2], "late"), 8000)', ${JSON.stringify(pidfile)}, ${JSON.stringify(marker)}], { stdio: 'ignore' });
+    setTimeout(() => {}, 20000);
+  `);
+  const timed = spawnSync('perl', [path.join(bench, 'lib', 'with-timeout.pl'), '1', process.execPath, child], { encoding: 'utf8', timeout: 8000 });
+  assert.equal(timed.status, 124, timed.stderr);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+  assert.equal(fs.existsSync(pidfile), true);
+  const grandchild = Number(fs.readFileSync(pidfile, 'utf8'));
+  assert.throws(() => process.kill(grandchild, 0));
+  assert.equal(fs.existsSync(marker), false);
+  const exited = spawnSync('perl', [path.join(bench, 'lib', 'with-timeout.pl'), '5', process.execPath, '-e', 'process.exit(3)'], { encoding: 'utf8' });
+  assert.equal(exited.status, 3);
+  const syntax = spawnSync('bash', ['-n', path.join(bench, 'run.sh')], { encoding: 'utf8' });
+  assert.equal(syntax.status, 0, syntax.stderr);
+  const pools = spawnSync('bash', ['-n', path.join(bench, 'lib', 'pools.sh')], { encoding: 'utf8' });
+  assert.equal(pools.status, 0, pools.stderr);
 });
