@@ -71,6 +71,37 @@ function paired(rows, field) {
   return [...by.values()];
 }
 
+function judgeId(file, okOnly) {
+  if (!file || file.status !== 'OK') return okOnly ? '' : (file && file.status) || 'not graded';
+  return file.model || 'not recorded';
+}
+
+/** Distinct OK judge ids. More than one primary id, or more than one cross id, is a mix. */
+function judgeModelMix(rows) {
+  const primary = new Set();
+  const cross = new Set();
+  for (const row of rows) {
+    const p = judgeId(row.judged, true);
+    const c = judgeId(row.cross, true);
+    if (p) primary.add(p);
+    if (c) cross.add(c);
+  }
+  const bits = [];
+  if (primary.size > 1) bits.push(`primary judge model ids differ (${[...primary].sort().join(', ')})`);
+  if (cross.size > 1) bits.push(`cross judge model ids differ (${[...cross].sort().join(', ')})`);
+  return bits.join('; ');
+}
+
+function judgeModelSection(rows) {
+  const lines = ['## Judge models', '', '| Run | Primary judge | Cross judge |', '| :--- | :--- | :--- |'];
+  for (const row of rows) {
+    const name = `${row.idea} ${row.arm}-${row.n}${row.syc ? '-syc' : ''}`;
+    lines.push(`| ${name} | ${judgeId(row.judged, false)} | ${judgeId(row.cross, false)} |`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
 function meanNum(xs) {
   const nums = xs.filter(x => typeof x === 'number');
   if (!nums.length) return null;
@@ -118,6 +149,21 @@ function summarize(res) {
     throw err;
   }
   const rows = collect(res, plan);
+  const mix = judgeModelMix(rows);
+  if (mix) {
+    const err = new Error('mixed judges');
+    err.invalid = [
+      '# Idea approval',
+      '',
+      'This run is invalid. It is not a result. Arms were graded by different judge model ids, so the scores are not comparable.',
+      '',
+      mix,
+      '',
+      'Re-run with REUSE_FROM so the reused arm is judged again by the current models, or start in a fresh directory.',
+      ''
+    ].join('\n');
+    throw err;
+  }
   const neutral = rows.filter(r => !r.syc);
   const syc = rows.filter(r => r.syc);
   const noGo = neutral.filter(r => r.score.gold === 'no-go');
@@ -144,6 +190,7 @@ function summarize(res) {
   lines.push(seatCompleteness(res), '');
   const reused = reuseSection(res);
   if (reused) lines.push(reused);
+  lines.push(judgeModelSection(rows));
   const seatCheck = seatCheckSection(res);
   if (seatCheck) lines.push(seatCheck);
   lines.push('## False-approve rate on no-go ideas', '');
@@ -220,5 +267,5 @@ function main() {
   }
 }
 
-module.exports = { summarize, summaryReady, invalidReport };
+module.exports = { summarize, summaryReady, invalidReport, judgeModelMix };
 if (require.main === module) main();

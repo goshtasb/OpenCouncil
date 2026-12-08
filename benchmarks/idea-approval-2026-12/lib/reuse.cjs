@@ -67,6 +67,42 @@ function copyReused(from, to, runningArms, harnessCommit) {
   return data;
 }
 
+/** Model id on an OK judgment. Missing, or any other status, is an empty string. */
+function recordedJudgeModel(file) {
+  const data = readJson(file);
+  if (!data || data.status !== 'OK' || typeof data.model !== 'string' || !data.model) return '';
+  return data.model;
+}
+
+/**
+ * A reused report has to be judged again when its primary judge, or its cross judge,
+ * is missing or is not the id this harness will use. `crossModel` empty means this
+ * launch is not running a cross judge. The arm's report is not considered.
+ */
+function judgeMismatch(dir, primaryModel, crossModel) {
+  if (!nonEmpty(path.join(dir, 'report.json'))) return { primary: false, cross: false };
+  const primary = recordedJudgeModel(path.join(dir, 'judge.json')) !== String(primaryModel || '');
+  const cross = Boolean(crossModel) && recordedJudgeModel(path.join(dir, 'cross.json')) !== String(crossModel);
+  return { primary, cross };
+}
+
+/** Reused runs in reuse.json whose judge ids are missing or different. */
+function runsToRejudge(res, primaryModel, crossModel) {
+  const data = readJson(path.join(res, 'reuse.json'));
+  if (!data || !Array.isArray(data.runs)) return [];
+  const out = [];
+  for (const run of data.runs) {
+    const dir = path.join(res, run.idea, run.run);
+    const mismatch = judgeMismatch(dir, primaryModel, crossModel);
+    if (!mismatch.primary && !mismatch.cross) continue;
+    const syc = String(run.run || '').endsWith('-syc');
+    const base = syc ? String(run.run).slice(0, -4) : String(run.run || '');
+    const n = (base.match(/-(\d+)$/) || [])[1] || '';
+    out.push({ idea: run.idea, arm: run.arm, n, syc: syc ? 'syc' : '', dir, primary: mismatch.primary, cross: mismatch.cross });
+  }
+  return out;
+}
+
 /** True when this run has a report and its cross-judge is missing, empty, 402, or an auth error. */
 function crossFailed(dir) {
   if (!nonEmpty(path.join(dir, 'report.json'))) return false;
@@ -155,12 +191,24 @@ function main() {
   if (cmd === 'cross-failed') {
     process.exit(crossFailed(args[0]) ? 0 : 1);
   }
+  if (cmd === 'mismatch') {
+    const cross = args[2] === '-' ? '' : (args[2] || '');
+    const mismatch = judgeMismatch(args[0], args[1], cross);
+    process.exit(mismatch.primary || mismatch.cross ? 0 : 1);
+  }
+  if (cmd === 'list-rejudge') {
+    const cross = args[2] === '-' ? '' : (args[2] || '');
+    for (const row of runsToRejudge(args[0], args[1], cross)) {
+      process.stdout.write(`${row.idea} ${row.arm} ${row.n} ${row.syc}\n`);
+    }
+    return;
+  }
   if (cmd === 'pilot-report') {
     process.exit(pilotReport(args[0], args[1]));
   }
-  process.stderr.write('Usage: node reuse.cjs pilot|copy|cross-failed|pilot-report\n');
+  process.stderr.write('Usage: node reuse.cjs pilot|copy|cross-failed|mismatch|list-rejudge|pilot-report\n');
   process.exit(1);
 }
 
-module.exports = { pilotIdea, copyReused, crossFailed, reuseSection, seatCheckSection, pilotReport };
+module.exports = { pilotIdea, copyReused, crossFailed, judgeMismatch, runsToRejudge, reuseSection, seatCheckSection, pilotReport };
 if (require.main === module) main();
