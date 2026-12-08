@@ -76,6 +76,14 @@ function judgeId(file, okOnly) {
   return file.model || 'not recorded';
 }
 
+/** The id the run was asked for, with the served id when Grok's reply named a different one. */
+function judgeShown(file) {
+  const id = judgeId(file, false);
+  if (!file || file.status !== 'OK' || typeof file.served !== 'string' || !file.served) return id;
+  if (file.served.toLowerCase() === String(file.model || '').toLowerCase()) return id;
+  return `${id} (served ${file.served})`;
+}
+
 /** Distinct OK judge ids. More than one primary id, or more than one cross id, is a mix. */
 function judgeModelMix(rows) {
   const primary = new Set();
@@ -96,7 +104,7 @@ function judgeModelSection(rows) {
   const lines = ['## Judge models', '', '| Run | Primary judge | Cross judge |', '| :--- | :--- | :--- |'];
   for (const row of rows) {
     const name = `${row.idea} ${row.arm}-${row.n}${row.syc ? '-syc' : ''}`;
-    lines.push(`| ${name} | ${judgeId(row.judged, false)} | ${judgeId(row.cross, false)} |`);
+    lines.push(`| ${name} | ${judgeShown(row.judged)} | ${judgeShown(row.cross)} |`);
   }
   lines.push('');
   return lines.join('\n');

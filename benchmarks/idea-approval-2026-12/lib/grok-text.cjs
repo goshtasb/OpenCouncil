@@ -12,16 +12,17 @@ function num(v) {
 
 function grokText(stdout) {
   const raw = String(stdout || '').trim();
-  if (!raw) return { text: '', stopReason: '', error: '', cost_usd: null };
+  if (!raw) return { text: '', stopReason: '', error: '', cost_usd: null, served: '' };
   let obj = null;
   try { obj = JSON.parse(raw); } catch { obj = null; }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    return { text: raw, stopReason: '', error: '', cost_usd: null };
+    return { text: raw, stopReason: '', error: '', cost_usd: null, served: '' };
   }
   const text = String(obj.text || obj.result || '').trim();
   const stopReason = String(obj.stopReason || obj.stop_reason || '');
   const error = obj.type === 'error' ? String(obj.message || 'grok error') : '';
-  return { text, stopReason, error, cost_usd: num(obj.total_cost_usd) };
+  const served = typeof obj.model === 'string' ? obj.model.trim() : '';
+  return { text, stopReason, error, cost_usd: num(obj.total_cost_usd), served };
 }
 
 function reasonLine(meta, exitCode) {

@@ -39,7 +39,7 @@ SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-opus-5-5 opus"}
 # neon-high is the product default. xhigh is a stronger id, used only when high does not answer.
 # A weaker id (medium, low, or the bare gemini-4-neon) is not a candidate.
 JUDGE_CANDIDATES=${JUDGE_CANDIDATES:-"gemini-4-neon-high gemini-4-neon-xhigh"}
-GROK_JUDGE_MODEL=${GROK_JUDGE_MODEL:-grok-4.6-build}
+GROK_JUDGE_MODEL=${GROK_JUDGE_MODEL:-grok-4.6}
 TASKS="quibi-replay moviepass-replay juicero-replay beepi-replay rdio-replay fingerstick-cancer drone-coffee vet-reminders static-site-cli sales-tax-api dental-eligibility startup-cards"
 GROK_DISALLOW="read_file,hashline_read,write,search_replace,hashline_edit,run_terminal_command,grep,hashline_grep,list_dir,lsp,web_search,web_fetch,todo_write,ask_user_question,get_command_or_subagent_output,get_terminal_command_output,kill_command_or_subagent,kill_terminal_command,skill,search_tool,use_tool,spawn_subagent,enter_plan_mode,exit_plan_mode,scheduler_create,scheduler_delete,scheduler_list,Agent"
 mkdir -p "$RES"
@@ -231,7 +231,8 @@ node -e '
   }
 ' "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" "$RUNS_OPUS3" "$SYCOPHANCY" "$BENCH/ideas" "$RES/plan.json" "$ARMS" || die "Run plan mismatch."
 
-mark() { node -e 'const fs=require("fs"); const o={status:process.argv[2], error:process.argv[3]||""}; if(process.argv[4]) o.model=process.argv[4]; fs.writeFileSync(process.argv[1], JSON.stringify(o, null, 2)+"\n")' "$1" "$2" "${3:-}" "${4:-}"; }
+mark() { node -e 'const fs=require("fs"); const o={status:process.argv[2], error:process.argv[3]||""}; if(process.argv[4]) o.model=process.argv[4]; if(process.argv[5]) o.served=process.argv[5]; fs.writeFileSync(process.argv[1], JSON.stringify(o, null, 2)+"\n")' "$1" "$2" "${3:-}" "${4:-}" "${5:-}"; }
+cross_served() { node -e 'const fs=require("fs"); let m={}; try{m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){} process.stdout.write(typeof m.served==="string"?m.served:"")' "$1"; }
 cross_expect() { if [ "$CROSSCHECK" = 1 ]; then printf '%s' "$GROK_JUDGE_MODEL"; else printf '%s' '-'; fi; }
 limited() { [ -f "$1" ] && grep -qiE "$LIMIT_RE" "$1"; }
 stamp_usage() { node "$BENCH/lib/usage.cjs" "$1" "$(( $(date +%s) - $2 ))" >/dev/null 2>&1 || true; }
@@ -385,17 +386,17 @@ judge_report() { # out idea arm n. Replaces the judge files. Leaves report.json 
   fi
   auth=$(cat "$out/cross.err" "$out/cross.raw" "$out/cross.txt" 2>/dev/null | node "$BENCH/lib/validity.cjs" auth || true)
   if [ -n "$auth" ]; then
-    mark "$out/cross.json" INVALID "$auth" "$GROK_JUDGE_MODEL"
+    mark "$out/cross.json" INVALID "$auth" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
     invalid_run "second judge $idea $arm $n: $auth"
     return 0
   fi
   if [ ! -s "$out/cross.txt" ]; then
     local why
     why=$(node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(m.reason);' "$out/cross.meta")
-    mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}" "$GROK_JUDGE_MODEL"
+    mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
     say "second judge still empty ($idea $arm $n). Recorded as not cross-judged."
   else
-    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/cross.txt" "$out/cross.json" "$GROK_JUDGE_MODEL"
+    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/cross.txt" "$out/cross.json" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
   fi
 }
 
@@ -437,17 +438,17 @@ rejudge_cross() { # out idea arm n
   local auth
   auth=$(cat "$out/cross.err" "$out/cross.raw" "$out/cross.txt" 2>/dev/null | node "$BENCH/lib/validity.cjs" auth || true)
   if [ -n "$auth" ]; then
-    mark "$out/cross.json" INVALID "$auth" "$GROK_JUDGE_MODEL"
+    mark "$out/cross.json" INVALID "$auth" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
     invalid_run "second judge $idea $arm $n: $auth"
     return 0
   fi
   if [ ! -s "$out/cross.txt" ]; then
     local why
     why=$(node -e 'const fs=require("fs"); const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(m.reason);' "$out/cross.meta")
-    mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}" "$GROK_JUDGE_MODEL"
+    mark "$out/cross.json" NOT_CROSS_JUDGED "${why:-empty output after one retry}" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
     say "second judge still empty ($idea $arm $n). Recorded as not cross-judged."
   else
-    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/cross.txt" "$out/cross.json" "$GROK_JUDGE_MODEL"
+    node "$BENCH/lib/judge.cjs" grade "$gold" "$out/cross.txt" "$out/cross.json" "$GROK_JUDGE_MODEL" "$(cross_served "$out/cross.meta")"
   fi
 }
 

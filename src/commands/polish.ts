@@ -8,7 +8,7 @@ import { DEFAULT_POLISH_CRITICS, DEFAULT_POLISH_MERGER, PolishSeat, plannedCalls
 import { confirmedSeats, confirmSeats, formatConfirmFailure, formatSeatTable } from '../seats/confirm.js';
 import { action, readStdin } from './shared.js';
 
-/** "claude-code", "grok-cli=grok-4.6-build" -> a seat; a bare provider gets its default model. */
+/** "claude-code", "grok-cli=grok-4.6" -> a seat; a bare provider gets its default model. */
 export function parseSeat(spec: string): PolishSeat {
   const [provider, model] = spec.trim().split('=').map(s => s.trim());
   if (!provider) throw new Error(`"${spec}" is not a seat. Use a provider such as claude-code, antigravity or grok-cli, optionally with =model.`);

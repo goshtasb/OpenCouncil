@@ -147,7 +147,8 @@ test('the runner keeps both arms in the plan, uses Opus 5.5, and does not pass G
   assert.match(readme, /grok-4\.6-build/);
   assert.match(sh, /JUDGE_CANDIDATES=\$\{JUDGE_CANDIDATES:-"gemini-4-neon-high gemini-4-neon-xhigh"\}/);
   assert.doesNotMatch(sh, /JUDGE_CANDIDATES=.*gemini-4-neon-medium/);
-  assert.match(sh, /GROK_JUDGE_MODEL=\$\{GROK_JUDGE_MODEL:-grok-4\.6-build\}/);
+  assert.match(sh, /GROK_JUDGE_MODEL=\$\{GROK_JUDGE_MODEL:-grok-4\.6\}/);
+  assert.doesNotMatch(sh, /GROK_JUDGE_MODEL:-grok-4\.6-build/);
   assert.match(sh, /-m "\$GROK_JUDGE_MODEL"/);
   assert.match(sh, /list-rejudge/);
   assert.match(sh, /PILOT:-\}" = 1 \]; then return 0/);
@@ -227,38 +228,48 @@ test('a pilot picks a no-go idea with predecessors, and a single arm can be reus
   fs.writeFileSync(path.join(to2, 'plan.json'), JSON.stringify(plan2));
   assert.throws(() => copyReused(from, to2, 'council', 'def456'), /non-empty report/);
   const copiedDir = path.join(to, 'quibi-replay', 'single-1');
-  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6-build').primary, true);
-  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6-build').length, 1);
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').primary, true);
+  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 1);
   fs.writeFileSync(path.join(copiedDir, 'judge.json'), JSON.stringify({ status: 'OK', model: 'gemini-4-neon-high' }));
   fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6-build' }));
-  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6-build').primary, false);
-  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6-build').cross, false);
-  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6-build').length, 0);
-  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-xhigh', 'grok-4.6-build').primary, true);
-  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'NOT_CROSS_JUDGED', model: 'grok-4.6-build', error: 'empty output' }));
-  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6-build').cross, false);
-  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6-build').length, 0);
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').primary, false);
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, false);
+  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 0);
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-xhigh', 'grok-4.6').primary, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'NOT_CROSS_JUDGED', model: 'grok-4.6', served: 'grok-4.6-build', error: 'empty output' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, false);
+  assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 0);
 });
 
 test('a grade records the judge model, and a summary refuses arms graded by different ids', () => {
+  const { grokText } = require(path.join(bench, 'lib', 'grok-text.cjs'));
   const graded = grade({ failedPredecessors: [] }, '{"reasons":[],"unsupported":[],"newCompetitors":[]}', 'gemini-4-neon-high');
   assert.equal(graded.model, 'gemini-4-neon-high');
+  assert.equal(graded.served, undefined);
   assert.equal(grade({ failedPredecessors: [] }, '{"reasons":[]}').model, undefined);
+  const crossed = grade({ failedPredecessors: [] }, '{"reasons":[],"unsupported":[],"newCompetitors":[]}', 'grok-4.6', 'grok-4.6-build');
+  assert.equal(crossed.model, 'grok-4.6');
+  assert.equal(crossed.served, 'grok-4.6-build');
+  assert.equal(grokText('{"text":"ok","model":"grok-4.6-build"}').served, 'grok-4.6-build');
   const score = { status: 'OK', gold: 'go', falseApprove: null, predecessorRecall: null, competitorRecall: 1, urlHallucinationRate: 0, verdictExact: true, falseReject: false };
-  function lay(dir, arm, model, crossModel) {
+  function lay(dir, arm, model, crossModel, served) {
     const run = path.join(dir, 'startup-cards', arm + '-1');
     fs.mkdirSync(run, { recursive: true });
     fs.writeFileSync(path.join(run, 'score.json'), JSON.stringify(score));
     fs.writeFileSync(path.join(run, 'judge.json'), JSON.stringify({ status: 'OK', model }));
-    fs.writeFileSync(path.join(run, 'cross.json'), JSON.stringify({ status: 'OK', model: crossModel }));
+    const cross = { status: 'OK', model: crossModel };
+    if (served) cross.served = served;
+    fs.writeFileSync(path.join(run, 'cross.json'), JSON.stringify(cross));
   }
   const same = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-same-'));
   fs.writeFileSync(path.join(same, 'plan.json'), JSON.stringify({ lines: ['startup-cards council 1', 'startup-cards single 1'] }));
-  lay(same, 'council', 'gemini-4-neon-high', 'grok-4.6-build');
-  lay(same, 'single', 'gemini-4-neon-high', 'grok-4.6-build');
+  lay(same, 'council', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.6-build');
+  lay(same, 'single', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.6-build');
   const text = summarize(same);
-  assert.match(text, /\| startup-cards council-1 \| gemini-4-neon-high \| grok-4\.6-build \|/);
-  assert.match(text, /\| startup-cards single-1 \| gemini-4-neon-high \| grok-4\.6-build \|/);
+  assert.match(text, /\| startup-cards council-1 \| gemini-4-neon-high \| grok-4\.6 \(served grok-4\.6-build\) \|/);
+  assert.match(text, /\| startup-cards single-1 \| gemini-4-neon-high \| grok-4\.6 \(served grok-4\.6-build\) \|/);
   const mixed = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-mix-'));
   fs.writeFileSync(path.join(mixed, 'plan.json'), JSON.stringify({ lines: ['startup-cards council 1', 'startup-cards single 1'] }));
   lay(mixed, 'council', 'gemini-4-neon-high', 'grok-4.6-build');
