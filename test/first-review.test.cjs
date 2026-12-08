@@ -202,7 +202,7 @@ test('describeLineup says single vendor for a Claude-only plan and names each ve
   const solo = lib.describeLineup(lib.planSeats(new Set(['claude-code'])).seats);
   assert.equal(solo.singleVendor, true);
   assert.equal(solo.label, 'Claude only (single vendor)');
-  assert.equal(solo.seats, 'Lead PM sonnet, Chief Engineer opus, Chief Architect sonnet');
+  assert.equal(solo.seats, 'Lead PM latest, Chief Engineer latest, Chief Architect latest');
   const full = lib.describeLineup(lib.planSeats(new Set(['claude-code', 'antigravity', 'grok-cli'])).seats);
   assert.equal(full.label, 'Gemini, Claude and Grok');
 });
@@ -232,9 +232,9 @@ test('a project config whose seat is not ready gets a ready provider for this re
   const before = fs.readFileSync(configFile, 'utf8');
   const { config, notes } = await lib.reviewConfig(repo, 1, new Set(['claude-code', 'grok-cli']));
   assert.equal(config.seats.lead_pm.provider, 'claude-code');
-  assert.equal(config.seats.lead_pm.model, 'sonnet');
+  assert.equal(config.seats.lead_pm.model, 'latest');
   assert.equal(config.seats.chief_architect.provider, 'grok-cli');
-  assert.match(notes[0], /^Lead PM: Gemini \(agy\) is not ready, so Claude \(sonnet\) takes the seat for this review\./);
+  assert.match(notes[0], /^Lead PM: Gemini \(agy\) is not ready, so Claude \(latest\) takes the seat for this review\./);
   assert.equal(fs.readFileSync(configFile, 'utf8'), before);
 });
 
@@ -334,7 +334,7 @@ test('preflight asks each installed CLI one word, in an empty directory, and giv
   assert.match(lines, /✗ Grok\s+not installed[^\n]*\n\s+fix: curl -fsSL https:\/\/x\.ai\/cli\/install\.sh \| bash  then  grok login/);
   const plan = lib.planSeats(new Set(lib.readyProviders(checks)));
   assert.deepEqual(lib.lineupLines(plan, checks), [
-    'Claude only (single vendor): Lead PM sonnet, Chief Engineer opus, Chief Architect sonnet.',
+    'Claude only (single vendor): Lead PM latest, Chief Engineer latest, Chief Architect latest.',
     'For a cross-vendor council, fix Gemini (agy) and Grok above. This review runs without them.'
   ]);
   assert.deepEqual((await lib.preflight({ ping: false })).map(c => c.status), ['unchecked', 'unchecked', 'not-installed']);
@@ -385,7 +385,8 @@ test('council doctor with no project config checks every seat CLI and says who a
   assert.match(r.stdout, /\| Seat \| CLI version \| Configured model \| Served model \| Status \|/);
   assert.match(r.stdout, /opus/);
   assert.match(r.stdout, /confirmed/);
-  assert.match(r.stdout, /A review here would seat Claude only \(single vendor\): Lead PM sonnet, Chief Engineer opus, Chief Architect sonnet\./);
+  assert.match(r.stdout, /latest -> opus/);
+  assert.match(r.stdout, /A review here would seat Claude only \(single vendor\): Lead PM opus, Chief Engineer opus, Chief Architect opus\./);
   assert.match(r.stdout, /antigravity\.google\/cli\/install\.sh/);
 });
 
@@ -412,11 +413,12 @@ test('npx open-council-cli review with only Claude signed in: a labelled single-
   const out = path.join(repo, '..', path.basename(repo) + '-out');
   const r = spawnSync(process.execPath, [bin, 'review', '--no-open', '--out', out], { cwd: repo, env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /Seats: Claude only \(single vendor\): Lead PM sonnet, Chief Engineer opus, Chief Architect sonnet\./);
+  assert.match(r.stdout, /latest -> opus/);
+  assert.match(r.stdout, /Seats: Claude only \(single vendor\): Lead PM opus, Chief Engineer opus, Chief Architect opus\./);
   assert.match(r.stdout, /Quick review: one round, one call per seat\./);
   assert.match(r.stdout, /CHANGES REQUESTED after 1 round \([^)]*all on one vendor\): 1 objection stands/);
-  assert.match(r.stdout, /I had three Claude seats \(sonnet and opus\) review my change/);
-  assert.deepEqual(fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').trim().split('\n'), ['sonnet', 'opus', 'sonnet', 'opus', 'sonnet'], 'the model check, then one call per seat');
+  assert.match(r.stdout, /I had three Claude seats \(opus\) review my change/);
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').trim().split('\n'), ['opus', 'opus', 'opus', 'opus'], 'the model check, then one call per seat');
   const md = fs.readFileSync(path.join(out, 'review.md'), 'utf8');
   assert.match(md, /^Seats: Claude only \(single vendor\)/m);
   assert.doesNotMatch(md, /Gemini|Grok/);

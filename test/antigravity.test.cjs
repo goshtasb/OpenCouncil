@@ -62,18 +62,18 @@ process.exit(Number(process.env.FAKE_AGY_REJECT_EXIT || 1));
   });
 }
 
-test('the Antigravity default is a model current agy offers, everywhere it is written', () => {
+test('every seat defaults to latest, and a retired Antigravity pin still retries on gemini-4-neon-high', () => {
   assert.equal(ANTIGRAVITY_DEFAULT_MODEL, 'gemini-4-neon-high');
-  assert.equal(lib.DEFAULT_MODELS.antigravity, ANTIGRAVITY_DEFAULT_MODEL);
-  assert.equal(lib.DEFAULT_CONFIG.seats.lead_pm.model, ANTIGRAVITY_DEFAULT_MODEL);
-  assert.equal(lib.DEFAULT_MODELS['grok-cli'], 'grok-4.6');
-  assert.equal(lib.DEFAULT_CONFIG.seats.chief_architect.model, 'grok-4.6');
-  assert.equal(lib.DEFAULT_MODELS['claude-code'], 'opus');
+  assert.equal(lib.DEFAULT_MODELS.antigravity, 'latest');
+  assert.equal(lib.DEFAULT_CONFIG.seats.lead_pm.model, 'latest');
+  assert.equal(lib.DEFAULT_MODELS['grok-cli'], 'latest');
+  assert.equal(lib.DEFAULT_CONFIG.seats.chief_architect.model, 'latest');
+  assert.equal(lib.DEFAULT_MODELS['claude-code'], 'latest');
   const template = yaml.load(fs.readFileSync(path.join(__dirname, '..', 'templates', '.council', 'config.yml'), 'utf8'));
   assert.equal(template.seats.lead_pm.provider, 'antigravity');
-  assert.equal(template.seats.lead_pm.model, ANTIGRAVITY_DEFAULT_MODEL);
-  assert.equal(template.seats.chief_engineer.model, 'opus');
-  assert.equal(template.seats.chief_architect.model, 'grok-4.6');
+  assert.equal(template.seats.lead_pm.model, 'latest');
+  assert.equal(template.seats.chief_engineer.model, 'latest');
+  assert.equal(template.seats.chief_architect.model, 'latest');
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   assert.match(readme, /gemini-4-neon-high/);
   assert.match(readme, /grok-4\.6-build/);

@@ -41,13 +41,14 @@ export function registerPolishCommands(program: Command): void {
       const table = formatSeatTable(checks);
       console.log(table);
       const failed = checks.filter(row => row.status !== 'confirmed');
-      const mergerFailed = checks.some(row => row.status !== 'confirmed' && row.provider === merger.provider && row.configuredModel === (merger.model || ''));
+      const mergerFailed = checks.some(row => row.status !== 'confirmed' && row.provider === merger.provider && row.requestedModel === (merger.model || ''));
       if (failed.length && (!options.allowMissingSeats || mergerFailed)) throw new Error(formatConfirmFailure(checks));
       const critics = confirmedSeats(wanted, checks);
+      const readyMerger = confirmedSeats([merger], checks)[0] || merger;
       if (!critics.length) throw new Error(formatConfirmFailure(checks));
-      logger.info(`Critics: ${critics.map(seatName).join(', ')}. Merger: ${seatName(merger)}. ${plannedCalls(critics.length, !!options.rebuttal)} model calls on your own CLIs' plans.`);
+      logger.info(`Critics: ${critics.map(seatName).join(', ')}. Merger: ${seatName(readyMerger)}. ${plannedCalls(critics.length, !!options.rebuttal)} model calls on your own CLIs' plans.`);
       const result = await runPolish(idea, {
-        critics, merger, rebuttal: !!options.rebuttal, outDir: options.out, seatTable: table,
+        critics, merger: readyMerger, rebuttal: !!options.rebuttal, outDir: options.out, seatTable: table,
         onProgress: line => logger.info(line)
       });
       console.log('');

@@ -1,18 +1,22 @@
 // A council command does not start until every seat it will call has its exact model confirmed.
-// Confirmation is three facts, and any miss aborts that seat: the CLI is installed (its version),
-// the CLI offers the configured model id, and a one-word probe succeeded on that id without a
-// 402 or an auth failure. The probe's reply is also read for the model the provider says it
-// served. A served id that is not the configured id is a mismatch, except two cases: a Claude
-// alias (opus, sonnet, haiku) resolving to the concrete id the CLI reports, and a Grok seat
-// whose served id is exactly `<configured>-build`. Nothing here retries on a different model.
+// A seat set to `latest` is resolved to one concrete id first (see seats/latest.ts). Confirmation
+// is then three facts, and any miss aborts that seat: the CLI is installed (its version), the CLI
+// offers that id, and a one-word probe succeeded on that id without a 402 or an auth failure.
+// The probe's reply is also read for the model the provider says it served. A served id that is
+// not the configured id is a mismatch, except two cases: a Claude alias (opus, sonnet, haiku)
+// resolving to the concrete id the CLI reports, and a Grok seat whose served id is exactly
+// `<configured>-build`. Nothing here retries on a different model.
 import execa from 'execa';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { findConfigFile, loadConfig } from '../config.js';
 import { describeSeatError, SEAT_LABELS } from '../engine/seats.js';
-import { detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIXES, ProviderId } from '../setup.js';
+import { DEFAULT_MODELS, detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIXES, ProviderId } from '../setup.js';
+import { CouncilConfig } from '../types.js';
+import { logger } from '../utils/logger.js';
 import { SeatName } from '../utils/prompts.js';
+import { defaultMarker, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
 
 export const MODEL_PROBE_PROMPT = 'Reply with the single word: PONG';
 
@@ -41,7 +45,12 @@ export interface SeatRow {
   provider: string;
   cli: string;
   cliVersion: string;
+  /** What the table shows. `latest -> grok-4.7` after resolution, or the pinned id. */
   configuredModel: string;
+  /** The model the config or the command asked for, including the word `latest`. */
+  requestedModel: string;
+  /** The id passed to the CLI. For `latest`, the resolved id. Empty when resolution failed. */
+  resolvedModel: string;
   /** The id the probe reported. Empty when the probe did not name a model. */
   servedModel: string;
   /** The id that confirmed the seat: the served id, or the configured id when the probe named none and the list contains it. */
@@ -199,10 +208,73 @@ export function formatConfirmFailure(rows: SeatRow[], configFile?: string | null
   return message;
 }
 
-/** Seats whose model was confirmed. A failed seat is never included, flag or not. */
+/** Seats whose model was confirmed, with `latest` replaced by the resolved id. A failed seat is never included. */
 export function confirmedSeats<T extends { provider: string; model?: string }>(seats: T[], rows: SeatRow[]): T[] {
-  const ok = new Set(rows.filter(row => row.status === 'confirmed').map(row => `${row.provider}\0${row.configuredModel}`));
-  return seats.filter(seat => ok.has(`${seat.provider}\0${seat.model || ''}`));
+  const ok = new Map<string, SeatRow>();
+  for (const row of rows) {
+    if (row.status !== 'confirmed') continue;
+    ok.set(`${row.provider}\0${row.requestedModel}`, row);
+  }
+  const out: T[] = [];
+  for (const seat of seats) {
+    const row = ok.get(`${seat.provider}\0${seat.model || ''}`);
+    if (!row) continue;
+    out.push(row.resolvedModel && row.resolvedModel !== (seat.model || '') ? { ...seat, model: row.resolvedModel } : seat);
+  }
+  return out;
+}
+
+/** Writes each confirmed seat's resolved id onto the config the engine will run. A pinned id is unchanged. */
+export function stampResolvedModels(seats: Record<string, { provider: string; model: string }>, rows: SeatRow[]): void {
+  for (const name of Object.keys(SEAT_LABELS) as SeatName[]) {
+    const seat = seats[name];
+    if (!seat) continue;
+    const row = rows.find(entry => entry.status === 'confirmed' && entry.seat === SEAT_LABELS[name] && entry.provider === seat.provider && entry.requestedModel === seat.model && entry.resolvedModel);
+    if (row) seat.model = row.resolvedModel;
+  }
+}
+
+/** Remembers each confirmed provider's resolved id so a later failover does not send the word `latest`. */
+export function rememberResolvedModels(config: CouncilConfig, rows: SeatRow[]): void {
+  const resolved = config.council.resolved_models || {};
+  for (const row of rows) {
+    if (row.status === 'confirmed' && row.resolvedModel) resolved[row.provider] = row.resolvedModel;
+  }
+  config.council.resolved_models = resolved;
+}
+
+/**
+ * Resolves `latest` for a failover provider that holds no seat. A failure there does not stop the
+ * command: that provider simply cannot take a seat over. The seated models were already confirmed.
+ */
+export async function resolveUnseatedFailover(config: CouncilConfig, exec?: ExecFn): Promise<void> {
+  const resolved = config.council.resolved_models || {};
+  const missing = (config.council.failover_providers || []).filter(provider => {
+    if (resolved[provider]) return false;
+    const model = DEFAULT_MODELS[provider as ProviderId];
+    return Boolean(model) && isLatestRequest(model);
+  });
+  config.council.resolved_models = resolved;
+  if (!missing.length) return;
+  const rows = await confirmSeats(missing.map(provider => ({ name: provider, provider, model: 'latest' })), exec ? { exec } : {});
+  rememberResolvedModels(config, rows);
+  for (const row of rows) {
+    if (row.status !== 'confirmed') logger.warn(`${row.provider} was not resolved (${row.reason}), so it will not take over a seat.`);
+  }
+}
+
+/**
+ * Resolves and confirms the configured seats, prints the table, and stamps the concrete ids.
+ * A command that calls a seat uses this before the call, so the CLI never receives the word `latest`.
+ */
+export async function requireResolvedSeats(config: CouncilConfig, configFile?: string | null, exec?: ExecFn): Promise<void> {
+  const specs = SEAT_ORDER.map(name => ({ name: SEAT_LABELS[name], provider: config.seats[name].provider, model: config.seats[name].model }));
+  const rows = await confirmSeats(specs, exec ? { exec } : {});
+  console.log(formatSeatTable(rows));
+  if (rows.some(row => row.status !== 'confirmed')) throw new Error(formatConfirmFailure(rows, configFile));
+  stampResolvedModels(config.seats, rows);
+  rememberResolvedModels(config, rows);
+  await resolveUnseatedFailover(config, exec);
 }
 
 function cliBin(provider: string): string {
@@ -220,22 +292,23 @@ function listArgs(provider: string): string[] {
 }
 
 function probeArgs(provider: string, model: string): { args: string[]; input?: string } {
+  // An empty model is the CLI's own default: no `-m` / `--model`. Used only to resolve a bare Default.
   if (provider === 'claude-code') {
     return {
-      args: ['-p', '--model', model, '--permission-mode', 'plan', '--tools', '', '--strict-mcp-config', '--output-format', 'json'],
+      args: ['-p', ...(model ? ['--model', model] : []), '--permission-mode', 'plan', '--tools', '', '--strict-mcp-config', '--output-format', 'json'],
       input: MODEL_PROBE_PROMPT
     };
   }
   if (provider === 'grok-cli') {
-    return { args: ['-m', model, '-p', MODEL_PROBE_PROMPT, '--output-format', 'json', '--disable-web-search', '--no-subagents', '--no-memory', '--max-turns', '4'] };
+    return { args: [...(model ? ['-m', model] : []), '-p', MODEL_PROBE_PROMPT, '--output-format', 'json', '--disable-web-search', '--no-subagents', '--no-memory', '--max-turns', '4'] };
   }
   if (provider === 'antigravity') {
-    return { args: ['-p', MODEL_PROBE_PROMPT, '--output-format', 'text', '--print-timeout', '60s', '--disable-slash-commands', '--mode', 'plan', '--dangerously-skip-permissions', '--model', model] };
+    return { args: ['-p', MODEL_PROBE_PROMPT, '--output-format', 'text', '--print-timeout', '60s', '--disable-slash-commands', '--mode', 'plan', '--dangerously-skip-permissions', ...(model ? ['--model', model] : [])] };
   }
   if (provider === 'gemini-cli') {
-    return { args: ['-p', MODEL_PROBE_PROMPT, '--model', model, '--output-format', 'json'] };
+    return { args: ['-p', MODEL_PROBE_PROMPT, ...(model ? ['--model', model] : []), '--output-format', 'json'] };
   }
-  if (provider === 'ollama') return { args: ['run', model, MODEL_PROBE_PROMPT] };
+  if (provider === 'ollama') return { args: model ? ['run', model, MODEL_PROBE_PROMPT] : ['run', MODEL_PROBE_PROMPT] };
   return { args: [] };
 }
 
@@ -270,7 +343,7 @@ function probeFailure(stdout: string, stderr: string, exitCode: number): string 
   return '';
 }
 
-interface ProviderFacts { cli: string; cliVersion: string; installed: boolean; offered: string[] | null; installReason: string }
+interface ProviderFacts { cli: string; cliVersion: string; installed: boolean; offered: string[] | null; listing: string; installReason: string }
 interface ProbeFacts { failure: string; served: string | null }
 
 export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = {}): Promise<SeatRow[]> {
@@ -290,20 +363,25 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
         rows.push(row(seat, facts, '', 'failed', facts.installReason));
         continue;
       }
+      const request = await resolveRequest(seat, facts, probes, exec, cwd, probeMs, quickMs);
+      if (!request.model) {
+        rows.push(row(seat, facts, '', 'failed', request.reason, '', request.display));
+        continue;
+      }
       // A concrete id the list omits is not probed. A Claude alias is: `claude models` can name
       // Sonnet and leave Opus out, and the probe is what identifies `opus` as `claude-opus-5-5`.
-      if (facts.offered && !offers(facts.offered, seat.model) && !isClaudeAlias(seat.model)) {
-        const judged = judgeIdentity(seat.model, null, facts.offered);
-        rows.push(row(seat, facts, '', 'failed', judged.reason));
+      if (facts.offered && !offers(facts.offered, request.model) && !isClaudeAlias(request.model)) {
+        const judged = judgeIdentity(request.model, null, facts.offered);
+        rows.push(row(seat, facts, '', 'failed', judged.reason, '', request.display, request.model));
         continue;
       }
-      const probe = await probeFacts(seat.provider, seat.model, probes, exec, cwd, probeMs);
+      const probe = await probeFacts(seat.provider, request.model, probes, exec, cwd, probeMs);
       if (probe.failure) {
-        rows.push(row(seat, facts, '', 'failed', probe.failure));
+        rows.push(row(seat, facts, '', 'failed', probe.failure, '', request.display, request.model));
         continue;
       }
-      const judged = judgeIdentity(seat.model, probe.served, facts.offered, seat.provider);
-      rows.push(row(seat, facts, judged.ok ? judged.confirmedModel : '', judged.ok ? 'confirmed' : 'failed', judged.reason, probe.served || ''));
+      const judged = judgeIdentity(request.model, probe.served, facts.offered, seat.provider);
+      rows.push(row(seat, facts, judged.ok ? judged.confirmedModel : '', judged.ok ? 'confirmed' : 'failed', judged.reason, probe.served || '', request.display, request.model));
     }
     return rows;
   } finally {
@@ -311,18 +389,61 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
   }
 }
 
-function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'confirmed' | 'failed', reason: string, served = ''): SeatRow {
+function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'confirmed' | 'failed', reason: string, served = '', display = seat.model, resolved = ''): SeatRow {
   return {
     seat: seat.name,
     provider: seat.provider,
     cli: path.basename(facts.cli),
     cliVersion: facts.cliVersion,
-    configuredModel: seat.model,
+    configuredModel: display,
+    requestedModel: seat.model,
+    resolvedModel: resolved,
     confirmedModel: confirmed,
     servedModel: served,
     status,
     reason
   };
+}
+
+interface ResolvedRequest { model: string; display: string; reason: string }
+
+/** `latest` becomes one listed id. A pinned id is returned unchanged. */
+async function resolveRequest(seat: SeatSpec, facts: ProviderFacts, probes: Map<string, Promise<ProbeFacts>>, exec: ExecFn, cwd: string, probeMs: number, quickMs: number): Promise<ResolvedRequest> {
+  if (!isLatestRequest(seat.model)) return { model: seat.model, display: seat.model, reason: '' };
+  let resolution = resolveLatest(seat.provider, facts.listing);
+  if (resolution.needsDefaultProbe || resolution.ambiguous) {
+    const probe = await probeFacts(seat.provider, '', probes, exec, cwd, probeMs);
+    const mapped = !probe.failure ? mapServedToListed(seat.provider, probe.served, facts.offered) : null;
+    if (mapped) {
+      resolution = { ok: true, id: mapped, reason: '' };
+    } else if (probe.failure && /402|quota|sign-in|login/i.test(probe.failure)) {
+      return { model: '', display: 'latest', reason: probe.failure };
+    } else if (!resolution.ambiguous) {
+      resolution = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true });
+    } else {
+      const help = await exec(facts.cli, ['--help'], { cwd, timeoutMs: quickMs });
+      const marked = defaultMarker(`${help.stdout}\n${help.stderr}`, facts.offered || []);
+      if (marked.id && !marked.conflict.length) resolution = { ok: true, id: marked.id, reason: '' };
+      else {
+        const versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true });
+        if (versioned.ok) resolution = versioned;
+      }
+    }
+  }
+  if (!resolution.ok || !resolution.id) {
+    return { model: '', display: 'latest', reason: resolution.reason || 'latest could not be resolved. Pin a model id.' };
+  }
+  return { model: resolution.id, display: `latest -> ${resolution.id}`, reason: '' };
+}
+
+/** Resolve `latest` for one provider, then confirm that id. Used by the benchmark at launch. */
+export async function resolveLatestLive(provider: string, exec?: ExecFn): Promise<{ ok: boolean; id: string; served: string; reason: string }> {
+  const rows = await confirmSeats([{ name: provider, provider, model: 'latest' }], exec ? { exec } : {});
+  const row = rows[0];
+  if (!row || row.status !== 'confirmed' || !row.resolvedModel) {
+    return { ok: false, id: '', served: '', reason: row?.reason || 'latest could not be resolved. Pin a model id.' };
+  }
+  return { ok: true, id: row.resolvedModel, served: row.servedModel || '', reason: '' };
 }
 
 async function providerFacts(provider: string, cache: Map<string, Promise<ProviderFacts>>, exec: ExecFn, cwd: string, timeoutMs: number, trustBin: boolean): Promise<ProviderFacts> {
@@ -343,19 +464,20 @@ async function loadProvider(provider: string, exec: ExecFn, cwd: string, timeout
   if (!trustBin && !onPath(cli)) {
     const fixes = PROVIDER_FIXES[provider as ProviderId];
     const reason = fixes ? `its CLI is not installed. Fix: ${fixes.install}  then  ${fixes.login}` : 'its CLI is not installed';
-    return { cli, cliVersion: 'not installed', installed: false, offered: null, installReason: reason };
+    return { cli, cliVersion: 'not installed', installed: false, offered: null, listing: '', installReason: reason };
   }
   const version = await exec(cli, ['--version'], { cwd, timeoutMs });
   if (version.exitCode !== 0) {
     const fixes = PROVIDER_FIXES[provider as ProviderId];
     const reason = fixes ? `its CLI is not installed. Fix: ${fixes.install}  then  ${fixes.login}` : 'its CLI is not installed';
-    return { cli, cliVersion: 'not installed', installed: false, offered: null, installReason: reason };
+    return { cli, cliVersion: 'not installed', installed: false, offered: null, listing: '', installReason: reason };
   }
   const listed = await exec(cli, listArgs(provider), { cwd, timeoutMs });
+  const listing = `${listed.stdout}\n${listed.stderr}`;
   // Exit 0 with no model ids (Claude Code's `models` prints a sentence) is not a list. The probe identifies the model.
-  const parsed = listed.exitCode === 0 ? parseModelList(`${listed.stdout}\n${listed.stderr}`) : [];
+  const parsed = listed.exitCode === 0 ? parseModelList(listing) : [];
   const offered = parsed.length ? parsed : null;
-  return { cli, cliVersion: cleanVersion(cli, version.stdout || version.stderr), installed: true, offered, installReason: '' };
+  return { cli, cliVersion: cleanVersion(cli, version.stdout || version.stderr), installed: true, offered, listing, installReason: '' };
 }
 
 async function probeFacts(provider: string, model: string, cache: Map<string, Promise<ProbeFacts>>, exec: ExecFn, cwd: string, timeoutMs: number): Promise<ProbeFacts> {

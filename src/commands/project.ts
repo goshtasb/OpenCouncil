@@ -13,7 +13,7 @@ import { CliContext, action, copyDir } from './shared.js';
 import { FULL_SEATS, PROVIDER_CLIS, PROVIDER_FIXES, ProviderId, SOLO_SEATS, SeatsPlan, describePlan, detectProviders, planSeats, renderConfig } from '../setup.js';
 import { findConfigFile } from '../config.js';
 import { formatChecks, lineupLines, preflight, readyProviders } from '../review/preflight.js';
-import { confirmSeats, formatConfirmFailure, formatSeatTable, seatSpecsForRepo } from '../seats/confirm.js';
+import { confirmSeats, formatConfirmFailure, formatSeatTable, seatSpecsForRepo, stampResolvedModels } from '../seats/confirm.js';
 import { providerLabel } from '../engine/seats.js';
 
 export type DoctorFix = { kind: 'install' | 'login' | 'model' | 'quota' | 'unknown'; command: string | null };
@@ -34,7 +34,7 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
   program
     .command('init')
     .description('Initialize .council/ in the current repository, choosing a provider for each seat from the CLIs installed')
-    .option('--solo', 'Put every seat on Claude Code (Lead PM sonnet, Chief Engineer opus, Chief Architect sonnet with no tools)')
+    .option('--solo', 'Put every seat on Claude Code (`latest`, which resolves to the newest Opus; Chief Architect with no tools)')
     .option('--full', 'Write the default three-CLI config (Antigravity, Claude Code, Grok) without detecting what is installed')
     .option('--quick', 'Quick profile: at most 4 rounds, tie-break from round 3, six-point review, shorter documents')
     .option('--force', 'Rewrite an existing .council/config.yml; personas, contracts and standards are left as they are')
@@ -99,6 +99,7 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
       if (!findConfigFile(ctx.repoRoot)) {
         const installed = new Set(rows.filter(row => row.status === 'confirmed').map(row => row.provider));
         const plan = planSeats(installed.size ? installed : await detectProviders());
+        stampResolvedModels(plan.seats, rows);
         lineupLines(plan, undefined, false).forEach((line, i) => (i === 0 ? logger.success(`A review here would seat ${line}`) : logger.warn(line)));
         for (const id of ['claude-code', 'antigravity', 'grok-cli'] as ProviderId[]) {
           if (rows.some(row => row.provider === id)) continue;

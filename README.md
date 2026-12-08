@@ -53,7 +53,7 @@ That is 4 calls on your own CLI subscriptions: three research calls and one merg
 
 ### Seats
 
-Claude (Claude Code), Gemini (Antigravity's `agy`, model `gemini-4-neon-high`) and Grok (`grok-4.6`, which `grok models` lists; the CLI serves `grok-4.6-build`) each research the idea. The product rule is that all three take part, and that a command does not start until each seat's exact model is confirmed. `council doctor` does only that check. It resolves the configured model, checks that the CLI lists that id (`agy models` or `grok models`; `claude models` only when it prints model ids), and sends a one-word probe. A listing that is a sentence is ignored, and the probe identifies the model. The probe has to succeed, and the model the provider served has to be the configured id (a Claude alias such as `opus` may resolve to the concrete id the CLI reports). For the Grok seat only, a served id that is exactly `<configured>-build` confirms the configured id, and the table shows both. Any other mismatch still fails. A missing CLI, a model that is not offered, a served id that differs, or a 402 stops the command and names the seat. The same check runs before `council vet`, `council polish`, `council review` and `council build`. There is no silent switch to another model. `--allow-missing-seats` can drop a seat from `council vet` or `council polish` after that check, and `vet.md` says so. It does not let an unconfirmed seat run. The default merger is Claude.
+Claude (Claude Code), Gemini (Antigravity's `agy`) and Grok each research the idea. Every seat's model is `latest` unless you pin an id. At the start of a command, `latest` becomes one concrete id for that CLI, and the table shows `latest -> <id>`. A pinned id is used as written. Resolution prefers a default or latest marker the CLI prints. Otherwise it takes the highest version in the flagship family, skipping `fast`, `mini`, `lite`, and `low`. Gemini effort ids use the `-high` suffix of the newest family, not `-xhigh` (so one family listed as `gemini-4-neon-high` and `gemini-4-neon-xhigh` resolves to `gemini-4-neon-high`). Claude uses the newest Opus, which is the alias `opus` when `claude models` only prints names, and the probe then serves the concrete id (today `claude-opus-5-5`). Grok's bare `Default` line is probed with no `-m`; if that probe names nothing, the highest listed id wins (`grok-4.7` on a list of `grok-4.7`, `grok-4.7-build-fast`, `grok-4.6`, `grok-4.5`). Two families at the same version, such as `gemini-4-neon-high` and `gemini-4-carbon-high`, are not guessed: the check probes the CLI's own default and reads its help, and if it is still ambiguous it stops and asks you to pin an id. The product rule is that all three take part, and that a command does not start until each seat's exact model is confirmed. `council doctor` does only that check. It resolves `latest`, checks that the CLI lists the resolved id (`agy models` or `grok models`; `claude models` only when it prints model ids), and sends a one-word probe. A listing that is a sentence is ignored, and the probe identifies the model. The probe has to succeed, and the model the provider served has to be the configured id (a Claude alias such as `opus` may resolve to the concrete id the CLI reports). For the Grok seat only, a served id that is exactly `<configured>-build` confirms the configured id, and the table shows both. Any other mismatch still fails. A missing CLI, a model that is not offered, a served id that differs, or a 402 stops the command and names the seat. The same check runs before `council vet`, `council polish`, `council review`, `council build`, `council deliberate`, `council ask`, `council tiebreak`, `council architect-review`, `council signoff`, and `council run`. A failover provider that holds no seat is resolved then too, and it takes the seat on that id. There is no silent switch to another model. `--allow-missing-seats` can drop a seat from `council vet` or `council polish` after that check, and `vet.md` says so. It does not let an unconfirmed seat run. The default merger is Claude.
 
 **Planned.** The verdict is one seat's merge today, so a run started on this build matches the pre-registered idea-approval benchmark. It will become a majority vote of all three seats. Claude, Gemini and Grok will still all take part.
 
@@ -224,14 +224,14 @@ Before anything runs, the review confirms the exact model of every seat it will 
 ```
 | Seat | CLI version | Configured model | Served model | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| Lead PM | agy 1.5.5 | gemini-4-neon-high | — | confirmed |
-| Chief Engineer | 2.1.0 (Claude Code) | opus | claude-opus-5-5 | confirmed |
-| Chief Architect | grok 1.0.60 | grok-4.6 | grok-4.6-build | confirmed |
+| Lead PM | agy 1.5.5 | latest -> gemini-4-neon-high | — | confirmed |
+| Chief Engineer | 2.1.0 (Claude Code) | latest -> opus | claude-opus-5-5 | confirmed |
+| Chief Architect | grok 1.0.60 | latest -> grok-4.7 | grok-4.7-build | confirmed |
 ```
 
-The served column is the id the probe reported. When the probe does not name a model, that cell is —. The seat is still confirmed when the CLI lists the configured id and the probe succeeds.
+The served column is the id the probe reported. When the probe does not name a model, that cell is —. The seat is still confirmed when the CLI lists the resolved id and the probe succeeds. A pinned Grok id such as `grok-4.6` still confirms when the CLI serves `grok-4.6-build`. The configured column shows `latest -> <id>` only after `latest` has resolved.
 
-With no `.council/config.yml`, the seats are the ones the installed CLIs can hold. With Claude alone, those seats run on Claude's sonnet and opus models, and the review says plainly that it is a single-vendor review. A config that names Gemini or Grok does not start until those models confirm. The line-up in `review.md` and `review.html` lists who actually held each seat. `--no-check` does not skip the model check. The review also prints which login each seat uses. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key, not your plan, and the review says so. Open Council never reads, stores or sends a credential; each AI CLI signs in by itself.
+With no `.council/config.yml`, the seats are the ones the installed CLIs can hold. With Claude alone, every seat is `latest`, which resolves to the newest Opus, and the review says plainly that it is a single-vendor review. A config that names Gemini or Grok does not start until those models confirm. The line-up in `review.md` and `review.html` lists who actually held each seat. `--no-check` does not skip the model check. The review also prints which login each seat uses. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key, not your plan, and the review says so. Open Council never reads, stores or sends a credential; each AI CLI signs in by itself.
 
 **What happens:**
 
@@ -563,13 +563,13 @@ A document reaches you only when all three have signed off **the byte-identical 
 seats:
   lead_pm:
     provider: "antigravity"
-    model: "gemini-4-neon-high"
+    model: "latest"
   chief_engineer:
     provider: "claude-code"
-    model: "opus"
+    model: "latest"
   chief_architect:
     provider: "grok-cli"
-    model: "grok-4.6"
+    model: "latest"
 ```
 
 ## 🩺 Troubleshooting

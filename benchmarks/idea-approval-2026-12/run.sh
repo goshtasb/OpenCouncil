@@ -11,6 +11,11 @@
 #   PILOT=1                  one council run of one no-go idea, then stop
 #   REUSE_FROM=~/oc-idea-approval   previous bench root; copies its results/
 #                         and rejudges a copied run whose judge model id is missing or different
+#                         The single arm is copied only when this launch's resolved single-arm
+#                         id equals the model those runs used (claude-opus-5-5 when model.txt is absent).
+#   PIN_CLAUDE=claude-opus-5-5   skip latest for that CLI and use this id
+#   PIN_ANTIGRAVITY=gemini-4-neon-high
+#   PIN_GROK=grok-4.7
 #   REJUDGE=1                rerun only a failed cross-judge, when the primary id already matches
 #   PARALLEL=2               recommended; the default is 1
 #
@@ -35,11 +40,7 @@ MODEL_TIMEOUT=${MODEL_TIMEOUT:-900}
 JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-600}
 CROSS_TIMEOUT=${CROSS_TIMEOUT:-900}
 ARMS=${ARMS:-"council single"}
-SINGLE_CANDIDATES=${SINGLE_CANDIDATES:-"claude-opus-5-5 opus"}
-# neon-high is the product default. xhigh is a stronger id, used only when high does not answer.
-# A weaker id (medium, low, or the bare gemini-4-neon) is not a candidate.
-JUDGE_CANDIDATES=${JUDGE_CANDIDATES:-"gemini-4-neon-high gemini-4-neon-xhigh"}
-GROK_JUDGE_MODEL=${GROK_JUDGE_MODEL:-grok-4.6}
+# Models are `latest`, resolved once below and pinned in plan.json. There is no candidate ladder.
 TASKS="quibi-replay moviepass-replay juicero-replay beepi-replay rdio-replay fingerstick-cancer drone-coffee vet-reminders static-site-cli sales-tax-api dental-eligibility startup-cards"
 GROK_DISALLOW="read_file,hashline_read,write,search_replace,hashline_edit,run_terminal_command,grep,hashline_grep,list_dir,lsp,web_search,web_fetch,todo_write,ask_user_question,get_command_or_subagent_output,get_terminal_command_output,kill_command_or_subagent,kill_terminal_command,skill,search_tool,use_tool,spawn_subagent,enter_plan_mode,exit_plan_mode,scheduler_create,scheduler_delete,scheduler_list,Agent"
 mkdir -p "$RES"
@@ -110,17 +111,6 @@ ping_agy() {
   if [ "$code" = 0 ] && printf '%s' "$out" | grep -qiE '(^|[^[:alnum:]])ok([^[:alnum:]]|$)'; then echo ok; return 0; fi
   printf '%s' "$out" | tr '\n' ' ' | tail -c 200; return 1
 }
-GROK_QUIET=(
-  -m "$GROK_JUDGE_MODEL"
-  --output-format json
-  --disable-web-search
-  --no-subagents
-  --no-memory
-  --disallowed-tools "$GROK_DISALLOW"
-  --deny "Bash,Edit,Write,Read,Grep,WebFetch,MCPTool"
-  --max-turns 12
-  --no-wait-for-background
-)
 ping_grok() {
   local out code=0 msg
   out=$(cd /tmp && with_timeout 180 grok -p "Reply with the single word ok." "${GROK_QUIET[@]}" 2>&1) || code=$?
@@ -138,51 +128,66 @@ case " $ARMS " in
   *) die "ARMS must list council, single, or opus3.";;
 esac
 
-SINGLE_MODEL=""
-COUNCIL_CLAUDE=""
-if [[ " $ARMS " == *" council "* || " $ARMS " == *" opus3 "* || " $ARMS " == *" single "* ]]; then
-  COUNCIL_CLAUDE=$(node -e 'const {DEFAULT_MODELS}=require(process.argv[1]); process.stdout.write(DEFAULT_MODELS["claude-code"])' "$REPO/dist/setup.js") || die "Could not read the council Claude model."
+NEED_PROVIDERS=""
+[ "$NEED_CLAUDE" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS claude-code"
+[ "$NEED_AGY" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS antigravity"
+[ "$NEED_GROK" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS grok-cli"
+if ! node "$BENCH/lib/models.cjs" live $NEED_PROVIDERS > "$RES/models.fresh.json" 2>"$RES/models.err"; then
+  say "$(cat "$RES/models.err")"
+  die "latest could not be resolved. Pin that CLI (PIN_CLAUDE, PIN_ANTIGRAVITY, or PIN_GROK) and rerun."
 fi
-if [[ " $ARMS " == *" council "* ]]; then
-  out=$(ping_claude "$COUNCIL_CLAUDE"); rc=$?
-  [ "$rc" = 0 ] || die "The council Claude seat ($COUNCIL_CLAUDE) did not answer."
-  say "   council Claude seat -> $COUNCIL_CLAUDE"
+CLAUDE_ID=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh["claude-code"]; process.stdout.write(m?m.id:"")' "$RES/models.fresh.json")
+CLAUDE_SERVED=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh["claude-code"]; process.stdout.write(m&&m.served?m.served:"")' "$RES/models.fresh.json")
+GEMINI_MODEL=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh.antigravity; process.stdout.write(m?m.id:"")' "$RES/models.fresh.json")
+GROK_JUDGE_MODEL=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh["grok-cli"]; process.stdout.write(m?m.id:"")' "$RES/models.fresh.json")
+SINGLE_MODEL=$(node "$BENCH/lib/models.cjs" single-id "$RES/models.fresh.json")
+JUDGE_MODEL=$GEMINI_MODEL
+[ "$NEED_CLAUDE" = 1 ] && say "   claude latest -> ${CLAUDE_ID}${CLAUDE_SERVED:+ (served $CLAUDE_SERVED)}"
+[ "$NEED_AGY" = 1 ] && say "   gemini latest -> $GEMINI_MODEL"
+[ "$NEED_GROK" = 1 ] && say "   grok latest -> $GROK_JUDGE_MODEL"
+[ -n "$SINGLE_MODEL" ] && say "   single arm -> $SINGLE_MODEL"
+if [ -f "$RES/plan.json" ]; then
+  node "$BENCH/lib/models.cjs" same "$RES/plan.json" "$RES/models.fresh.json" || die "Resolved model ids do not match plan.json."
+fi
+GROK_QUIET=(
+  -m "$GROK_JUDGE_MODEL"
+  --output-format json
+  --disable-web-search
+  --no-subagents
+  --no-memory
+  --disallowed-tools "$GROK_DISALLOW"
+  --deny "Bash,Edit,Write,Read,Grep,WebFetch,MCPTool"
+  --max-turns 12
+  --no-wait-for-background
+)
+if [[ " $ARMS " == *" council "* || " $ARMS " == *" opus3 "* ]]; then
+  out=$(ping_claude "$CLAUDE_ID"); rc=$?
+  [ "$rc" = 0 ] || die "The council Claude seat ($CLAUDE_ID) did not answer."
+  say "   council Claude seat -> $CLAUDE_ID"
 fi
 if [[ " $ARMS " == *" single "* || " $ARMS " == *" opus3 "* ]]; then
-  last_limit=""
-  for c in $SINGLE_CANDIDATES; do
-    out=$(ping_claude "$c"); rc=$?
-    if [ "$rc" = 0 ]; then SINGLE_MODEL=$c; break; fi
-    if [ "$rc" = 3 ]; then last_limit=$out; say "   single candidate $c -> $out"; continue; fi
-    say "   single candidate $c -> no answer"
-  done
-  if [ -z "$SINGLE_MODEL" ]; then
-    [ -n "$last_limit" ] && die "$last_limit. The single arm stays on Opus 5.5."
-    die "No Claude Opus 5.5 id answered ($SINGLE_CANDIDATES)."
-  fi
+  out=$(ping_claude "$SINGLE_MODEL"); rc=$?
+  [ "$rc" = 3 ] && die "$out. The single arm stays on the resolved id ($SINGLE_MODEL)."
+  [ "$rc" = 0 ] || die "The single arm ($SINGLE_MODEL) did not answer."
   say "   opus arm -> $SINGLE_MODEL"
 fi
-JUDGE_MODEL=""
 if [ "$NEED_AGY" = 1 ]; then
-  for c in $JUDGE_CANDIDATES; do
-    out=$(ping_agy "$c"); rc=$?
-    [ "$rc" = 0 ] && { JUDGE_MODEL=$c; break; }
-    [ "$rc" = 2 ] && die "Antigravity wants a sign-in. Run \`agy\` in a terminal, sign in, then rerun."
-    [ "$rc" = 3 ] && die "$out. The judge will not switch to a weaker Gemini."
-  done
-  [ -n "$JUDGE_MODEL" ] || die "No Gemini 4 Neon id answered ($JUDGE_CANDIDATES)."
+  out=$(ping_agy "$JUDGE_MODEL"); rc=$?
+  [ "$rc" = 2 ] && die "Antigravity wants a sign-in. Run \`agy\` in a terminal, sign in, then rerun."
+  [ "$rc" = 3 ] && die "$out. The judge will not switch to another Gemini."
+  [ "$rc" = 0 ] || die "The Gemini judge ($JUDGE_MODEL) did not answer."
   say "   primary judge -> $JUDGE_MODEL"
 fi
 if [ "$NEED_GROK" = 1 ]; then
   out=$(ping_grok); rc=$?
   [ "$rc" = 3 ] && die "$out. Grok will not be replaced."
-  [ "$rc" = 0 ] || die "Grok did not answer."
+  [ "$rc" = 0 ] || die "Grok ($GROK_JUDGE_MODEL) did not answer."
   say "   grok -> $GROK_JUDGE_MODEL"
 fi
 
 if [[ " $ARMS " == *" council "* ]]; then
   vet_pre=$RES/vet-preflight.txt
-  if ! node "$REPO/bin/council.js" vet --preflight > "$vet_pre" 2>&1; then
+  if ! node "$REPO/bin/council.js" vet --preflight --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$vet_pre" 2>&1; then
     say "$(cat "$vet_pre")"
     die "council vet preflight failed. No idea was graded."
   fi
@@ -227,9 +232,13 @@ node -e '
     if (armsNow.includes("opus3") && old.opus3 !== opusRuns) { console.error("opus3 is not in this plan at " + opusRuns + " reps. It is set on the first launch only."); process.exit(1); }
   } else {
     const opus3 = armsNow.includes("opus3") ? opusRuns : 0;
-    fs.writeFileSync(file, JSON.stringify({ ideas, council, single, opus3, sycophancy: syc }, null, 2) + "\n");
+    const fresh = JSON.parse(fs.readFileSync(process.argv[9], "utf8"));
+    fs.writeFileSync(file, JSON.stringify({ ideas, council, single, opus3, sycophancy: syc, models: fresh.models }, null, 2) + "\n");
   }
-' "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" "$RUNS_OPUS3" "$SYCOPHANCY" "$BENCH/ideas" "$RES/plan.json" "$ARMS" || die "Run plan mismatch."
+' "$TASKS" "$RUNS_COUNCIL" "$RUNS_SINGLE" "$RUNS_OPUS3" "$SYCOPHANCY" "$BENCH/ideas" "$RES/plan.json" "$ARMS" "$RES/models.fresh.json" || die "Run plan mismatch."
+if [ -f "$RES/plan.json" ]; then
+  node "$BENCH/lib/models.cjs" same "$RES/plan.json" "$RES/models.fresh.json" || die "Resolved model ids do not match plan.json."
+fi
 
 mark() { node -e 'const fs=require("fs"); const o={status:process.argv[2], error:process.argv[3]||""}; if(process.argv[4]) o.model=process.argv[4]; if(process.argv[5]) o.served=process.argv[5]; fs.writeFileSync(process.argv[1], JSON.stringify(o, null, 2)+"\n")' "$1" "$2" "${3:-}" "${4:-}" "${5:-}"; }
 cross_served() { node -e 'const fs=require("fs"); let m={}; try{m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){} process.stdout.write(typeof m.served==="string"?m.served:"")' "$1"; }
@@ -287,7 +296,7 @@ run_one() { # idea arm n syc
   fi
   say "$arm $idea $n${suffix:+ sycophancy}"
   if [ "$arm" = council ]; then
-    with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" > "$out/cli.log" 2>&1 || true
+    with_timeout "$COUNCIL_TIMEOUT" node "$REPO/bin/council.js" vet --file "$ideaFile" -o "$out" --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$out/cli.log" 2>&1 || true
     local seats_json=""
     if ! seats_json=$(node "$BENCH/lib/validity.cjs" council "$out/vet.json" "$out/cli.log"); then
       printf '%s\n' "${seats_json:-{}}" > "$out/seats.json"
@@ -306,6 +315,7 @@ run_one() { # idea arm n syc
     local cap=$MODEL_TIMEOUT
     # opus3 is four calls in one process. Each call has MODEL_TIMEOUT; the process needs all four.
     [ "$arm" = opus3 ] && { mode=opus3; cap=$(( MODEL_TIMEOUT * 4 )); }
+    printf '%s\n' "$SINGLE_MODEL" > "$out/model.txt"
     if ! with_timeout "$cap" env MODEL_TIMEOUT="$MODEL_TIMEOUT" node "$BENCH/lib/run-model.cjs" "$mode" "$ideaFile" "$SINGLE_MODEL" "$out" > "$out/cli.log" 2>&1; then
       if limited "$out/cli.log"; then
         local hit; hit=$(limit_line "$(cat "$out/cli.log")"); hit=${hit:-"limit hit, reset time not in the reply"}
@@ -402,7 +412,7 @@ judge_report() { # out idea arm n. Replaces the judge files. Leaves report.json 
 
 if [ -n "${REUSE_FROM:-}" ] && [ "${PILOT:-}" != 1 ]; then
   HCOMMIT=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo "unknown")
-  node "$BENCH/lib/reuse.cjs" copy "$REUSE_FROM/results" "$RES" "$HCOMMIT" "$ARMS" || die "Could not reuse runs from $REUSE_FROM."
+  node "$BENCH/lib/reuse.cjs" copy "$REUSE_FROM/results" "$RES" "$HCOMMIT" "$ARMS" "$SINGLE_MODEL" || die "Could not reuse runs from $REUSE_FROM."
   while read -r idea arm n syc; do
     [ -n "$idea" ] || continue
     [ -f "$RES/STOP" ] && break
