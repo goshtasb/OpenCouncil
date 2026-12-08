@@ -236,6 +236,11 @@ test('a pilot picks a no-go idea with predecessors, and a single arm can be reus
   fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build' }));
   assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').primary, false);
   assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, false);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.7' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build-fast' }));
+  assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-high', 'grok-4.6').cross, true);
+  fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.6', served: 'grok-4.6-build' }));
   assert.equal(runsToRejudge(to, 'gemini-4-neon-high', 'grok-4.6').length, 0);
   assert.equal(judgeMismatch(copiedDir, 'gemini-4-neon-xhigh', 'grok-4.6').primary, true);
   fs.writeFileSync(path.join(copiedDir, 'cross.json'), JSON.stringify({ status: 'NOT_CROSS_JUDGED', model: 'grok-4.6', served: 'grok-4.6-build', error: 'empty output' }));
@@ -270,6 +275,15 @@ test('a grade records the judge model, and a summary refuses arms graded by diff
   const text = summarize(same);
   assert.match(text, /\| startup-cards council-1 \| gemini-4-neon-high \| grok-4\.6 \(served grok-4\.6-build\) \|/);
   assert.match(text, /\| startup-cards single-1 \| gemini-4-neon-high \| grok-4\.6 \(served grok-4\.6-build\) \|/);
+  const drifted = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-drift-'));
+  fs.writeFileSync(path.join(drifted, 'plan.json'), JSON.stringify({ lines: ['startup-cards council 1', 'startup-cards single 1'] }));
+  lay(drifted, 'council', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.7');
+  lay(drifted, 'single', 'gemini-4-neon-high', 'grok-4.6', 'grok-4.7');
+  assert.throws(() => summarize(drifted), err => {
+    assert.match(err.invalid, /served grok-4\.7/);
+    assert.equal(err.invalid.includes('False-approve'), false);
+    return true;
+  });
   const mixed = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-mix-'));
   fs.writeFileSync(path.join(mixed, 'plan.json'), JSON.stringify({ lines: ['startup-cards council 1', 'startup-cards single 1'] }));
   lay(mixed, 'council', 'gemini-4-neon-high', 'grok-4.6-build');

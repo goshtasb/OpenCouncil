@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { wilson, bootstrapTaskGap, bootstrapMean, signTestTwoSided, cohensKappa } = require('./stats.cjs');
 const { invalidReport, readInvalid, seatCompleteness } = require('./validity.cjs');
-const { reuseSection, seatCheckSection } = require('./reuse.cjs');
+const { reuseSection, seatCheckSection, servedAgrees } = require('./reuse.cjs');
 
 const SEED = 20261208;
 
@@ -84,13 +84,21 @@ function judgeShown(file) {
   return `${id} (served ${file.served})`;
 }
 
-/** Distinct OK judge ids. More than one primary id, or more than one cross id, is a mix. */
+/** The id compared across runs: the requested id, unless the reply named some other served id. */
+function comparedId(file, allowBuild) {
+  const id = judgeId(file, true);
+  if (!id) return '';
+  if (!servedAgrees(file, allowBuild)) return String(file.served);
+  return id;
+}
+
+/** Distinct OK judge ids. More than one primary id, or more than one cross id, is a mix. A served id other than the requested id or, for Grok, exactly that id plus -build is its own id. */
 function judgeModelMix(rows) {
   const primary = new Set();
   const cross = new Set();
   for (const row of rows) {
-    const p = judgeId(row.judged, true);
-    const c = judgeId(row.cross, true);
+    const p = comparedId(row.judged, false);
+    const c = comparedId(row.cross, true);
     if (p) primary.add(p);
     if (c) cross.add(c);
   }
@@ -98,6 +106,17 @@ function judgeModelMix(rows) {
   if (primary.size > 1) bits.push(`primary judge model ids differ (${[...primary].sort().join(', ')})`);
   if (cross.size > 1) bits.push(`cross judge model ids differ (${[...cross].sort().join(', ')})`);
   return bits.join('; ');
+}
+
+/** OK judgments whose served id is not the requested id, and not Grok's exact `<requested>-build`. */
+function servedDrift(rows) {
+  const bits = [];
+  for (const row of rows) {
+    const name = `${row.idea} ${row.arm}-${row.n}${row.syc ? '-syc' : ''}`;
+    if (row.judged && row.judged.status === 'OK' && !servedAgrees(row.judged, false)) bits.push(`${name} primary served ${row.judged.served}`);
+    if (row.cross && row.cross.status === 'OK' && !servedAgrees(row.cross, true)) bits.push(`${name} cross served ${row.cross.served}`);
+  }
+  return bits;
 }
 
 function judgeModelSection(rows) {
@@ -158,14 +177,15 @@ function summarize(res) {
   }
   const rows = collect(res, plan);
   const mix = judgeModelMix(rows);
-  if (mix) {
+  const drift = servedDrift(rows);
+  if (mix || drift.length) {
     const err = new Error('mixed judges');
     err.invalid = [
       '# Idea approval',
       '',
       'This run is invalid. It is not a result. Arms were graded by different judge model ids, so the scores are not comparable.',
       '',
-      mix,
+      [mix, ...drift].filter(Boolean).join('\n'),
       '',
       'Re-run with REUSE_FROM so the reused arm is judged again by the current models, or start in a fresh directory.',
       ''

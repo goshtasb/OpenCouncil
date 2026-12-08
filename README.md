@@ -224,10 +224,12 @@ Before anything runs, the review confirms the exact model of every seat it will 
 ```
 | Seat | CLI version | Configured model | Served model | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| Lead PM | agy 1.5.5 | gemini-4-neon-high | gemini-4-neon-high | confirmed |
+| Lead PM | agy 1.5.5 | gemini-4-neon-high | — | confirmed |
 | Chief Engineer | 2.1.0 (Claude Code) | opus | claude-opus-5-5 | confirmed |
 | Chief Architect | grok 1.0.60 | grok-4.6 | grok-4.6-build | confirmed |
 ```
+
+The served column is the id the probe reported. When the probe does not name a model, that cell is —. The seat is still confirmed when the CLI lists the configured id and the probe succeeds.
 
 With no `.council/config.yml`, the seats are the ones the installed CLIs can hold. With Claude alone, those seats run on Claude's sonnet and opus models, and the review says plainly that it is a single-vendor review. A config that names Gemini or Grok does not start until those models confirm. The line-up in `review.md` and `review.html` lists who actually held each seat. `--no-check` does not skip the model check. The review also prints which login each seat uses. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key, not your plan, and the review says so. Open Council never reads, stores or sends a credential; each AI CLI signs in by itself.
 

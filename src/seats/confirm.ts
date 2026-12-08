@@ -42,6 +42,9 @@ export interface SeatRow {
   cli: string;
   cliVersion: string;
   configuredModel: string;
+  /** The id the probe reported. Empty when the probe did not name a model. */
+  servedModel: string;
+  /** The id that confirmed the seat: the served id, or the configured id when the probe named none and the list contains it. */
   confirmedModel: string;
   status: 'confirmed' | 'failed';
   reason: string;
@@ -175,7 +178,7 @@ export function formatSeatTable(rows: SeatRow[]): string {
   ];
   for (const row of rows) {
     const status = row.status === 'confirmed' ? 'confirmed' : `failed: ${row.reason}`;
-    lines.push(`| ${cell(row.seat)} | ${cell(row.cliVersion)} | ${cell(row.configuredModel)} | ${cell(row.confirmedModel || '—')} | ${cell(status)} |`);
+    lines.push(`| ${cell(row.seat)} | ${cell(row.cliVersion)} | ${cell(row.configuredModel)} | ${cell(row.servedModel || '—')} | ${cell(status)} |`);
   }
   return lines.join('\n');
 }
@@ -300,7 +303,7 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
         continue;
       }
       const judged = judgeIdentity(seat.model, probe.served, facts.offered, seat.provider);
-      rows.push(row(seat, facts, judged.confirmedModel, judged.ok ? 'confirmed' : 'failed', judged.reason));
+      rows.push(row(seat, facts, judged.ok ? judged.confirmedModel : '', judged.ok ? 'confirmed' : 'failed', judged.reason, probe.served || ''));
     }
     return rows;
   } finally {
@@ -308,7 +311,7 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
   }
 }
 
-function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'confirmed' | 'failed', reason: string): SeatRow {
+function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'confirmed' | 'failed', reason: string, served = ''): SeatRow {
   return {
     seat: seat.name,
     provider: seat.provider,
@@ -316,6 +319,7 @@ function row(seat: SeatSpec, facts: ProviderFacts, confirmed: string, status: 'c
     cliVersion: facts.cliVersion,
     configuredModel: seat.model,
     confirmedModel: confirmed,
+    servedModel: served,
     status,
     reason
   };

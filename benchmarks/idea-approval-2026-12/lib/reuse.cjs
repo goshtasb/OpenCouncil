@@ -75,14 +75,28 @@ function recordedJudgeModel(file) {
 }
 
 /**
+ * A recorded served id agrees when it is missing, equal to the requested id, or — for the
+ * Grok cross judge only — exactly that id plus `-build`. Any other served id is a different model.
+ */
+function servedAgrees(data, allowBuild) {
+  if (!data || typeof data.served !== 'string' || !data.served) return true;
+  const model = typeof data.model === 'string' ? data.model : '';
+  if (!model) return false;
+  if (data.served.toLowerCase() === model.toLowerCase()) return true;
+  return Boolean(allowBuild) && data.served.toLowerCase() === `${model}-build`.toLowerCase();
+}
+
+/**
  * A reused report has to be judged again when its primary judge, or its cross judge,
  * is missing or is not the id this harness will use. `crossModel` empty means this
  * launch is not running a cross judge. The arm's report is not considered.
  */
 function judgeMismatch(dir, primaryModel, crossModel) {
   if (!nonEmpty(path.join(dir, 'report.json'))) return { primary: false, cross: false };
-  const primary = recordedJudgeModel(path.join(dir, 'judge.json')) !== String(primaryModel || '');
-  const cross = Boolean(crossModel) && recordedJudgeModel(path.join(dir, 'cross.json')) !== String(crossModel);
+  const primaryFile = readJson(path.join(dir, 'judge.json'));
+  const crossFile = readJson(path.join(dir, 'cross.json'));
+  const primary = recordedJudgeModel(path.join(dir, 'judge.json')) !== String(primaryModel || '') || !servedAgrees(primaryFile, false);
+  const cross = Boolean(crossModel) && (recordedJudgeModel(path.join(dir, 'cross.json')) !== String(crossModel) || !servedAgrees(crossFile, true));
   return { primary, cross };
 }
 
@@ -210,5 +224,5 @@ function main() {
   process.exit(1);
 }
 
-module.exports = { pilotIdea, copyReused, crossFailed, judgeMismatch, runsToRejudge, reuseSection, seatCheckSection, pilotReport };
+module.exports = { pilotIdea, copyReused, crossFailed, judgeMismatch, runsToRejudge, reuseSection, seatCheckSection, pilotReport, servedAgrees };
 if (require.main === module) main();

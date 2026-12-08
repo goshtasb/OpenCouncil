@@ -38,7 +38,8 @@ test('a seat is confirmed only when the CLI lists that exact model and the probe
   assert.equal(rows[0].confirmedModel, 'gemini-4-neon');
   assert.equal(rows[1].confirmedModel, 'claude-opus-4-5');
   assert.equal(rows[2].confirmedModel, 'grok-4.6');
-  assert.match(lib.formatSeatTable(rows), /\| Lead PM \| agy 1\.5\.5 \| gemini-4-neon \| gemini-4-neon \| confirmed \|/);
+  assert.equal(rows[0].servedModel, '');
+  assert.match(lib.formatSeatTable(rows), /\| Lead PM \| agy 1\.5\.5 \| gemini-4-neon \| — \| confirmed \|/);
   assert.equal(calls.some(c => c.includes('gemini-4-argon-high')), false);
 });
 
@@ -116,6 +117,7 @@ test('grok lists grok-4.6 and serves grok-4.6-build; only that suffix confirms, 
   assert.equal(rows[1].status, 'confirmed');
   assert.equal(rows[1].configuredModel, 'grok-4.6');
   assert.equal(rows[1].confirmedModel, 'grok-4.6-build');
+  assert.equal(rows[1].servedModel, 'grok-4.6-build');
   assert.match(lib.formatSeatTable(rows), /\| Chief Architect \| grok 1\.0\.60 \| grok-4\.6 \| grok-4\.6-build \| confirmed \|/);
   assert.equal(calls.some(c => c[0] === 'agy' && c.includes('--model')), false);
   const unlisted = await lib.confirmSeats([
