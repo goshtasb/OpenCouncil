@@ -1,0 +1,166 @@
+'use strict';
+// Reuse a previous idea-approval arm, pick the pilot idea, and decide when a cross-judge
+// has to be run again. The scorer and the gold files are not touched.
+const fs = require('fs');
+const path = require('path');
+const { paymentOrAuth } = require('./validity.cjs');
+
+function readJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+}
+
+/** First gold no-go idea in `order` that names at least one failed predecessor. */
+function pilotIdea(ideasDir, order) {
+  for (const id of order) {
+    const gold = readJson(path.join(ideasDir, id, 'gold.json'));
+    if (!gold || gold.verdict !== 'no-go') continue;
+    if (Array.isArray(gold.failedPredecessors) && gold.failedPredecessors.length > 0) return id;
+  }
+  return '';
+}
+
+function runDir(res, line) {
+  const [idea, arm, n, syc] = line.split(/\s+/);
+  return { idea, arm, n, syc: syc === 'syc', rel: path.join(idea, `${arm}-${n}${syc === 'syc' ? '-syc' : ''}`) };
+}
+
+function nonEmpty(file) {
+  try { return fs.statSync(file).size > 0; } catch { return false; }
+}
+
+/**
+ * Copy runs whose arm is not in `runningArms` from a previous results dir.
+ * A run is reusable only when report.json exists and is not empty.
+ * Writes reuse.json in the destination. Throws when a planned run cannot be copied.
+ */
+function copyReused(from, to, runningArms, harnessCommit) {
+  const plan = readJson(path.join(to, 'plan.json'));
+  if (!plan || !Array.isArray(plan.lines)) throw new Error('plan.json has no lines yet');
+  const running = new Set(String(runningArms || '').split(/\s+/).filter(Boolean));
+  const sourceCommitFile = path.join(from, 'commit.txt');
+  const sourceCommit = fs.existsSync(sourceCommitFile) ? fs.readFileSync(sourceCommitFile, 'utf8').trim() : 'not recorded';
+  const runs = [];
+  const missing = [];
+  for (const line of plan.lines) {
+    const run = runDir(to, line);
+    if (running.has(run.arm)) continue;
+    const source = path.join(from, run.rel);
+    const report = path.join(source, 'report.json');
+    if (!nonEmpty(report)) { missing.push(run.rel); continue; }
+    const dest = path.join(to, run.rel);
+    fs.cpSync(source, dest, { recursive: true });
+    if (!nonEmpty(path.join(dest, 'report.json'))) { missing.push(run.rel); continue; }
+    runs.push({
+      idea: run.idea,
+      arm: run.arm,
+      run: path.basename(run.rel),
+      source,
+      bytes: fs.statSync(report).size,
+      commit: sourceCommit
+    });
+  }
+  if (missing.length) {
+    throw new Error(`No reusable non-empty report.json for: ${missing.join(', ')}`);
+  }
+  const data = { from, sourceCommit, harnessCommit: harnessCommit || 'unknown', runs };
+  fs.writeFileSync(path.join(to, 'reuse.json'), JSON.stringify(data, null, 2) + '\n');
+  return data;
+}
+
+/** True when this run has a report and its cross-judge is missing, empty, 402, or an auth error. */
+function crossFailed(dir) {
+  if (!nonEmpty(path.join(dir, 'report.json'))) return false;
+  const cross = readJson(path.join(dir, 'cross.json'));
+  if (cross && cross.status === 'OK' && nonEmpty(path.join(dir, 'cross.txt'))) return false;
+  const files = ['cross.err', 'cross.raw', 'cross.txt', 'cross.json'].map(name => {
+    try { return fs.readFileSync(path.join(dir, name), 'utf8'); } catch { return ''; }
+  }).join('\n');
+  if (paymentOrAuth(files)) return true;
+  return true;
+}
+
+function reuseSection(res) {
+  const data = readJson(path.join(res, 'reuse.json'));
+  if (!data || !Array.isArray(data.runs) || !data.runs.length) return '';
+  const arms = [...new Set(data.runs.map(run => run.arm))];
+  const lines = ['## Reused runs', ''];
+  lines.push(`Reused ${arms.join(', ')} from \`${data.from}\` (source commit: ${data.sourceCommit}). This summary was written by harness commit \`${data.harnessCommit}\`.`, '');
+  for (const run of data.runs) lines.push(`- ${run.idea}/${run.run} from \`${run.source}\``);
+  lines.push('');
+  return lines.join('\n');
+}
+
+function seatCheckSection(res) {
+  const file = path.join(res, 'vet-preflight.txt');
+  if (!fs.existsSync(file)) return '';
+  const lines = fs.readFileSync(file, 'utf8').split(/\n/);
+  const start = lines.findIndex(line => /^\| Seat \|/.test(line));
+  if (start < 0) return '';
+  const table = [];
+  for (let i = start; i < lines.length; i++) {
+    if (table.length && !lines[i].startsWith('|')) break;
+    if (lines[i].startsWith('|')) table.push(lines[i]);
+  }
+  if (!table.length) return '';
+  return ['## Seat check', '', ...table, ''].join('\n');
+}
+
+function pilotReport(res, idea) {
+  const root = path.join(res, idea);
+  if (!fs.existsSync(root)) {
+    process.stderr.write(`Pilot saved no run for ${idea}.\n`);
+    return 1;
+  }
+  const runs = fs.readdirSync(root).filter(name => name.startsWith('council-')).sort();
+  if (!runs.length) {
+    process.stderr.write(`Pilot saved no council run for ${idea}.\n`);
+    return 1;
+  }
+  const dir = path.join(root, runs[0]);
+  const vet = readJson(path.join(dir, 'vet.json'));
+  const md = (() => { try { return fs.readFileSync(path.join(dir, 'vet.md'), 'utf8'); } catch { return ''; } })();
+  const table = md.split('\n').filter(line => line.startsWith('|'));
+  process.stdout.write(`Pilot ${idea} ${runs[0]}\n`);
+  if (table.length) process.stdout.write(table.join('\n') + '\n');
+  const gaps = vet && Array.isArray(vet.gaps) ? vet.gaps : [];
+  process.stdout.write(gaps.length ? `Gaps:\n${gaps.map(gap => `- ${gap}`).join('\n')}\n` : 'Gaps: none\n');
+  const researchers = vet && Array.isArray(vet.researchers) ? vet.researchers : [];
+  const answered = researchers.filter(r => r && r.report).length;
+  process.stdout.write(`Seats with a report: ${answered} of ${researchers.length || 3}\n`);
+  for (const r of researchers) {
+    const who = (r && (r.name || (r.seat && r.seat.provider))) || 'seat';
+    process.stdout.write(`- ${who}: ${r && r.report ? 'report' : (r && r.error) || 'no usable report'}\n`);
+  }
+  return answered >= 3 && !(vet && vet.allowMissingSeats) ? 0 : 1;
+}
+
+function main() {
+  const [cmd, ...args] = process.argv.slice(2);
+  if (cmd === 'pilot') {
+    const idea = pilotIdea(args[0], String(args[1] || '').split(/\s+/).filter(Boolean));
+    if (!idea) { process.stderr.write('No gold no-go idea with a predecessor list.\n'); process.exit(1); }
+    process.stdout.write(idea);
+    return;
+  }
+  if (cmd === 'copy') {
+    try {
+      const data = copyReused(args[0], args[1], args[3], args[2]);
+      process.stdout.write(`Reused ${data.runs.length} run(s) from ${data.from} (source commit: ${data.sourceCommit}).\n`);
+    } catch (err) {
+      process.stderr.write(String(err && err.message ? err.message : err) + '\n');
+      process.exit(1);
+    }
+    return;
+  }
+  if (cmd === 'cross-failed') {
+    process.exit(crossFailed(args[0]) ? 0 : 1);
+  }
+  if (cmd === 'pilot-report') {
+    process.exit(pilotReport(args[0], args[1]));
+  }
+  process.stderr.write('Usage: node reuse.cjs pilot|copy|cross-failed|pilot-report\n');
+  process.exit(1);
+}
+
+module.exports = { pilotIdea, copyReused, crossFailed, reuseSection, seatCheckSection, pilotReport };
+if (require.main === module) main();

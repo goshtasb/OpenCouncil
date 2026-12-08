@@ -196,8 +196,9 @@ test('council review outside a git repo, or with no AI CLI on PATH, is one clean
   const b = spawnSync(process.execPath, [bin, 'review'], { cwd: repo, env, encoding: 'utf8' });
   assert.equal(b.status, 1);
   assert.match(b.stderr, /No AI CLI is ready to hold a seat/, `stderr was: ${b.stderr}`);
-  assert.match(b.stdout, /✗ Claude\s+not installed/, 'the setup check names each missing CLI');
-  assert.match(b.stdout, /fix: curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash  then  claude auth login/);
+  assert.match(b.stdout, /\| Seat \| CLI version \| Configured model \| Confirmed model \| Status \|/);
+  assert.match(b.stdout, /not installed/);
+  assert.match(b.stdout, /claude\.ai\/install\.sh/);
   assert.doesNotMatch(b.stderr, /\n\s+at /);
   assert.ok(!fs.existsSync(path.join(repo, '.council')));
 });

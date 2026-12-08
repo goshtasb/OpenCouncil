@@ -7,14 +7,14 @@ import { PipelineManager } from '../engine/pipeline.js';
 import { SessionManager } from '../engine/session.js';
 import { resolveGates, DEFAULT_GATE_TIMEOUT_SECONDS } from '../engine/gates.js';
 import { OfficeServer } from '../office/server.js';
-import { getAdapter } from '../adapters/registry.js';
 import { projectStateDir } from '../utils/paths.js';
 import { logger } from '../utils/logger.js';
 import { CliContext, action, copyDir } from './shared.js';
 import { FULL_SEATS, PROVIDER_CLIS, PROVIDER_FIXES, ProviderId, SOLO_SEATS, SeatsPlan, describePlan, detectProviders, planSeats, renderConfig } from '../setup.js';
-import { describeAuth } from '../utils/auth.js';
 import { findConfigFile } from '../config.js';
 import { formatChecks, lineupLines, preflight, readyProviders } from '../review/preflight.js';
+import { confirmSeats, formatConfirmFailure, formatSeatTable, seatSpecsForRepo } from '../seats/confirm.js';
+import { providerLabel } from '../engine/seats.js';
 
 export type DoctorFix = { kind: 'install' | 'login' | 'model' | 'quota' | 'unknown'; command: string | null };
 
@@ -79,79 +79,34 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
 
   program
     .command('doctor')
-    .description('Check which AI CLIs are installed and signed in, and print the command that fixes each one that is not. In a project with .council/config.yml it checks the configured seats; elsewhere it checks every seat CLI and shows who a review would seat')
-    .option('--no-live', 'Only check that the CLIs are installed (no model calls)')
+    .description('Confirm each seat\'s CLI version and exact model, print the seat table, and stop. No review, vet, polish or build is started. In a project it checks the configured seats; elsewhere it checks the seats a review would use')
+    .option('--no-live', 'Only check that the CLIs are installed (no model calls). This does not confirm models, and a council command will not start on it')
     .action(action(async (options: { live: boolean }) => {
-      if (!findConfigFile(ctx.repoRoot)) {
-        logger.info(options.live ? 'Setup check: asking each AI CLI for a one-word reply...' : 'Setup check (installed only, no model calls):');
-        const checks = await preflight({ ping: options.live });
+      if (!options.live) {
+        logger.info('Installed only. Models were not confirmed. A council command will not start until `council doctor` confirms each seat.');
+        const checks = await preflight({ ping: false });
         formatChecks(checks).forEach(line => console.log(line));
-        const ready = readyProviders(checks);
-        if (!ready.length) {
-          logger.error('No AI CLI is ready, so a review cannot run yet. Fix Claude Code first (above); it can hold every seat on its own.');
-          process.exitCode = 1;
-          return;
-        }
-        const plan = planSeats(new Set(ready));
-        lineupLines(plan, checks, false).forEach((line, i) => (i === 0 ? logger.success(`A review here would seat ${line}`) : logger.warn(line)));
-        logger.info('Next: npx open-council-cli review');
+        if (!readyProviders(checks).length) process.exitCode = 1;
         return;
       }
-      const failed: Array<{ seat: string; provider: string; fix: DoctorFix }> = [];
-      let claudeInstalled = false;
-      for (const [seat, seatConfig] of Object.entries(ctx.config.seats)) {
-        const label = `${seat} (${seatConfig.provider}${seatConfig.model ? `, model ${seatConfig.model}` : ''})`;
-        try {
-          const adapter = getAdapter(seatConfig.provider);
-          if (!(await adapter.isAvailable())) {
-            const cli = PROVIDER_CLIS[seatConfig.provider as ProviderId] || seatConfig.provider;
-            throw Object.assign(new Error(`'${cli}' CLI not found on PATH`), { notInstalled: true });
-          }
-          if (seatConfig.provider === 'claude-code') claudeInstalled = true;
-          if (options.live) {
-            const reply = await adapter.runPrompt('Reply with the single word: PONG', {
-              cwd: ctx.repoRoot,
-              model: seatConfig.model,
-              timeoutSeconds: 180
-            });
-            if (!/pong/i.test(reply)) throw new Error(`unexpected reply: ${reply.trim().slice(0, 200)}`);
-          }
-          const auth = describeAuth(seatConfig.provider);
-          logger.success(`${label}: OK, on ${auth.label}`);
-          if (auth.warning) logger.warn(auth.warning);
-          if (seat === 'chief_architect' && adapter.canDisableTools === false) {
-            logger.warn(`${label}: this provider cannot be run without tools, so the Chief Architect would have repository access. The arbiter is meant to rule only on the text it is given — prefer claude-code, grok-cli or ollama for this seat.`);
-          }
-          if (seatConfig.provider === 'ollama') {
-            logger.warn(`${label}: the Ollama adapter is experimental and has not completed a live council (issue #2).`);
-          }
-        } catch (err: any) {
-          const fix = doctorFix(seatConfig.provider, err);
-          failed.push({ seat, provider: seatConfig.provider, fix });
-          const detail = [err.shortMessage || err.message, err.stderr, err.stdout].filter(Boolean).join('\n').trim();
-          logger.error(`${label}: ${detail.slice(0, 600)}`);
-          if (fix.command) console.log(`    fix (${fix.kind}): ${fix.command}`);
-          else console.log(`    fix: run the '${PROVIDER_CLIS[seatConfig.provider as ProviderId] || seatConfig.provider}' CLI by hand with the same model and read its error; then edit seats.${seat} in .council/config.yml`);
+      const specs = await seatSpecsForRepo(ctx.repoRoot);
+      const rows = await confirmSeats(specs);
+      console.log(formatSeatTable(rows));
+      if (!findConfigFile(ctx.repoRoot)) {
+        const installed = new Set(rows.filter(row => row.status === 'confirmed').map(row => row.provider));
+        const plan = planSeats(installed.size ? installed : await detectProviders());
+        lineupLines(plan, undefined, false).forEach((line, i) => (i === 0 ? logger.success(`A review here would seat ${line}`) : logger.warn(line)));
+        for (const id of ['claude-code', 'antigravity', 'grok-cli'] as ProviderId[]) {
+          if (rows.some(row => row.provider === id)) continue;
+          console.log(`  ${providerLabel(id)} is not seated. Fix: ${PROVIDER_FIXES[id].install}  then  ${PROVIDER_FIXES[id].login}`);
         }
       }
-      if (failed.length === 0) {
-        logger.success(options.live
-          ? 'Every seat answers. Next: council backlog add "<task>" then council open <slug> --item 001'
-          : 'Every seat CLI is installed (no live check). Run `council doctor` for a live reply from each seat.');
+      if (rows.some(row => row.status !== 'confirmed')) {
+        logger.error(formatConfirmFailure(rows));
+        process.exitCode = 1;
         return;
       }
-      logger.warn(`${failed.length} seat(s) need attention; the fix for each is printed above.`);
-      if (!claudeInstalled) {
-        try {
-          claudeInstalled = await getAdapter('claude-code').isAvailable();
-        } catch {
-          claudeInstalled = false;
-        }
-      }
-      if (claudeInstalled && failed.every(f => f.provider !== 'claude-code')) {
-        console.log('    shortcut: council init --solo --force   (every seat on Claude Code; no other CLI needed)');
-      }
-      process.exitCode = 1;
+      logger.success('Every seated model was confirmed. Nothing else was run.');
     }));
 
   const backlog = program.command('backlog').description('Manage the agile council backlog (WIP limit from config)');

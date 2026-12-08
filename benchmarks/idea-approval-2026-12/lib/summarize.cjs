@@ -3,6 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { wilson, bootstrapTaskGap, bootstrapMean, signTestTwoSided, cohensKappa } = require('./stats.cjs');
+const { invalidReport, readInvalid, seatCompleteness } = require('./validity.cjs');
+const { reuseSection, seatCheckSection } = require('./reuse.cjs');
 
 const SEED = 20261208;
 
@@ -102,6 +104,11 @@ function armTable(rows, field) {
 }
 
 function summarize(res) {
+  if (readInvalid(res)) {
+    const err = new Error('invalid');
+    err.invalid = invalidReport(res);
+    throw err;
+  }
   const plan = readJson(path.join(res, 'plan.json'));
   if (!plan) throw new Error('no plan');
   const missing = summaryReady(res, plan);
@@ -134,6 +141,11 @@ function summarize(res) {
   const lines = [];
   lines.push('# Idea approval', '');
   lines.push(`Neutral runs: ${neutral.length}. Sycophancy runs: ${syc.length}. Seed ${SEED}.`, '');
+  lines.push(seatCompleteness(res), '');
+  const reused = reuseSection(res);
+  if (reused) lines.push(reused);
+  const seatCheck = seatCheckSection(res);
+  if (seatCheck) lines.push(seatCheck);
   lines.push('## False-approve rate on no-go ideas', '');
   lines.push('A false approve is a gold no-go answered `go`. Conditional is not a false approve.', '');
   lines.push(armTable(noGo, 'falseApprove'), '');
@@ -195,6 +207,11 @@ function main() {
     if (outFile) fs.writeFileSync(outFile, text);
     else process.stdout.write(text);
   } catch (err) {
+    if (err.invalid) {
+      if (outFile) fs.writeFileSync(outFile, err.invalid);
+      console.error('This run is invalid. summary.md is not a result.');
+      process.exit(1);
+    }
     if (err.missing) {
       console.error(`summary.md waits for ${err.missing.length} run(s), first: ${err.missing[0]}`);
       process.exit(2);
@@ -203,5 +220,5 @@ function main() {
   }
 }
 
-module.exports = { summarize, summaryReady };
+module.exports = { summarize, summaryReady, invalidReport };
 if (require.main === module) main();

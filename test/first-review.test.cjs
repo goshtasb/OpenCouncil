@@ -349,8 +349,15 @@ function fakeClaudeOnPath() {
   const script = `#!${process.execPath}
 const args = process.argv.slice(2);
 if (args.includes('--version')) { console.log('9.9.9 (Claude Code)'); process.exit(0); }
-const model = args[args.indexOf('--model') + 1];
-require('fs').appendFileSync(${JSON.stringify(path.join(dir, 'calls.log'))}, model + '\\n');
+if (args[0] === 'models') { console.log('opus\\nsonnet\\nhaiku'); process.exit(0); }
+const modelIdx = args.indexOf('--model');
+const model = modelIdx === -1 ? '' : args[modelIdx + 1];
+if (model) require('fs').appendFileSync(${JSON.stringify(path.join(dir, 'calls.log'))}, model + '\\n');
+const formatIdx = args.indexOf('--output-format');
+if (formatIdx !== -1 && args[formatIdx + 1] === 'json') {
+  console.log(JSON.stringify({ result: 'PONG', model: model || 'opus' }));
+  process.exit(0);
+}
 let input = '';
 process.stdin.on('data', d => input += d).on('end', () => {
   if (/PONG/.test(input)) return console.log('PONG');
@@ -371,11 +378,12 @@ process.stdin.on('data', d => input += d).on('end', () => {
 test('council doctor with no project config checks every seat CLI and says who a review would seat', () => {
   const { env } = fakeClaudeOnPath();
   const r = spawnSync(process.execPath, [bin, 'doctor'], { cwd: makeRepo(), env, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /✓ Claude\s+ready/);
-  assert.match(r.stdout, /✗ Gemini \(agy\)\s+not installed[^\n]*\n\s+fix: curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash/);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /\| Seat \| CLI version \| Configured model \| Confirmed model \| Status \|/);
+  assert.match(r.stdout, /opus/);
+  assert.match(r.stdout, /confirmed/);
   assert.match(r.stdout, /A review here would seat Claude only \(single vendor\): Lead PM sonnet, Chief Engineer opus, Chief Architect sonnet\./);
-  assert.match(r.stdout, /For a cross-vendor council, fix Gemini \(agy\) and Grok above\./);
+  assert.match(r.stdout, /antigravity\.google\/cli\/install\.sh/);
 });
 
 test('npx open-council-cli review with only Claude signed in: a labelled single-vendor review, one call per seat', () => {
@@ -389,7 +397,7 @@ test('npx open-council-cli review with only Claude signed in: a labelled single-
   assert.match(r.stdout, /Quick review: one round, one call per seat\./);
   assert.match(r.stdout, /CHANGES REQUESTED after 1 round \([^)]*all on one vendor\): 1 objection stands/);
   assert.match(r.stdout, /I had three Claude seats \(sonnet and opus\) review my change/);
-  assert.deepEqual(fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').trim().split('\n'), ['haiku', 'sonnet', 'opus', 'sonnet'], 'the check, then one call per seat');
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').trim().split('\n'), ['sonnet', 'opus', 'sonnet', 'opus', 'sonnet'], 'the model check, then one call per seat');
   const md = fs.readFileSync(path.join(out, 'review.md'), 'utf8');
   assert.match(md, /^Seats: Claude only \(single vendor\)/m);
   assert.doesNotMatch(md, /Gemini|Grok/);
@@ -487,5 +495,6 @@ test('review --no-check still stops up front when the config names only AIs that
   fs.writeFileSync(path.join(repo, 'retry.js'), 'x\n');
   const r = spawnSync(process.execPath, [bin, 'review', '--no-check', '--no-open'], { cwd: repo, env, encoding: 'utf8' });
   assert.notEqual(r.status, 0);
-  assert.match(r.stdout + r.stderr, /None of the AIs \.council\/config\.yml names \(Gemini \(agy\) and Grok\) is ready/);
+  assert.match(r.stdout + r.stderr, /Model check failed/);
+  assert.match(r.stdout + r.stderr, /not installed/);
 });

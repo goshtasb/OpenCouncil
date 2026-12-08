@@ -5,6 +5,7 @@ import { getAdapter } from '../adapters/registry.js';
 import { DEFAULT_MODELS, ProviderId } from '../setup.js';
 import { logger } from '../utils/logger.js';
 import { DEFAULT_POLISH_CRITICS, DEFAULT_POLISH_MERGER, PolishSeat, plannedCalls, runPolish, seatName } from '../polish/polish.js';
+import { confirmedSeats, confirmSeats, formatConfirmFailure, formatSeatTable } from '../seats/confirm.js';
 import { action, readStdin } from './shared.js';
 
 /** "claude-code", "grok-cli=grok-4.6" -> a seat; a bare provider gets its default model. */
@@ -27,23 +28,28 @@ export function registerPolishCommands(program: Command): void {
     .option('--rebuttal', 'Then give each critic one reply to the merged version (one more call per critic)')
     .option('--critics <list>', `Comma-separated critics, each provider[=model] (default ${DEFAULT_POLISH_CRITICS.map(s => s.provider).join(',')})`)
     .option('--merger <seat>', `Who merges, provider[=model] (default ${DEFAULT_POLISH_MERGER.provider}=${DEFAULT_POLISH_MERGER.model})`)
+    .option('--allow-missing-seats', 'Polish anyway when a critic fails the model check or gives no critique. The merger still has to pass the model check. Off by default.')
     .option('-o, --out <dir>', 'Write polish.md and polish.json here (default ~/.council/polish/<id>/)')
-    .action(action(async (words: string[], options: { file?: string; rebuttal?: boolean; critics?: string; merger?: string; out?: string }) => {
+    .action(action(async (words: string[], options: { file?: string; rebuttal?: boolean; critics?: string; merger?: string; out?: string; allowMissingSeats?: boolean }) => {
       let idea = words.join(' ').trim();
       if (!idea && options.file) idea = fs.readFileSync(options.file, 'utf8');
       if (!idea) idea = await readStdin();
       const wanted = options.critics ? parseSeats(options.critics) : DEFAULT_POLISH_CRITICS;
       const merger = options.merger ? parseSeat(options.merger) : DEFAULT_POLISH_MERGER;
-      // Only a version check, no model call: a critic whose CLI is missing is dropped before anything runs.
-      const critics: PolishSeat[] = [];
-      for (const seat of wanted) {
-        if (await getAdapter(seat.provider).isAvailable()) critics.push(seat);
-        else logger.warn(`${seatName(seat)} is not installed, so it sits this one out.`);
-      }
-      if (!critics.length) throw new Error('None of the critics\' CLIs is installed. `council doctor` says how to install and sign in to each.');
-      if (!(await getAdapter(merger.provider).isAvailable())) throw new Error(`${seatName(merger)} merges the critiques, and its CLI is not installed.`);
+      const specs = [...wanted.map(seat => ({ name: seatName(seat), provider: seat.provider, model: seat.model || '' })), { name: seatName(merger), provider: merger.provider, model: merger.model || '' }];
+      const checks = await confirmSeats(specs);
+      const table = formatSeatTable(checks);
+      console.log(table);
+      const failed = checks.filter(row => row.status !== 'confirmed');
+      const mergerFailed = checks.some(row => row.status !== 'confirmed' && row.provider === merger.provider && row.configuredModel === (merger.model || ''));
+      if (failed.length && (!options.allowMissingSeats || mergerFailed)) throw new Error(formatConfirmFailure(checks));
+      const critics = confirmedSeats(wanted, checks);
+      if (!critics.length) throw new Error(formatConfirmFailure(checks));
       logger.info(`Critics: ${critics.map(seatName).join(', ')}. Merger: ${seatName(merger)}. ${plannedCalls(critics.length, !!options.rebuttal)} model calls on your own CLIs' plans.`);
-      const result = await runPolish(idea, { critics, merger, rebuttal: !!options.rebuttal, outDir: options.out, onProgress: line => logger.info(line) });
+      const result = await runPolish(idea, {
+        critics, merger, rebuttal: !!options.rebuttal, outDir: options.out, seatTable: table,
+        onProgress: line => logger.info(line)
+      });
       console.log('');
       console.log(chalk.bold(`Done in ${result.seconds} s, ${result.calls} calls.`));
       result.gaps.forEach(g => logger.warn(g));

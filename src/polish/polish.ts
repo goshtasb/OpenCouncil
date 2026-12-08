@@ -80,6 +80,8 @@ export interface PolishOptions {
   /** For tests: the shuffle that letters the critics. */
   random?: () => number;
   onProgress?: (line: string) => void;
+  /** Markdown seat table from the model check. Written into polish.md and polish.json. */
+  seatTable?: string;
 }
 
 function errorText(err: any): string {
@@ -140,7 +142,7 @@ export async function runPolish(idea: string, options: PolishOptions = {}): Prom
     try {
       merged = (await run(merger, synthesisPrompt(text, labeled))).trim();
     } catch (err) {
-      const partial = writeReport(dir, { id, idea: text, critics: results, merger, merged: '', sections: {}, calls, seconds: secondsSince(started), gaps: [...gaps, `${seatName(merger)} could not merge: ${errorText(err)}`], rebuttal: false });
+      const partial = writeReport(dir, { id, idea: text, critics: results, merger, merged: '', sections: {}, calls, seconds: secondsSince(started), gaps: [...gaps, `${seatName(merger)} could not merge: ${errorText(err)}`], rebuttal: false, seatTable: options.seatTable || '' });
       throw new Error(`${seatName(merger)} could not merge the critiques: ${errorText(err)}. The critiques are in ${partial}.`);
     }
     const sections = parseSections(merged, SYNTHESIS_SECTIONS);
@@ -157,7 +159,7 @@ export async function runPolish(idea: string, options: PolishOptions = {}): Prom
     }
 
     const seconds = secondsSince(started);
-    const mdPath = writeReport(dir, { id, idea: text, critics: results, merger, merged, sections, calls, seconds, gaps, rebuttal: !!options.rebuttal });
+    const mdPath = writeReport(dir, { id, idea: text, critics: results, merger, merged, sections, calls, seconds, gaps, rebuttal: !!options.rebuttal, seatTable: options.seatTable || '' });
     return { id, dir, mdPath, critics: results, merger, merged, sections, calls, seconds, gaps };
   } finally {
     try { fs.rmSync(cwd, { recursive: true, force: true }); } catch { /* ignore */ }
@@ -171,6 +173,7 @@ function secondsSince(t: number): number {
 interface ReportInput {
   id: string; idea: string; critics: CriticResult[]; merger: PolishSeat; merged: string;
   sections: Record<string, string>; calls: number; seconds: number; gaps: string[]; rebuttal: boolean;
+  seatTable: string;
 }
 
 /** Writes polish.md and polish.json into `dir` and returns the Markdown path. */
@@ -181,6 +184,7 @@ export function writeReport(dir: string, r: ReportInput): string {
   fs.writeFileSync(mdPath, md, 'utf8');
   fs.writeFileSync(path.join(dir, 'polish.json'), JSON.stringify({
     id: r.id, idea: r.idea, merger: r.merger, calls: r.calls, seconds: r.seconds, gaps: r.gaps,
+    seatTable: r.seatTable,
     critics: r.critics.map(c => ({ ...c, sections: c.text ? parseSections(c.text, CRITIQUE_SECTIONS) : undefined })),
     merged: r.merged
   }, null, 2), 'utf8');
@@ -189,6 +193,7 @@ export function writeReport(dir: string, r: ReportInput): string {
 
 export function renderPolishMarkdown(r: ReportInput): string {
   const out: string[] = ['# Polished idea', ''];
+  if (r.seatTable) out.push('## Seat check', '', r.seatTable, '');
   const shown = r.critics.filter(c => c.label).sort((a, b) => a.label.localeCompare(b.label));
   out.push(`${shown.length} critic${shown.length === 1 ? '' : 's'} worked blind, ${seatName(r.merger)} merged, ${r.calls} model call${r.calls === 1 ? '' : 's'}, ${r.seconds} s.`, '');
   if (r.gaps.length) out.push('**Gaps:**', ...r.gaps.map(g => `- ${g}`), '');

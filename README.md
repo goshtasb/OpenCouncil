@@ -53,7 +53,7 @@ That is 4 calls on your own CLI subscriptions: three research calls and one merg
 
 ### Seats
 
-Claude (Claude Code), Gemini (Antigravity's `agy`) and Grok each research the idea. The product rule is that all three take part. A seat whose CLI is not installed is named under **Gaps** and the run continues with the others. The merger's CLI has to be installed. The default merger is Claude.
+Claude (Claude Code), Gemini (Antigravity's `agy`, model `gemini-4-neon`) and Grok each research the idea. The product rule is that all three take part, and that a command does not start until each seat's exact model is confirmed. `council doctor` does only that check. It resolves the configured model, checks that the CLI lists that id (`agy models` or `grok models`; `claude models` only when it prints model ids), and sends a one-word probe. A listing that is a sentence is ignored, and the probe identifies the model. The probe has to succeed, and the model the provider served has to be the configured id (a Claude alias such as `opus` may resolve to the concrete id the CLI reports). A missing CLI, a model that is not offered, a served id that differs, or a 402 stops the command and names the seat. The same check runs before `council vet`, `council polish`, `council review` and `council build`. There is no silent switch to another model. `--allow-missing-seats` can drop a seat from `council vet` or `council polish` after that check, and `vet.md` says so. It does not let an unconfirmed seat run. The default merger is Claude.
 
 **Planned.** The verdict is one seat's merge today, so a run started on this build matches the pre-registered idea-approval benchmark. It will become a majority vote of all three seats. Claude, Gemini and Grok will still all take part.
 
@@ -71,7 +71,7 @@ cd OpenCouncil && npm ci && npm run build
 npm install -g .      # optional: puts `council` on your PATH, pointing at this clone
 ```
 
-`council doctor --no-live` shows which of the three are installed, with the install command for each one that isn't, without calling any model.
+`council doctor` confirms each seat's CLI version and exact model and prints the seat table. `council doctor --no-live` only checks that the CLIs are installed, and a command will not start on that.
 
 ### Run it
 
@@ -90,7 +90,9 @@ Without `npm install -g .`, use `node bin/council.js vet …` from the clone.
 | `-f, --file <path>` | Read the idea from a file (or pipe it on stdin). Up to 20,000 characters |
 | `--researchers <list>` | Who researches, each `provider[=model]`. Default `claude-code,antigravity,grok-cli` |
 | `--merger <seat>` | Who merges the three reports, `provider[=model]`. Default Claude (`claude-code=opus`) |
-| `-o, --out <dir>` | Write `vet.md` and `vet.json` here instead of `~/.council/vet/<id>/` |
+| `--preflight` | Confirm each seat's CLI version and exact model, print the seat table, then stop. No idea is researched |
+| `--allow-missing-seats` | Continue when a seat fails the model check or gives no usable report. `vet.md` says so. A seat that runs still has to pass the model check. Off by default |
+| `-o, --out <dir>` | Write `vet.md`, each research brief, and `vet.json` here instead of `~/.council/vet/<id>/` |
 
 ## ✨ Polish an idea
 
@@ -217,17 +219,17 @@ npx open-council-cli doctor                                          # just chec
 | **Your Claude plan** | You, on your own machine or your own repo | Run `claude` once and sign in (Pro, Max, Team or Enterprise) | Your plan's usage, like any other Claude Code session |
 | **Your own API key** | Teams and companies | `export ANTHROPIC_API_KEY=...` (Bedrock and Vertex work too, through Claude Code's own settings) | Billed to your key: less than a two-round debate, which is roughly $1 to $2.50 for a normal pull request. That is an estimate from one measured run, a four-round review of a large diff that cost about $3.65 |
 
-Before anything runs, the review checks every AI CLI it knows (Claude Code, Gemini through Antigravity's `agy`, Grok) with a one-word prompt in an empty folder, no tools and no repository files. Each line says ready, not installed, not signed in, or out of quota, with the exact command that fixes it:
+Before anything runs, the review confirms the exact model of every seat it will call and prints a table: seat, CLI version, configured model, confirmed model, status. A seat whose model cannot be confirmed stops the review. It does not drop that seat or substitute another model. The same table is written at the top of `review.md`.
 
 ```
-  ✓ Claude        ready: answered on your Claude login  (2.1 s)
-  ✗ Gemini (agy)  not installed: `agy` is not on PATH
-      fix: curl -fsSL https://antigravity.google/cli/install.sh | bash  then  agy   (sign in through the browser prompt)
-  ✓ Grok          ready: answered on your Grok login  (3.4 s)
-Seats: Claude and Grok: Lead PM Claude (sonnet), Chief Engineer Claude (opus), Chief Architect Grok (grok-4.6).
+| Seat | CLI version | Configured model | Confirmed model | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Lead PM | agy 1.5.5 | gemini-4-neon | gemini-4-neon | confirmed |
+| Chief Engineer | 2.1.0 (Claude Code) | opus | claude-opus-4-5 | confirmed |
+| Chief Architect | grok 0.2.9 | grok-4.6 | grok-4.6 | confirmed |
 ```
 
-The review then runs with whatever is ready. With Claude alone, the seats run on Claude's sonnet and opus models, and the review says plainly that it is a single-vendor review. It never claims vendors that did not answer: the line-up in `review.md` and `review.html` lists who actually held each seat. `--no-check` skips the check. The review also prints which login each seat uses. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key, not your plan, and the review says so. Open Council never reads, stores or sends a credential; each AI CLI signs in by itself.
+With no `.council/config.yml`, the seats are the ones the installed CLIs can hold. With Claude alone, those seats run on Claude's sonnet and opus models, and the review says plainly that it is a single-vendor review. A config that names Gemini or Grok does not start until those models confirm. The line-up in `review.md` and `review.html` lists who actually held each seat. `--no-check` does not skip the model check. The review also prints which login each seat uses. If `ANTHROPIC_API_KEY` is set, Claude Code bills that key, not your plan, and the review says so. Open Council never reads, stores or sends a credential; each AI CLI signs in by itself.
 
 **What happens:**
 
@@ -559,7 +561,7 @@ A document reaches you only when all three have signed off **the byte-identical 
 seats:
   lead_pm:
     provider: "antigravity"
-    model: "gemini-4-argon-high"
+    model: "gemini-4-neon"
   chief_engineer:
     provider: "claude-code"
     model: "opus"

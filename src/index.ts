@@ -46,3 +46,9 @@ export {
   type VetSeat, DEFAULT_VET_RESEARCHERS, DEFAULT_VET_MERGER, VET_TIMEOUT_SECONDS,
   type ResearcherResult, type VetResult, type VetOptions, runVet
 } from './vet/vet.js';
+export { preflightVet, formatPreflightFailures, type VetPreflightFailure } from './vet/preflight.js';
+export {
+  confirmSeats, formatSeatTable, formatConfirmFailure, confirmedSeats, seatSpecsForRepo,
+  parseModelList, parseServedModel, judgeIdentity, MODEL_PROBE_PROMPT,
+  type SeatSpec, type SeatRow
+} from './seats/confirm.js';
