@@ -16,7 +16,7 @@ import { DEFAULT_MODELS, detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIX
 import { CouncilConfig } from '../types.js';
 import { logger } from '../utils/logger.js';
 import { SeatName } from '../utils/prompts.js';
-import { defaultMarker, expandListedToken, isAntigravityGeminiId, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
+import { acceptAntigravityMarker, antigravityMarkerIds, defaultMarker, expandListedToken, expandListingForMarkers, isAntigravityGeminiId, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
 
 export const MODEL_PROBE_PROMPT = 'Reply with the single word: PONG';
 
@@ -420,18 +420,27 @@ async function resolveRequest(seat: SeatSpec, facts: ProviderFacts, probes: Map<
       resolution = { ok: true, id: mapped, reason: '' };
     } else if (probe.failure && /402|quota|sign-in|login/i.test(probe.failure)) {
       return { model: '', display: 'latest', reason: probe.failure };
+    } else if (seat.provider === 'antigravity' && probe.served && /^gemini-\d/i.test(probe.served) && !isAntigravityGeminiId(probe.served)) {
+      return { model: '', display: 'latest', reason: `latest for antigravity: the CLI served "${probe.served}" as its default, and that id has no listed -high. Pin a model id.` };
     } else if (!resolution.ambiguous) {
       resolution = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true });
     } else {
       const help = await exec(facts.cli, ['--help'], { cwd, timeoutMs: quickMs });
-      const allowed = seat.provider === 'antigravity' ? (facts.offered || []).filter(isAntigravityGeminiId) : (facts.offered || []);
-      const marked = defaultMarker(`${help.stdout}\n${help.stderr}`, allowed);
-      if (marked.id && !marked.conflict.length) resolution = { ok: true, id: marked.id, reason: '' };
-      else {
+      const helpText = `${help.stdout}\n${help.stderr}`;
+      const offered = facts.offered || [];
+      const allowed = seat.provider === 'antigravity' ? antigravityMarkerIds(offered) : offered;
+      const marked = defaultMarker(seat.provider === 'antigravity' ? expandListingForMarkers(helpText) : helpText, allowed);
+      if (marked.conflict.length) {
+        resolution = { ok: false, id: '', reason: `latest is ambiguous for ${seat.provider}: the CLI marks more than one default (${marked.conflict.join(', ')}). Pin a model id.` };
+      } else if (marked.id && seat.provider === 'antigravity') {
+        resolution = acceptAntigravityMarker(marked.id, offered.filter(isAntigravityGeminiId));
+      } else if (marked.id) {
+        resolution = { ok: true, id: marked.id, reason: '' };
+      } else {
         let versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true });
         if (!versioned.ok && seat.provider === 'antigravity') {
           const log = await exec(facts.cli, ['changelog'], { cwd, timeoutMs: quickMs });
-          const changelog = log.exitCode === 0 ? `${log.stdout}\n${log.stderr}` : '';
+          const changelog = log.exitCode === 0 ? log.stdout : '';
           versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true, changelog });
         }
         if (versioned.ok) resolution = versioned;

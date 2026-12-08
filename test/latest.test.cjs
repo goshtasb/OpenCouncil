@@ -154,12 +154,12 @@ const AGY_MODELS = [
   'gemini-pro-orchestrator-neon, gemini-pro-orchestrator, gemini-pro-orchestrator-argon',
   'claude-opus-5-5-low/medium/high, claude-sonnet-5-5-low/medium/high'
 ].join('\n');
-// `agy changelog` is newest-first. Neon is added before Hydrogen, and Hydrogen before Carbon.
+// Newest-first, as `agy changelog` reads on the Mac. A line counts only when the family name is the last word.
 const AGY_CHANGELOG = [
-  'Added Gemini 4 Neon to the picker.',
+  'Added Gemini 4 Neon',
   'Added Gemini 4 Neon image sizes.',
-  'Added Gemini 4 Hydrogen.',
-  'Added Gemini 4 Carbon.'
+  'Added Gemini 4 Hydrogen',
+  'Added Gemini 4 Carbon'
 ].join('\n');
 
 test('antigravity latest ignores orchestrator and Claude ids, and the changelog names Neon', async () => {
@@ -195,6 +195,52 @@ test('antigravity latest ignores orchestrator and Claude ids, and the changelog 
   assert.equal(failed[0].status, 'failed');
   assert.match(failed[0].reason, /Pin a model id/);
   assert.doesNotMatch(failed[0].reason, /claude/);
+});
+
+test('a marked bare Gemini family is not replaced by another family', () => {
+  const marked = lib.resolveLatest('antigravity', 'gemini-4-neon (default)\ngemini-4-carbon-high\n');
+  assert.notEqual(marked.id, 'gemini-4-carbon-high');
+  assert.equal(marked.ok, false);
+  assert.match(marked.reason, /Pin a model id/);
+  assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon (default)\ngemini-4-neon-high\ngemini-4-carbon-high\n').id, 'gemini-4-neon-high');
+  const claude = lib.resolveLatest('antigravity', 'claude-opus-5-5-high (default)\ngemini-4-neon-high\ngemini-4-carbon-high\n');
+  assert.equal(claude.ok, false);
+  assert.match(claude.reason, /claude-opus-5-5-high/);
+  assert.equal(lib.mapServedToListed('antigravity', 'gemini-4-neon', ['gemini-4-neon-high', 'gemini-4-carbon-high']), 'gemini-4-neon-high');
+  assert.equal(lib.mapServedToListed('antigravity', 'gemini-4-neon', ['gemini-4-carbon-high']), null);
+});
+
+test('a default marker on a slash line picks that family\'s -high', () => {
+  assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon-high/xhigh/medium/low (default)\ngemini-4-carbon-high\n').id, 'gemini-4-neon-high');
+});
+
+test('a help marker names the family through confirmSeats', async () => {
+  const agy = execOf({
+    'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
+    'agy models': { stdout: 'gemini-4-neon-high\ngemini-4-carbon-high\n', stderr: '', exitCode: 0 },
+    'agy --help': { stdout: 'default model is gemini-4-neon\n', stderr: '', exitCode: 0 },
+    'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Lead PM', provider: 'antigravity', model: 'latest' }], { exec: agy.exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'confirmed');
+  assert.equal(rows[0].resolvedModel, 'gemini-4-neon-high');
+});
+
+test('a changelog feature line does not choose a family', async () => {
+  const featureFirst = 'Added Gemini 4 Carbon image sizes.\nAdded Gemini 4 Hydrogen\n';
+  assert.equal(lib.resolveLatest('antigravity', AGY_MODELS, { changelog: featureFirst }).id, 'gemini-4-hydrogen-high');
+  assert.equal(lib.resolveLatest('antigravity', AGY_MODELS, { changelog: 'Added Gemini 4 Carbon image sizes.\n' }).ok, false);
+
+  const agy = execOf({
+    'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
+    'agy models': { stdout: AGY_MODELS, stderr: '', exitCode: 0 },
+    'agy changelog': { stdout: 'no family announcement\n', stderr: 'Added Gemini 4 Carbon\n', exitCode: 0 },
+    'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Lead PM', provider: 'antigravity', model: 'latest' }], { exec: agy.exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'failed');
+  assert.equal(rows[0].configuredModel, 'latest');
+  assert.equal(rows[0].resolvedModel, '');
 });
 
 test('the benchmark pins the resolved ids and reuses the single arm only for claude-opus-5-5', () => {
