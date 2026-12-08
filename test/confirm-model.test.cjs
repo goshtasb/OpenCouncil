@@ -121,6 +121,20 @@ test('a longer id is not the configured id: grok-4.6 is not grok-4.6-build, and 
   assert.equal(fixed[1].confirmedModel, 'grok-4.6-build');
 });
 
+test('a Claude listing that names Sonnet and omits Opus still probes opus, and the served id confirms it', async () => {
+  const { exec, calls } = execOf({
+    'claude --version': { stdout: '2.1.339 (Claude Code)\n', stderr: '', exitCode: 0 },
+    'claude models': { stdout: 'Sonnet\n3s\n', stderr: '', exitCode: 0 },
+    'claude probe': { stdout: JSON.stringify({ result: 'PONG', model: 'claude-opus-5-5' }), stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Chief Engineer', provider: 'claude-code', model: 'opus' }], { exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'confirmed');
+  assert.equal(rows[0].confirmedModel, 'claude-opus-5-5');
+  assert.equal(calls.some(c => c.includes('--model') && c.includes('opus')), true);
+  assert.equal(lib.judgeIdentity('opus', 'claude-sonnet-5-5', ['Sonnet', '3s']).ok, false);
+  assert.equal(lib.judgeIdentity('opus', null, ['Sonnet', '3s']).ok, false);
+});
+
 test('prose from claude models is not a model list, so the probe identifies the alias', async () => {
   const { exec, calls } = execOf({
     'claude --version': { stdout: '2.1.339 (Claude Code)\n', stderr: '', exitCode: 0 },

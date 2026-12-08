@@ -122,26 +122,30 @@ function offers(offered: string[] | null, configured: string): boolean {
   return offered !== null && offered.some(id => sameId(id, configured));
 }
 
+function isClaudeAlias(configured: string): boolean {
+  return CLAUDE_ALIASES.has(configured.toLowerCase());
+}
+
 /**
  * `served` is what the probe said ran. `offered` is the CLI's model list, or null when that
  * command is not available. Listing and alias checks ignore case. A Claude alias may resolve
- * to the concrete id the provider served (`opus` to `claude-opus-5-5`). Any other difference
+ * to the concrete id the provider served (`opus` to `claude-opus-5-5`), including when
+ * `claude models` printed some other aliases and left this one out. Any other difference
  * is a mismatch, including a longer id. An empty served id is acceptable only when the list
  * contains the configured id, because that list is the identification.
  */
 export function judgeIdentity(configured: string, served: string | null, offered: string[] | null): { ok: boolean; confirmedModel: string; reason: string } {
-  const listed = offered !== null;
-  if (listed && !offers(offered, configured)) {
-    const sample = offered!.slice(0, 6).map(id => `"${id}"`).join(', ');
-    return { ok: false, confirmedModel: '', reason: `the CLI does not offer "${configured}"${sample ? `. It lists ${sample}` : ''}` };
-  }
   if (served && !sameId(served, configured)) {
     const aliasName = configured.toLowerCase();
-    const alias = CLAUDE_ALIASES.has(aliasName) && served.toLowerCase().split(/[^a-z0-9]+/).includes(aliasName);
+    const alias = isClaudeAlias(configured) && served.toLowerCase().split(/[^a-z0-9]+/).includes(aliasName);
     if (!alias) return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which differs from the configured model "${configured}"` };
     return { ok: true, confirmedModel: served, reason: '' };
   }
   if (served) return { ok: true, confirmedModel: served, reason: '' };
+  if (offered !== null && !offers(offered, configured)) {
+    const sample = offered.slice(0, 6).map(id => `"${id}"`).join(', ');
+    return { ok: false, confirmedModel: '', reason: `the CLI does not offer "${configured}"${sample ? `. It lists ${sample}` : ''}` };
+  }
   if (offers(offered, configured)) return { ok: true, confirmedModel: configured, reason: '' };
   return { ok: false, confirmedModel: '', reason: 'the model the provider served could not be identified' };
 }
@@ -264,7 +268,9 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
         rows.push(row(seat, facts, '', 'failed', facts.installReason));
         continue;
       }
-      if (facts.offered && !offers(facts.offered, seat.model)) {
+      // A concrete id the list omits is not probed. A Claude alias is: `claude models` can name
+      // Sonnet and leave Opus out, and the probe is what identifies `opus` as `claude-opus-5-5`.
+      if (facts.offered && !offers(facts.offered, seat.model) && !isClaudeAlias(seat.model)) {
         const judged = judgeIdentity(seat.model, null, facts.offered);
         rows.push(row(seat, facts, '', 'failed', judged.reason));
         continue;
