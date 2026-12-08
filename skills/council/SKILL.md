@@ -41,7 +41,7 @@ Run each command with Bash, show the user the relevant output, and stop at the a
 3. **Queue the task.** Run `council backlog add "<task>" --priority 1` and note the item id it prints (for example `001`).
 4. **Open and deliberate.** Choose a lowercase-dash slug from the task and run
    `SESSION=$(council open <slug> --item <id>)` (append `--quick` for the quick profile), then
-   `council deliberate "$SESSION"`. A full council's measured median is 67.8 minutes, from the Nov 15-16, 2026 full-loop benchmark ([Why ideas, not code](../../README.md#-why-ideas-not-code)). Do not interrupt it. Summarize what the
+   `council deliberate "$SESSION"`. A review's measured median is 17.0 minutes, from the November code-review benchmark. A full council's measured median is 67.8 minutes, from the Nov 15-16, 2026 full-loop benchmark ([Why ideas, not code](../../README.md#-why-ideas-not-code)). Do not interrupt it. Summarize what the
    seats did from its output: how many rounds, what the Chief Engineer objected to, what the Architect ruled.
 5. **Hand over for approval.** On success the output names the PRD (Markdown and PDF) and the approve
    command `council approve <session> "APPROVE <sha8>"`. Show the user the PRD path, a short summary of what
