@@ -190,7 +190,7 @@ Run files: [benchmarks/runs](benchmarks/runs/).
 
 Polish (critiquing ideas) has no benchmark. It isn't in the 0.4.0 npm release (install from source).
 
-**Idea approval** ([pre-registration](benchmarks/idea-approval-2026-12/README.md)). `council vet` against one Opus 5.5 call on twelve ideas, scored on false approvals and on naming companies that tried the idea and failed. In progress. Results pending. No scores are in this repository.
+**Idea approval** ([pre-registration](benchmarks/idea-approval-2026-12/README.md)). `council vet` against one Opus 5.5 call on twelve ideas, scored on false approvals and on naming companies that tried the idea and failed. The Dec 7 run was invalid: the Gemini and Grok seats failed. A rerun is pending. No scores are in this repository.
 
 ## 🧰 The code council
 
