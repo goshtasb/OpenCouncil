@@ -90,6 +90,10 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
         return;
       }
       const specs = await seatSpecsForRepo(ctx.repoRoot);
+      const configFile = findConfigFile(ctx.repoRoot);
+      console.log(configFile
+        ? `Seats read from ${configFile}`
+        : 'No .council/config.yml or .councilmen/config.yml in this checkout. Seats are the ones the installed CLIs can hold. ~/.council is harness state, not seat config.');
       const rows = await confirmSeats(specs);
       console.log(formatSeatTable(rows));
       if (!findConfigFile(ctx.repoRoot)) {
@@ -102,7 +106,7 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
         }
       }
       if (rows.some(row => row.status !== 'confirmed')) {
-        logger.error(formatConfirmFailure(rows));
+        logger.error(formatConfirmFailure(rows, configFile));
         process.exitCode = 1;
         return;
       }

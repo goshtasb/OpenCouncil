@@ -27,7 +27,7 @@ ${seat('antigravity', lead, 'lead-pm')}
   chief_engineer:
 ${seat('claude-code', engineer, 'chief-engineer')}
   chief_architect:
-${seat('grok-cli', grok || 'grok-4.6', 'chief-architect')}
+${seat('grok-cli', grok || 'grok-4.6-build', 'chief-architect')}
 build:
   risk_rounds: 1
   risks_per_seat: 5

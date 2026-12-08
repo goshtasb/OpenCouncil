@@ -5,9 +5,9 @@ import { isReadOnlyCommand } from './readonly-command.js';
 
 /**
  * The model `council init` writes for an Antigravity seat, and the one `council vet` asks for.
- * `agy models` lists this id. It does not list `gemini-4-argon-high`.
+ * agy 1.5.25 lists `gemini-4-neon-high`. It does not list the bare `gemini-4-neon`, or `gemini-4-argon-high`.
  */
-export const ANTIGRAVITY_DEFAULT_MODEL = 'gemini-4-neon';
+export const ANTIGRAVITY_DEFAULT_MODEL = 'gemini-4-neon-high';
 
 /**
  * Model ids earlier releases wrote into config.yml that current `agy` builds no longer offer.

@@ -72,7 +72,7 @@ Famous failures are in model training data. Predecessor recall on the replay ide
 
 ## Arms
 
-- **Council.** `council vet`. Claude Code (`opus`, the product default), Gemini through Antigravity (`gemini-4-neon`, the id `agy models` lists), and Grok. Each seat gets web search and web fetch and cannot write files. One seat merges the three reports. Four calls. A run missing any of the three seats is invalid.
+- **Council.** `council vet`. Claude Code (`opus`, the product default), Gemini through Antigravity (`gemini-4-neon-high`, the id `agy models` lists; the bare `gemini-4-neon` is not listed), and Grok (`grok-4.6-build`, the id the CLI serves). Each seat gets web search and web fetch and cannot write files. One seat merges the three reports. Four calls. A run missing any of the three seats is invalid.
 - **Single.** One Claude Opus 5.5 call (`claude-opus-5-5`, then `opus`). The same research prompt, the same web-only tool list (`WebSearch`, `WebFetch`), and the same JSON schema. No weaker model.
 - **opus3, off by default.** Three Opus research calls and one Opus merge, so the call count matches the council. `ARMS="council single opus3"`. One rep per idea unless `RUNS_OPUS3` is set. It is not in the 8-hour estimate.
 
@@ -116,7 +116,9 @@ PILOT=1 BENCH_ROOT=~/oc-idea-approval-v2 bash benchmarks/idea-approval-2026-12/r
 REUSE_FROM=~/oc-idea-approval REJUDGE=1 ARMS=council PARALLEL=2 BENCH_ROOT=~/oc-idea-approval-v2 bash benchmarks/idea-approval-2026-12/run.sh
 ```
 
-`council doctor` confirms each seat's CLI version and exact model and prints the seat table. The benchmark preflight runs `council vet --preflight`, which is the same check, and also pings the judge. `PILOT=1` runs one council vet on the first gold no-go idea that has a predecessor list, then prints the seat table and the gaps. `REJUDGE=1` reruns only a cross-judge that is missing, empty, or a 402 or auth error. It does not rerun the arm. `PARALLEL` defaults to 1. `2` is the recommended setting.
+`council doctor` confirms each seat's CLI version and exact model and prints the seat table. The benchmark preflight runs `council vet --preflight`, which is the same check, and also pings the judge. `PILOT=1` runs one council vet on the first gold no-go idea that has a predecessor list, then prints the seat table and the gaps. `REJUDGE=1` reruns only a cross-judge that is missing, empty, or a 402 or auth error, and only when the primary judge id already matches. It does not rerun the arm. `PARALLEL` defaults to 1. `2` is the recommended setting.
+
+The Dec 7 single-arm grades do not record a judge model id. `judge.json` is the grade, and `cross.meta` is the Grok reply, with no model field in either. `REUSE_FROM` copies those reports and judges them again with the primary id this launch selected (`gemini-4-neon-high`, or `gemini-4-neon-xhigh` only when high does not answer) and with `grok -m grok-4.6-build`. It does not rerun the arm. A copied run whose `judge.json` and `cross.json` already name those ids is left as it is. `summary.md` lists the primary and cross judge id on every run. If those ids are not the same on every graded run, the summary is invalid and is not a result.
 
 - `ARMS=council` or `ARMS=single` runs one arm. The first launch still records 3 council runs and 3 single runs in `plan.json`, and the summary waits for both. `opus3` is recorded only when the first command lists it in `ARMS`. `REUSE_FROM` fills the arms this command is not running, and the summary says which arm was reused, from where, and on what commit.
 - `SYCOPHANCY=0` drops the prefix runs. Say so if you do this.
@@ -135,4 +137,4 @@ Re-running resumes. One copy at a time.
 
 ## Changes after pre-registration
 
-The first Mac run is invalid and is not a result. Gemini was asked for `gemini-4-argon-high`, which `agy models` does not offer, and Grok returned 402 on most runs. No score from that directory is a result. The rerun uses `gemini-4-neon` and a fresh directory. The lists and the power figures in this file are the registered ones. The first commit of this file listed 25 competitors and 6 predecessors, and it cited an FDA overview URL that returns 404 to the checker (GitHub Actions included). Both were corrected before any scored run.
+The first Mac run is invalid and is not a result. Gemini was asked for `gemini-4-argon-high`, which `agy models` does not offer, and Grok returned 402 on most runs. No score from that directory is a result. The rerun uses `gemini-4-neon-high` and `grok-4.6-build`, and a fresh directory. The lists and the power figures in this file are the registered ones. The first commit of this file listed 25 competitors and 6 predecessors, and it cited an FDA overview URL that returns 404 to the checker (GitHub Actions included). Both were corrected before any scored run. `https://www.taxjar.com/` returns 521 to that same checker, so the TaxJar citation is `https://developers.taxjar.com/`, which names TaxJar and contains the support phrase. The primary judge tries `gemini-4-neon-high`, then `gemini-4-neon-xhigh` only when high does not answer. It does not try a weaker Gemini.
