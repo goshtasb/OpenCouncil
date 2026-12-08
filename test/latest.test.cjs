@@ -1,7 +1,11 @@
 // `latest` resolves from a model listing before the existing confirmation runs.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lib } = require('./helpers.cjs');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { lib, home, makeRepo } = require('./helpers.cjs');
 const { singleCallId, planModels, modelsDiffer } = require('../benchmarks/idea-approval-2026-12/lib/models.cjs');
 
 const GROK_LIST = 'Default\ngrok-4.7\ngrok-4.7-build-fast\ngrok-4.6\ngrok-4.5\n';
@@ -16,6 +20,7 @@ function execOf(replies) {
     if (args[0] === '--version') key = `${bin} --version`;
     else if (args[0] === 'models' || args[0] === 'list') key = `${bin} ${args[0]}`;
     else if (args[0] === '--help') key = `${bin} --help`;
+    else if (args[0] === 'changelog') key = `${bin} changelog`;
     const hit = replies[key];
     if (!hit) return { stdout: '', stderr: '', exitCode: args[0] === '--help' ? 0 : 1 };
     return hit;
@@ -36,7 +41,7 @@ test('latest follows a default marker, else the highest flagship, and never a fa
   assert.equal(lib.resolveLatest('claude-code', 'claude-opus-4-5\nclaude-opus-5-5\nclaude-fable-9\n').id, 'claude-opus-5-5');
   assert.equal(lib.resolveLatest('claude-code', 'Use the Claude Agent SDK.').id, 'opus');
   assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon-xhigh\ngemini-4-neon-high\ngemini-4-neon-low\n').id, 'gemini-4-neon-high');
-  assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon (default)\ngemini-4-carbon-high\n').id, 'gemini-4-neon');
+  assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon-high (default)\ngemini-4-carbon-high\n').id, 'gemini-4-neon-high');
   const tied = lib.resolveLatest('antigravity', GEMINI_LIST);
   assert.equal(tied.ambiguous, true);
   assert.match(tied.reason, /gemini-4-neon-high/);
@@ -141,6 +146,103 @@ test('a command that calls a seat stamps latest, and a failover provider that ho
   assert.equal(fake.calls.some(call => call.includes('latest')), false);
 });
 
+// The listing `agy models` printed on the Mac, with slash groups as the CLI prints a family.
+const AGY_MODELS = [
+  'gemini-4-neon-high/xhigh/medium/low',
+  'gemini-4-carbon-medium/high/low',
+  'gemini-4-hydrogen-high/xhigh/medium/low',
+  'gemini-pro-orchestrator-neon, gemini-pro-orchestrator, gemini-pro-orchestrator-argon',
+  'claude-opus-5-5-low/medium/high, claude-sonnet-5-5-low/medium/high'
+].join('\n');
+// Newest-first, as `agy changelog` reads on the Mac. A line counts only when the family name is the last word.
+const AGY_CHANGELOG = [
+  'Added Gemini 4 Neon',
+  'Added Gemini 4 Neon image sizes.',
+  'Added Gemini 4 Hydrogen',
+  'Added Gemini 4 Carbon'
+].join('\n');
+
+test('antigravity latest ignores orchestrator and Claude ids, and the changelog names Neon', async () => {
+  const bare = lib.resolveLatest('antigravity', AGY_MODELS);
+  assert.equal(bare.ambiguous, true);
+  assert.match(bare.reason, /gemini-4-neon-high/);
+  assert.match(bare.reason, /gemini-4-carbon-high/);
+  assert.match(bare.reason, /gemini-4-hydrogen-high/);
+  assert.doesNotMatch(bare.reason, /claude-opus/);
+  assert.doesNotMatch(bare.reason, /orchestrator/);
+  assert.equal(lib.resolveLatest('antigravity', AGY_MODELS, { changelog: AGY_CHANGELOG }).id, 'gemini-4-neon-high');
+  assert.equal(lib.resolveLatest('antigravity', AGY_MODELS, { changelog: '' }).ok, false);
+  assert.deepEqual(lib.parseModelList(AGY_MODELS).filter(id => id.startsWith('gemini-4-neon-')), ['gemini-4-neon-high', 'gemini-4-neon-xhigh', 'gemini-4-neon-medium', 'gemini-4-neon-low']);
+
+  const agy = execOf({
+    'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
+    'agy models': { stdout: AGY_MODELS, stderr: '', exitCode: 0 },
+    'agy changelog': { stdout: AGY_CHANGELOG, stderr: '', exitCode: 0 },
+    'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Lead PM', provider: 'antigravity', model: 'latest' }], { exec: agy.exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'confirmed');
+  assert.equal(rows[0].configuredModel, 'latest -> gemini-4-neon-high');
+  assert.equal(rows[0].resolvedModel, 'gemini-4-neon-high');
+  assert.equal(agy.calls.some(call => call.some(arg => /claude/i.test(String(arg)))), false);
+
+  const unread = execOf({
+    'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
+    'agy models': { stdout: AGY_MODELS, stderr: '', exitCode: 0 },
+    'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 }
+  });
+  const failed = await lib.confirmSeats([{ name: 'Lead PM', provider: 'antigravity', model: 'latest' }], { exec: unread.exec, cwd: '/tmp' });
+  assert.equal(failed[0].status, 'failed');
+  assert.match(failed[0].reason, /Pin a model id/);
+  assert.doesNotMatch(failed[0].reason, /claude/);
+});
+
+test('a marked bare Gemini family is not replaced by another family', () => {
+  const marked = lib.resolveLatest('antigravity', 'gemini-4-neon (default)\ngemini-4-carbon-high\n');
+  assert.notEqual(marked.id, 'gemini-4-carbon-high');
+  assert.equal(marked.ok, false);
+  assert.match(marked.reason, /Pin a model id/);
+  assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon (default)\ngemini-4-neon-high\ngemini-4-carbon-high\n').id, 'gemini-4-neon-high');
+  const claude = lib.resolveLatest('antigravity', 'claude-opus-5-5-high (default)\ngemini-4-neon-high\ngemini-4-carbon-high\n');
+  assert.equal(claude.ok, false);
+  assert.match(claude.reason, /claude-opus-5-5-high/);
+  assert.equal(lib.mapServedToListed('antigravity', 'gemini-4-neon', ['gemini-4-neon-high', 'gemini-4-carbon-high']), 'gemini-4-neon-high');
+  assert.equal(lib.mapServedToListed('antigravity', 'gemini-4-neon', ['gemini-4-carbon-high']), null);
+});
+
+test('a default marker on a slash line picks that family\'s -high', () => {
+  assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon-high/xhigh/medium/low (default)\ngemini-4-carbon-high\n').id, 'gemini-4-neon-high');
+});
+
+test('a help marker names the family through confirmSeats', async () => {
+  const agy = execOf({
+    'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
+    'agy models': { stdout: 'gemini-4-neon-high\ngemini-4-carbon-high\n', stderr: '', exitCode: 0 },
+    'agy --help': { stdout: 'default model is gemini-4-neon\n', stderr: '', exitCode: 0 },
+    'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Lead PM', provider: 'antigravity', model: 'latest' }], { exec: agy.exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'confirmed');
+  assert.equal(rows[0].resolvedModel, 'gemini-4-neon-high');
+});
+
+test('a changelog feature line does not choose a family', async () => {
+  const featureFirst = 'Added Gemini 4 Carbon image sizes.\nAdded Gemini 4 Hydrogen\n';
+  assert.equal(lib.resolveLatest('antigravity', AGY_MODELS, { changelog: featureFirst }).id, 'gemini-4-hydrogen-high');
+  assert.equal(lib.resolveLatest('antigravity', AGY_MODELS, { changelog: 'Added Gemini 4 Carbon image sizes.\n' }).ok, false);
+
+  const agy = execOf({
+    'agy --version': { stdout: 'agy 1.5.25\n', stderr: '', exitCode: 0 },
+    'agy models': { stdout: AGY_MODELS, stderr: '', exitCode: 0 },
+    'agy changelog': { stdout: 'no family announcement\n', stderr: 'Added Gemini 4 Carbon\n', exitCode: 0 },
+    'agy probe': { stdout: 'PONG', stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Lead PM', provider: 'antigravity', model: 'latest' }], { exec: agy.exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'failed');
+  assert.equal(rows[0].configuredModel, 'latest');
+  assert.equal(rows[0].resolvedModel, '');
+});
+
 test('the benchmark pins the resolved ids and reuses the single arm only for claude-opus-5-5', () => {
   const fresh = {
     'claude-code': { id: 'opus', served: 'claude-opus-5-5' },
@@ -156,4 +258,60 @@ test('the benchmark pins the resolved ids and reuses the single arm only for cla
   assert.equal(modelsDiffer(models, models), '');
   const other = planModels({ ...fresh, 'claude-code': { id: 'opus', served: 'claude-opus-5-6' } });
   assert.match(modelsDiffer(models, other), /single was claude-opus-5-5 and this launch resolved claude-opus-5-6/);
+});
+
+function writeCli(dir, name, body) {
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, `#!${process.execPath}\n${body}\n`, { mode: 0o755 });
+}
+
+function doctorWithAgy(changelogExit) {
+  const repo = makeRepo();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'council-agy-path-'));
+  writeCli(dir, 'claude', `
+const args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('claude 2.1.139'); process.exit(0); }
+if (args[0] === 'models') { console.log('Opus'); process.exit(0); }
+console.log(JSON.stringify({ result: 'PONG', model: 'claude-opus-5-5' }));
+`);
+  writeCli(dir, 'grok', `
+const args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('grok 0.2.43'); process.exit(0); }
+if (args[0] === 'models') { console.log('Default\\ngrok-4.7\\ngrok-4.7-build-fast\\ngrok-4.6'); process.exit(0); }
+console.log(JSON.stringify({ text: 'PONG', model: 'grok-4.7-build' }));
+`);
+  writeCli(dir, 'agy', `
+const args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('agy 1.5.25'); process.exit(0); }
+if (args[0] === 'models') { console.log(${JSON.stringify(AGY_MODELS)}); process.exit(0); }
+if (args[0] === 'changelog') { console.log(${JSON.stringify(AGY_CHANGELOG)}); process.exit(${changelogExit}); }
+if (args[0] === '--help') process.exit(0);
+console.log('PONG');
+`);
+  const git = process.env.PATH.split(path.delimiter).map(entry => path.join(entry, 'git')).find(file => fs.existsSync(file));
+  if (git) fs.symlinkSync(git, path.join(dir, 'git'));
+  const node = process.env.PATH.split(path.delimiter).map(entry => path.join(entry, 'node')).find(file => fs.existsSync(file));
+  if (node) fs.symlinkSync(node, path.join(dir, 'node'));
+  const bin = path.join(__dirname, '..', 'bin', 'council.js');
+  return spawnSync(process.execPath, [bin, 'doctor'], {
+    cwd: repo,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: dir, HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'council-agy-home-')), COUNCIL_HOME: home, GROK_BIN: '' }
+  });
+}
+
+test('doctor seats the changelog family and does not give a failed Gemini seat to Claude', () => {
+  const ok = doctorWithAgy(0);
+  const okText = `${ok.stdout}\n${ok.stderr}`;
+  assert.equal(ok.status, 0, okText);
+  assert.match(okText, /latest -> gemini-4-neon-high/);
+  assert.match(okText, /Lead PM Gemini \(gemini-4-neon-high\)/);
+  assert.doesNotMatch(okText, /Lead PM Claude/);
+
+  const failed = doctorWithAgy(1);
+  const failedText = `${failed.stdout}\n${failed.stderr}`;
+  assert.notEqual(failed.status, 0);
+  assert.match(failedText, /Pin a model id/);
+  assert.doesNotMatch(failedText, /would seat/);
+  assert.doesNotMatch(failedText, /Lead PM Claude/);
 });

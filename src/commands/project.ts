@@ -97,10 +97,12 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
       const rows = await confirmSeats(specs);
       console.log(formatSeatTable(rows));
       if (!findConfigFile(ctx.repoRoot)) {
-        const installed = new Set(rows.filter(row => row.status === 'confirmed').map(row => row.provider));
-        const plan = planSeats(installed.size ? installed : await detectProviders());
-        stampResolvedModels(plan.seats, rows);
-        lineupLines(plan, undefined, false).forEach((line, i) => (i === 0 ? logger.success(`A review here would seat ${line}`) : logger.warn(line)));
+        // A failed seat stays failed. Replanning from the seats that confirmed would hand it to another provider.
+        if (rows.every(row => row.status === 'confirmed')) {
+          const plan = planSeats(new Set(rows.map(row => row.provider)));
+          stampResolvedModels(plan.seats, rows);
+          lineupLines(plan, undefined, false).forEach((line, i) => (i === 0 ? logger.success(`A review here would seat ${line}`) : logger.warn(line)));
+        }
         for (const id of ['claude-code', 'antigravity', 'grok-cli'] as ProviderId[]) {
           if (rows.some(row => row.provider === id)) continue;
           console.log(`  ${providerLabel(id)} is not seated. Fix: ${PROVIDER_FIXES[id].install}  then  ${PROVIDER_FIXES[id].login}`);

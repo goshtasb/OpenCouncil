@@ -1,6 +1,7 @@
 // `latest` is a config value, not a model id. It is resolved to one id the CLI lists before
 // the seat is confirmed. A pinned id never comes through here.
 // This file does not import the seat check. The seat check imports this file.
+// Marker mapping and the changelog tie-break stay here, past the 250-line guide, so one function owns the resolution order.
 
 export const LATEST_MODEL = 'latest';
 
@@ -27,7 +28,9 @@ function listedIds(output: string): string[] {
     if (!line || /^available models:?$/i.test(line)) continue;
     const mapped = line.match(/^([A-Za-z0-9][A-Za-z0-9._:-]*)\s*(?:->|=>|:)\s*([A-Za-z0-9][A-Za-z0-9._:-]*)$/);
     if (mapped) { add(mapped[1]); add(mapped[2]); continue; }
-    for (const token of line.split(/\s+/)) add(token);
+    for (const token of line.split(/\s+/)) {
+      for (const piece of expandListedToken(token)) add(piece);
+    }
   }
   return ids;
 }
@@ -35,6 +38,83 @@ function listedIds(output: string): string[] {
 const MARKER_WORDS = new Set(['default', 'latest', 'current', 'flagship']);
 const EXCLUDED = new Set(['fast', 'mini', 'lite', 'low']);
 const EFFORTS = ['xhigh', 'high', 'medium', 'low', 'minimal'];
+const EFFORT_RE = '(?:xhigh|high|medium|low|minimal)';
+
+/**
+ * `agy models` prints `gemini-4-neon-high/xhigh/medium/low` for one family.
+ * Expand that into one id per effort. A token that is not this shorthand is unchanged.
+ */
+export function expandListedToken(token: string): string[] {
+  const clean = token.trim().replace(/[,:]$/, '');
+  const parts = clean.split('/').filter(Boolean);
+  if (parts.length < 2) return [clean];
+  const head = parts[0];
+  const effort = head.match(new RegExp(`-${EFFORT_RE}$`, 'i'));
+  if (!effort) return [clean];
+  const stem = head.slice(0, head.length - effort[0].length);
+  const known = new Set(EFFORTS);
+  const out = [head];
+  for (const part of parts.slice(1)) {
+    const name = part.replace(/[,:]$/, '');
+    if (!known.has(name.toLowerCase())) return [clean];
+    out.push(`${stem}-${name.toLowerCase()}`);
+  }
+  return out;
+}
+
+/**
+ * A `(default)` on `gemini-4-neon-high/xhigh/medium/low` belongs to the full id.
+ * The marker pattern cannot see a slash, so it would otherwise capture `low`.
+ */
+export function expandListingForMarkers(text: string): string {
+  const lines: string[] = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const marker = raw.match(/\s*(\((?:default|latest|current|flagship)\))\s*$/i);
+    const body = marker ? raw.slice(0, raw.length - marker[0].length) : raw;
+    const tokens = body.trim().split(/\s+/).filter(Boolean);
+    const expanded = tokens.flatMap(token => {
+      const ids = expandListedToken(token);
+      return ids.length > 1 ? ids : [token];
+    });
+    const grew = expanded.length !== tokens.length || expanded.some((id, index) => id !== tokens[index]);
+    if (!grew) {
+      lines.push(raw);
+      continue;
+    }
+    expanded.forEach((id, index) => lines.push(index === 0 && marker ? `${id} ${marker[1]}` : id));
+  }
+  return lines.join('\n');
+}
+
+/**
+ * A marked id for the Antigravity seat. An effort id is used as written.
+ * A bare `gemini-<version>-<family>` becomes that family's listed `-high`.
+ * Anything else fails closed. It does not fall through to another family.
+ */
+/** Effort ids plus their bare family, so help can mark `gemini-4-neon` when only `-high` is listed. */
+export function antigravityMarkerIds(ids: string[]): string[] {
+  const extra: string[] = [];
+  for (const id of ids) {
+    const match = id.match(/^(gemini-\d+(?:\.\d+)?-[a-z][a-z0-9]*)-(?:xhigh|high|medium|low|minimal)$/i);
+    if (match) extra.push(match[1]);
+  }
+  return [...ids, ...extra];
+}
+
+export function acceptAntigravityMarker(markedId: string, effortIds: string[]): LatestResolution {
+  const listed = effortIds.find(id => id.toLowerCase() === markedId.toLowerCase());
+  if (listed && isAntigravityGeminiId(listed)) return ok(listed);
+  if (/^gemini-\d+(?:\.\d+)?-[a-z][a-z0-9]*$/i.test(markedId)) {
+    const high = effortIds.find(id => id.toLowerCase() === `${markedId.toLowerCase()}-high`);
+    if (high) return ok(high);
+  }
+  return fail(`latest is ambiguous for antigravity: the CLI marks "${markedId}", which is not a gemini-<version>-<family>-<effort> id. Pin a model id.`);
+}
+
+/** `gemini-4-neon-high`. Not an orchestrator id, and not a Claude id `agy` also lists. */
+export function isAntigravityGeminiId(id: string): boolean {
+  return new RegExp(`^gemini-\\d+(?:\\.\\d+)?-[a-z][a-z0-9]*-${EFFORT_RE}$`, 'i').test(id);
+}
 
 export function isLatestRequest(model: string | undefined): boolean {
   return String(model || '').trim().toLowerCase() === LATEST_MODEL;
@@ -46,7 +126,7 @@ export interface LatestResolution {
   reason: string;
   /** The listing has a Default/latest line that does not name an id. Probe the CLI with no model flag. */
   needsDefaultProbe?: boolean;
-  /** Two families share a version. Probe, then read the CLI's help, before giving up. */
+  /** Two families share a version. Probe, then read the CLI's help and changelog, before giving up. */
   ambiguous?: boolean;
 }
 
@@ -162,7 +242,27 @@ function ambiguousFamilies(provider: string, names: string[]): LatestResolution 
   );
 }
 
-function resolveGemini(provider: string, offered: string[]): LatestResolution {
+/**
+ * `agy changelog` is newest-first, as observed on the Mac. A line counts only when it is
+ * `Added Gemini <version> <Family>` and the family name is the last word. A feature line
+ * such as `Added Gemini 4 Carbon image sizes.` does not choose a family. No match returns null.
+ */
+export function geminiFamilyFromChangelog(changelog: string, labels: string[]): string | null {
+  const wanted = new Map<string, string>();
+  for (const label of labels) {
+    const match = label.match(/^gemini-(\d+(?:\.\d+)?)-([a-z][a-z0-9]*)$/i);
+    if (match) wanted.set(`${match[1]}\0${match[2].toLowerCase()}`, label);
+  }
+  for (const raw of String(changelog || '').split(/\r?\n/)) {
+    const match = raw.trim().match(/^Added Gemini (\d+(?:\.\d+)?) ([A-Za-z][A-Za-z0-9]*)\.?$/i);
+    if (!match) continue;
+    const hit = wanted.get(`${match[1]}\0${match[2].toLowerCase()}`);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function resolveGemini(provider: string, offered: string[], changelog?: string): LatestResolution {
   const usable = offered.filter(id => !excluded(id));
   if (!usable.length) return fail(`latest for ${provider} found no model id after excluding fast, mini, lite, and low. Pin a model id.`);
   const groups = new Map<string, { label: string; version: number[]; members: { id: string; effort: string | null }[] }>();
@@ -180,7 +280,14 @@ function resolveGemini(provider: string, offered: string[]): LatestResolution {
     }
     const best = chosen.reduce((top, group) => cmpTuple(group.version, top) > 0 ? group.version : top, chosen[0].version);
     const top = chosen.filter(group => cmpTuple(group.version, best) === 0);
-    if (top.length > 1) return ambiguousFamilies(provider, top.map(group => highId(group) || group.label));
+    if (top.length > 1) {
+      if (typeof changelog === 'string') {
+        const label = geminiFamilyFromChangelog(changelog, top.map(group => group.label));
+        const winner = top.find(group => group.label.toLowerCase() === (label || '').toLowerCase());
+        if (winner) return pickFamily(provider, winner);
+      }
+      return ambiguousFamilies(provider, top.map(group => highId(group) || group.label));
+    }
     chosen = top;
   }
   return pickFamily(provider, chosen[0]);
@@ -231,21 +338,28 @@ function resolveGeneric(provider: string, offered: string[]): LatestResolution {
  * One concrete id for `latest`, from a `models` listing (and, on a second call, help text).
  * A marked default wins. A bare Default asks for a probe (`needsDefaultProbe`) unless
  * `ignoreUnresolvedMarker` is set, in which case the version rules run.
- * Gemini effort ids use `-high` of the newest family, never `-xhigh`. Equal versions with
- * different family names fail instead of guessing. Claude uses the newest Opus, never Fable.
+ * Gemini effort ids use `-high` of the newest family, never `-xhigh`. For Antigravity, only
+ * `gemini-<version>-<family>-<effort>` ids count. Equal versions are ordered by the first
+ * `Added Gemini <version> <Family>` line in `changelog` (newest first). With no changelog match,
+ * they fail instead of guessing. Claude uses the newest Opus, never Fable.
  */
-export function resolveLatest(provider: string, listing: string, options: { ignoreUnresolvedMarker?: boolean } = {}): LatestResolution {
-  const offered = listedIds(listing).filter(id => !isMarkerWord(id));
-  const marked = defaultMarker(listing, offered);
+export function resolveLatest(provider: string, listing: string, options: { ignoreUnresolvedMarker?: boolean; changelog?: string } = {}): LatestResolution {
+  const text = provider === 'antigravity' ? expandListingForMarkers(listing) : listing;
+  let offered = listedIds(text).filter(id => !isMarkerWord(id));
+  const marked = defaultMarker(text, offered);
   if (marked.conflict.length) {
     return fail(`latest is ambiguous for ${provider}: the CLI marks more than one default (${marked.conflict.join(', ')}). Pin a model id.`);
   }
-  if (marked.id) return ok(marked.id);
+  if (marked.id) {
+    if (provider === 'antigravity') return acceptAntigravityMarker(marked.id, offered.filter(isAntigravityGeminiId));
+    return ok(marked.id);
+  }
+  if (provider === 'antigravity') offered = offered.filter(isAntigravityGeminiId);
   if (marked.bare && !options.ignoreUnresolvedMarker) {
     return fail('the CLI marks a default but does not name its id', { needsDefaultProbe: true });
   }
   if (provider === 'claude-code') return resolveClaude(offered);
-  if (provider === 'antigravity' || provider === 'gemini-cli') return resolveGemini(provider, offered);
+  if (provider === 'antigravity' || provider === 'gemini-cli') return resolveGemini(provider, offered, provider === 'antigravity' ? options.changelog : undefined);
   return resolveGeneric(provider, offered);
 }
 
@@ -255,10 +369,15 @@ export function resolveLatest(provider: string, listing: string, options: { igno
  */
 export function mapServedToListed(provider: string, served: string | null, offered: string[] | null): string | null {
   if (!served || !offered) return null;
-  const ids = offered.filter(id => !isMarkerWord(id));
+  let ids = offered.filter(id => !isMarkerWord(id));
+  if (provider === 'antigravity') ids = ids.filter(isAntigravityGeminiId);
   const exact = ids.find(id => id.toLowerCase() === served.toLowerCase());
   // A fast/mini/lite/low id is not the flagship, even when the default probe served it.
   if (exact) return excluded(exact) ? null : exact;
+  if (provider === 'antigravity' && /^gemini-\d+(?:\.\d+)?-[a-z][a-z0-9]*$/i.test(served)) {
+    const high = ids.find(id => id.toLowerCase() === `${served.toLowerCase()}-high`);
+    return high && !excluded(high) ? high : null;
+  }
   if (provider === 'grok-cli' && served.toLowerCase().endsWith('-build')) {
     const base = served.slice(0, -'-build'.length);
     const hit = ids.find(id => id.toLowerCase() === base.toLowerCase());
