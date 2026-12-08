@@ -24,8 +24,9 @@ export function registerVetCommands(program: Command): void {
     .option('--merger <seat>', `Who merges, provider[=model] (default ${DEFAULT_VET_MERGER.provider}=${DEFAULT_VET_MERGER.model})`)
     .option('--preflight', 'Confirm each seat\'s CLI version and exact model, then stop. No idea is researched.')
     .option('--allow-missing-seats', 'Merge anyway when a seat gives no usable report or fails the model check. vet.md says so. A seat that runs still has to pass the model check. Off by default.')
-    .option('-o, --out <dir>', 'Write vet.md, each research brief, and vet.json here (default ~/.council/vet/<id>/)')
-    .action(action(async (words: string[], options: { file?: string; researchers?: string; merger?: string; out?: string; preflight?: boolean; allowMissingSeats?: boolean }) => {
+    .option('-o, --out <dir>', 'Write vet.md, each research brief, vet.json, and each seat\'s raw output here (default ~/.council/vet/<id>/)')
+    .option('--timeout <seconds>', 'Seconds for each seat call (default 900). Research seats run together, then the merge.')
+    .action(action(async (words: string[], options: { file?: string; researchers?: string; merger?: string; out?: string; preflight?: boolean; allowMissingSeats?: boolean; timeout?: string }) => {
       const wanted = options.researchers ? options.researchers.split(',').filter(s => s.trim()).map(parseSeat) : DEFAULT_VET_RESEARCHERS;
       const merger = options.merger ? parseSeat(options.merger) : DEFAULT_VET_MERGER;
       const specs = [...wanted.map(seat => ({ name: seatName(seat), provider: seat.provider, model: seat.model || '' })), { name: seatName(merger), provider: merger.provider, model: merger.model || '' }];
@@ -47,10 +48,15 @@ export function registerVetCommands(program: Command): void {
       if (!idea && options.file) idea = fs.readFileSync(options.file, 'utf8');
       if (!idea) idea = await readStdin();
       logger.info(`Researchers: ${researchers.map(seatName).join(', ')}. Merger: ${seatName(readyMerger)}. ${plannedCalls(researchers.length)} model calls, with web search and no local file reads.`);
+      const timeoutSeconds = options.timeout === undefined ? undefined : Number(options.timeout);
+      if (timeoutSeconds !== undefined && (!Number.isFinite(timeoutSeconds) || timeoutSeconds <= 0)) {
+        throw new Error(`--timeout must be a positive number of seconds, not "${options.timeout}".`);
+      }
       const result = await runVet(idea, {
         researchers, merger: readyMerger, outDir: options.out, allowMissingSeats: options.allowMissingSeats === true,
         dropped: failed.map(row => `${row.seat}: ${row.reason}`),
         seatTable: table,
+        timeoutSeconds,
         onProgress: line => logger.info(line)
       });
       console.log('');

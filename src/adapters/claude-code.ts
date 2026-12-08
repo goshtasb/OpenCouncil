@@ -1,5 +1,6 @@
 import execa from 'execa';
 import { AgentAdapter, AgentRunOptions, requireOutput } from './base.js';
+import { captureExec } from './trace.js';
 
 // Verified 2026-10-14 (claude 2.1.280): with `--tools ''` the model cannot read a canary file, but it may
 // answer "I'll read the file now" and stop. Telling it up front that it has no tools removes that failure.
@@ -50,10 +51,12 @@ export class ClaudeCodeAdapter implements AgentAdapter {
       args.push(...options.appendArgs);
     }
 
-    const { stdout } = await execa('claude', args, {
+    const { stdout } = await captureExec('claude', args, {
       cwd: options.cwd,
       input: prompt,
-      timeout: (options.timeoutSeconds || 900) * 1000
+      timeout: (options.timeoutSeconds || 900) * 1000,
+      trace: options.trace,
+      prompt
     });
     return requireOutput(this.name, stdout);
   }

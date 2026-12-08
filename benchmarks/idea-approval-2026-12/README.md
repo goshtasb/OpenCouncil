@@ -12,7 +12,7 @@ The council's job here is to approve or refuse an idea, not to polish its wordin
 
 `council polish` does not do this. Its seats have no tools, and it does not vote. `council approve` does not do this either. That command is the human releasing a document the seats already signed. The main council session researches a git working tree in read-only plan mode. It does not search the live web for competitors. `council vet` is the mode that does.
 
-On the default seats, Claude is limited to `WebSearch` and `WebFetch`, Grok is limited to `web_search` and `web_fetch` (and is not passed `--disable-web-search`), and Antigravity runs over ACP in plan mode with web-fetch asks allowed and writes refused. A Gemini CLI seat has no separate research flag, so it gets plan approval. An Ollama seat has no web search, and vet records that as a gap. Those two are not in the default council.
+On the default seats, Claude is limited to `WebSearch` and `WebFetch`, Grok is limited to `web_search` and `web_fetch` (and is not passed `--disable-web-search`), and Antigravity research uses `agy -p` print mode (the prompt is the argument right after `-p`, `--output-format json`, no `--dangerously-skip-permissions`) in an empty directory. Plan seats stay on `agy acp`. A Gemini CLI seat has no separate research flag, so it gets plan approval. An Ollama seat has no web search, and vet records that as a gap. Those two are not in the default council. `smoke.sh` runs one short vet (`Quibi replay`, 90s per call) and prints OK or FAIL per seat with the raw-output path. It is for a machine that has the CLIs, and it is not a scored run.
 
 ## Hypothesis
 

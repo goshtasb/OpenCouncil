@@ -9,7 +9,8 @@
 // What the agent does WITHOUT asking stays the agent's own business. For agy that was checked on a
 // real, signed-in agy (Nov 2026): in plan mode it would not write a file that it wrote when allowed.
 import { spawn, ChildProcess } from 'child_process';
-import { AgentAdapter, AgentRunOptions, requireOutput, withPreamble } from './base.js';
+import { AgentAdapter, AgentRunOptions, withPreamble } from './base.js';
+import { recordSeatCall } from './trace.js';
 
 export interface AcpAdapterOptions {
   name: string;
@@ -93,6 +94,7 @@ export class AcpAdapter implements AgentAdapter {
     const report: AcpRunReport = { permissionAsks: [], toolCalls: [], configSet: {} };
     this.lastReport = report;
 
+    const started = Date.now();
     const child = spawn(this.opts.command, this.opts.args, {
       cwd: options.cwd,
       env: { ...process.env, ...(this.opts.env || {}) },
@@ -101,6 +103,7 @@ export class AcpAdapter implements AgentAdapter {
     const conn = new JsonRpcConnection(child);
     let answer = '';
     let stderrTail = '';
+    let failed: string | undefined;
     child.stderr!.on('data', d => { stderrTail = (stderrTail + d.toString()).slice(-2000); report.stderrTail = stderrTail; });
 
     conn.onRequest = async (method, params) => {
@@ -183,12 +186,28 @@ export class AcpAdapter implements AgentAdapter {
       if (result?.stopReason && !['end_turn', 'max_tokens'].includes(result.stopReason)) {
         throw new Error(`${this.name} stopped with "${result.stopReason}"`);
       }
-      return requireOutput(this.name, answer);
+      if (!answer.trim()) {
+        const asks = report.permissionAsks.map(a => `${a.kind || '?'}:${a.title}=${a.answer}`).join('; ');
+        const tools = report.toolCalls.map(t => `${t.kind || '?'}:${t.title || ''}`).join('; ');
+        const detail = asks || tools ? ` permission asks: ${asks || 'none'}. tools: ${tools || 'none'}.` : '';
+        throw new Error(`${this.name} returned an empty response.${detail}`);
+      }
+      return answer;
     } catch (err: any) {
+      failed = String(err?.message || err);
       if (err && typeof err === 'object' && !err.stderr) err.stderr = stderrTail;
       throw err;
     } finally {
       clearTimeout(timer);
+      recordSeatCall(options.trace, {
+        argv: [this.opts.command, ...this.opts.args],
+        prompt,
+        stdout: conn.rawStdout(),
+        stderr: stderrTail,
+        exitCode: typeof child.exitCode === 'number' ? child.exitCode : null,
+        durationMs: Date.now() - started,
+        error: failed
+      });
       conn.close();
     }
   }
@@ -196,7 +215,11 @@ export class AcpAdapter implements AgentAdapter {
 
 function isWebAsk(ask: AcpPermissionAsk): boolean {
   const kind = (ask.kind || '').toLowerCase();
-  return kind === 'fetch' || kind === 'web' || kind === 'web_search' || kind === 'web_fetch';
+  if (kind === 'fetch' || kind === 'web' || kind === 'web_search' || kind === 'web_fetch') return true;
+  // agy has asked for a web fetch under kind `other`. A write or a shell command is not one of these.
+  if (kind && kind !== 'other' && kind !== 'unknown') return false;
+  const blob = `${ask.title || ''} ${ask.command || ''}`;
+  return /\bweb[_\s-]?search\b|\bweb[_\s-]?fetch\b|\bfetch_url\b|https?:\/\//i.test(blob);
 }
 
 function underAllowlist(filePath: string, allowlist: readonly string[]): boolean {
@@ -227,6 +250,7 @@ class JsonRpcConnection {
   private nextId = 1;
   private pending = new Map<number, Pending>();
   private buffer = '';
+  private raw = '';
   private failed: any;
   onRequest: (method: string, params: any) => Promise<any> = async () => { throw { code: -32601, message: 'no handler' }; };
   onNotification: (method: string, params: any) => void = () => {};
@@ -258,6 +282,10 @@ class JsonRpcConnection {
     this.close();
   }
 
+  rawStdout(): string {
+    return this.raw;
+  }
+
   close(): void {
     try { this.child.stdin!.end(); } catch { /* already closed */ }
     if (this.child.exitCode === null && this.child.signalCode === null) {
@@ -272,6 +300,7 @@ class JsonRpcConnection {
   }
 
   private read(data: string): void {
+    this.raw += data;
     this.buffer += data;
     let nl: number;
     while ((nl = this.buffer.indexOf('\n')) >= 0) {

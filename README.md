@@ -38,7 +38,7 @@ Open Council is an idea council. `council vet` researches an idea on the live we
 4. **Research**, from the live web. Who is doing this now, with links. Who tried it before and failed, and why, with sources. If few people or nobody is doing it, why others might be staying away: regulation, unit economics, technical, distribution, or timing.
 5. **Verdict.** **go**, **no-go**, or **conditional**, with reasoning that ties back to the four sections above. A conditional verdict lists its conditions.
 
-Each brief is also saved as `brief-A.md`, `brief-B.md`, and `brief-C.md` next to `vet.md`. It needs no repository. It does not change your files.
+Each brief is also saved as `brief-A.md`, `brief-B.md`, and `brief-C.md` next to `vet.md`. Each seat's raw stdout, stderr, argv (the prompt cut to 200 characters), exit code and duration are saved as `seat-<provider>.raw.txt` and `seat-<provider>.meta.json` in that directory, including a failed call. It needs no repository. It does not change your files. Gemini research uses `agy -p` print mode, with the prompt as the argument right after `-p` and without `--dangerously-skip-permissions`. Plan seats stay on `agy acp`.
 
 That is 4 calls on your own CLI subscriptions: three research calls and one merge. `council approve` is a different command. That one is the human releasing a document the seats already signed.
 

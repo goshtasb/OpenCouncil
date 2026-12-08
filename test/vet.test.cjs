@@ -241,4 +241,68 @@ test('Claude research args are web tools only, and Grok research does not disabl
   assert.deepEqual(claude.CLAUDE_RESEARCH_ARGS, ['--permission-mode', 'bypassPermissions', '--tools', 'WebSearch,WebFetch', '--strict-mcp-config']);
   assert.ok(grok.GROK_RESEARCH_ARGS.includes('web_search,web_fetch'));
   assert.ok(!grok.GROK_RESEARCH_ARGS.includes('--disable-web-search'));
+  assert.equal(grok.GROK_RESEARCH_ARGS[grok.GROK_RESEARCH_ARGS.indexOf('--max-turns') + 1], '40');
+});
+
+test('a verdict after tool JSON, inside a fence, or in a json envelope still parses', () => {
+  const body = REPORT('no-go', 'grok');
+  assert.equal(lib.parseVetReport(`{"tool":"web_search","query":"quibi"}\n${body}`).verdict.decision, 'no-go');
+  assert.equal(lib.parseVetReport('```json\n' + body + '\n```').verdict.decision, 'no-go');
+  assert.equal(lib.parseVetReport(JSON.stringify({ text: '```json\n' + body + '\n```', stopReason: 'end_turn' })).verdict.decision, 'no-go');
+  assert.equal(lib.parseVetReport(JSON.stringify({ result: body })).verdict.decision, 'no-go');
+  assert.equal(lib.parseVetReport('{"tool":true}'), null);
+});
+
+test('vet asks every seat to record its raw output in the run directory', async () => {
+  const s = seats();
+  s.list.forEach(a => a.responses.push(REPORT('no-go', a.name)));
+  s.merger.responses.push(REPORT('no-go', 'merged'));
+  const dir = out();
+  await lib.runVet(IDEA, { researchers: s.researchers, merger: s.mergerSeat, outDir: dir, random: () => 0 });
+  assert.deepEqual(s.list.map(a => a.calls[0].options.trace), s.researchers.map(r => ({ dir, name: r.provider })));
+  assert.deepEqual(s.merger.calls[0].options.trace, { dir, name: `${s.mergerSeat.provider}-merge` });
+});
+
+test('grok research unwraps json output, keeps web search, and records a redacted prompt', async () => {
+  const { GrokCliAdapter } = require(path.join(__dirname, '..', 'dist', 'adapters', 'grok-cli.js'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grok-fake-'));
+  const bin = path.join(dir, 'grok');
+  const log = path.join(dir, 'args.json');
+  const body = REPORT('no-go', 'grok');
+  fs.writeFileSync(bin, `#!/usr/bin/env node
+const fs = require('fs');
+fs.writeFileSync(process.env.GROK_ARGS_LOG, JSON.stringify(process.argv.slice(2)));
+const text = 'tool {"tool":"web_search"}\\n\`\`\`json\\n' + process.env.GROK_BODY + '\\n\`\`\`';
+process.stdout.write(JSON.stringify({ text, stopReason: 'end_turn' }));
+`, { mode: 0o755 });
+  const savedBin = process.env.GROK_BIN;
+  const savedLog = process.env.GROK_ARGS_LOG;
+  const savedBody = process.env.GROK_BODY;
+  process.env.GROK_BIN = bin;
+  process.env.GROK_ARGS_LOG = log;
+  process.env.GROK_BODY = body;
+  try {
+    const prompt = 'P'.repeat(250);
+    const out = await new GrokCliAdapter().runPrompt(prompt, {
+      cwd: dir, permissionMode: 'research', model: 'grok-4.7', timeoutSeconds: 30,
+      trace: { dir, name: 'grok-cli' }
+    });
+    assert.equal(lib.parseVetReport(out).verdict.decision, 'no-go');
+    const args = JSON.parse(fs.readFileSync(log, 'utf8'));
+    assert.equal(args[args.indexOf('--output-format') + 1], 'json');
+    assert.equal(args[args.indexOf('--max-turns') + 1], '40');
+    assert.ok(args.includes('web_search,web_fetch'));
+    assert.equal(args.includes('--disable-web-search'), false);
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'seat-grok-cli.meta.json'), 'utf8'));
+    assert.equal(meta.attempts[0].exitCode, 0);
+    assert.ok(meta.attempts[0].promptHead.endsWith('…'));
+    assert.equal(JSON.stringify(meta.attempts[0].argv).includes('P'.repeat(201)), false);
+    const raw = fs.readFileSync(path.join(dir, 'seat-grok-cli.raw.txt'), 'utf8');
+    assert.match(raw, /web_search/);
+    assert.equal(raw.includes('P'.repeat(201)), false);
+  } finally {
+    if (savedBin === undefined) delete process.env.GROK_BIN; else process.env.GROK_BIN = savedBin;
+    if (savedLog === undefined) delete process.env.GROK_ARGS_LOG; else process.env.GROK_ARGS_LOG = savedLog;
+    if (savedBody === undefined) delete process.env.GROK_BODY; else process.env.GROK_BODY = savedBody;
+  }
 });

@@ -97,12 +97,93 @@ function stayingAwayOf(obj: Record<string, any>): string {
   return str(v);
 }
 
-/** The first JSON object in a reply, or null when the reply has no object. */
+function hasDecision(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const obj = value as Record<string, any>;
+  const verdict = obj.verdict && typeof obj.verdict === 'object' ? obj.verdict : obj;
+  return decisionOf(verdict.decision ?? verdict.verdict ?? obj.decision) !== null;
+}
+
+/** A `{...}` slice that respects strings, so a `{` inside a value does not open an object. */
+function balancedObject(text: string, start: number): string | null {
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (c === '\\') { esc = true; continue; }
+      if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') { inStr = true; continue; }
+    if (c === '{') depth++;
+    else if (c === '}') {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+function objectsIn(text: string): unknown[] {
+  const found: unknown[] = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] !== '{') { i++; continue; }
+    const slice = balancedObject(text, i);
+    if (!slice) { i++; continue; }
+    try {
+      found.push(JSON.parse(slice));
+      // A nested object, such as `verdict`, is inside this slice. It is not a second report.
+      i += slice.length;
+    } catch {
+      i++;
+    }
+  }
+  return found;
+}
+
+const ENVELOPE_KEYS = ['text', 'result', 'response', 'output', 'message'];
+
+function unwrapEnvelope(value: unknown, depth: number): unknown {
+  if (depth > 3 || !value || typeof value !== 'object' || Array.isArray(value)) return value;
+  if (hasDecision(value)) return value;
+  const obj = value as Record<string, any>;
+  for (const key of ENVELOPE_KEYS) {
+    if (typeof obj[key] !== 'string' || !obj[key].includes('{')) continue;
+    const inner = pickVerdict(obj[key], depth + 1);
+    if (inner && hasDecision(inner)) return inner;
+  }
+  return value;
+}
+
+function pickVerdict(text: string, depth = 0): unknown | null {
+  const candidates: unknown[] = [];
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{')) {
+    try { candidates.push(JSON.parse(trimmed)); } catch { /* preamble, or more than one value */ }
+  }
+  for (const match of text.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) {
+    const body = match[1].trim();
+    try { candidates.push(JSON.parse(body)); } catch { candidates.push(...objectsIn(body)); }
+  }
+  candidates.push(...objectsIn(text));
+  const unwrapped = candidates.map(item => unwrapEnvelope(item, depth));
+  for (let i = unwrapped.length - 1; i >= 0; i--) {
+    if (hasDecision(unwrapped[i])) return unwrapped[i];
+  }
+  return unwrapped.length ? unwrapped[unwrapped.length - 1] : null;
+}
+
+/**
+ * The verdict object in a reply. A `--output-format json` envelope is unwrapped (`text` or
+ * `result`). A fenced ```json block is read. When tool JSON precedes the verdict, the last
+ * object that has a decision is used. Null only when the reply has no JSON object.
+ */
 export function extractJsonObject(text: string): unknown {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
-  try { return JSON.parse(text.slice(start, end + 1)); } catch { return null; }
+  return pickVerdict(String(text || ''));
 }
 
 /**

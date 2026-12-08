@@ -3,9 +3,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { AgentAdapter, AgentRunOptions, requireOutput } from './base.js';
+import { assistantText, captureExec, stopReasonOf } from './trace.js';
 
-/** Web search and web fetch only. `--disable-web-search` is not set: that flag would remove the search this mode exists to do. */
-export const GROK_RESEARCH_ARGS = ['--tools', 'web_search,web_fetch', '--permission-mode', 'plan', '--max-turns', '16', '--no-subagents', '--no-memory'];
+/**
+ * Web search and web fetch only. `--disable-web-search` is not set: that flag would remove the search this mode exists to do.
+ * 40 turns matches the plan-mode budget. 16 was used up by search calls, so the final JSON never arrived.
+ */
+export const GROK_RESEARCH_ARGS = ['--tools', 'web_search,web_fetch', '--permission-mode', 'plan', '--max-turns', '40', '--no-subagents', '--no-memory'];
 
 export class GrokCliAdapter implements AgentAdapter {
   readonly name = 'grok-cli';
@@ -38,7 +42,9 @@ export class GrokCliAdapter implements AgentAdapter {
 
     const args: string[] = [
       '--prompt-file', promptFile,
-      '--output-format', 'plain'
+      // JSON keeps `text`/`result` and a stop reason even when the turn cap ends the call.
+      // Plain output prints nothing until a final message, so a capped research turn was unreadable.
+      '--output-format', 'json'
     ];
 
     if (options.permissionMode === 'research') {
@@ -66,12 +72,18 @@ export class GrokCliAdapter implements AgentAdapter {
     }
 
     try {
-      const subprocess = execa(bin, args, {
+      const { stdout } = await captureExec(bin, args, {
         cwd: options.cwd,
-        timeout: (options.timeoutSeconds || 480) * 1000
+        timeout: (options.timeoutSeconds || 480) * 1000,
+        trace: options.trace,
+        prompt
       });
-      const { stdout } = await subprocess;
-      return requireOutput(this.name, stdout);
+      const text = assistantText(stdout);
+      const stop = stopReasonOf(stdout);
+      if (!text.trim() && /max.?turns|max_turns|max_tokens/i.test(stop)) {
+        throw new Error(`grok-cli stopped at its turn limit (${stop})`);
+      }
+      return requireOutput(this.name, text);
     } finally {
       try {
         fs.rmSync(tempDir, { recursive: true, force: true });

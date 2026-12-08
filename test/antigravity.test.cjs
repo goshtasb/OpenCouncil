@@ -39,7 +39,9 @@ const args = process.argv.slice(2);
 const i = args.indexOf('--model');
 const model = i === -1 ? '' : args[i + 1];
 require('fs').appendFileSync(process.env.FAKE_AGY_LOG, model + '\\n');
+if (process.env.FAKE_AGY_ARGV) require('fs').appendFileSync(process.env.FAKE_AGY_ARGV, JSON.stringify(args) + '\\n');
 if (process.env.FAKE_AGY_INTERRUPT) { process.stdout.write(${JSON.stringify(`${'A long answer. '.repeat(100)}\n${FIXTURE}`)}); console.error('error: interrupted'); process.exit(1); }
+if (process.env.FAKE_AGY_STDOUT && !process.env.FAKE_AGY_REJECT_ALL && (model === '${ANTIGRAVITY_DEFAULT_MODEL}' || model === 'gemini-3.8-flash-high')) { process.stdout.write(process.env.FAKE_AGY_STDOUT); process.exit(0); }
 if (!process.env.FAKE_AGY_REJECT_ALL && (model === '${ANTIGRAVITY_DEFAULT_MODEL}' || model === 'gemini-3.8-flash-high')) { console.log('ok ' + model); process.exit(0); }
 process.stdout.write(${JSON.stringify(REJECTION('MODEL'))}.replace('MODEL', model));
 process.exit(Number(process.env.FAKE_AGY_REJECT_EXIT || 1));
@@ -47,17 +49,20 @@ process.exit(Number(process.env.FAKE_AGY_REJECT_EXIT || 1));
 `;
   fs.writeFileSync(path.join(dir, 'agy'), script, { mode: 0o755 });
   const saved = {};
-  for (const k of ['PATH', 'FAKE_AGY_LOG', 'FAKE_AGY_REJECT_EXIT', 'FAKE_AGY_REJECT_ALL', 'FAKE_AGY_INTERRUPT', 'FAKE_AGY_NO_ACP', 'COUNCIL_RETRY_DELAY_MS',
+  for (const k of ['PATH', 'FAKE_AGY_LOG', 'FAKE_AGY_ARGV', 'FAKE_AGY_STDOUT', 'FAKE_AGY_REJECT_EXIT', 'FAKE_AGY_REJECT_ALL', 'FAKE_AGY_INTERRUPT', 'FAKE_AGY_NO_ACP', 'COUNCIL_RETRY_DELAY_MS',
     'FAKE_ACP_LOG', 'FAKE_ACP_MODELS', 'FAKE_ACP_QUOTA', 'FAKE_ACP_COMMAND']) saved[k] = process.env[k];
   process.env.COUNCIL_RETRY_DELAY_MS = '0';
   process.env.PATH = `${dir}${path.delimiter}${process.env.PATH}`;
   process.env.FAKE_AGY_LOG = log;
+  const argvLog = path.join(dir, 'argv.log');
+  process.env.FAKE_AGY_ARGV = argvLog;
   process.env.FAKE_ACP_LOG = path.join(dir, 'acp.log');
   process.env.FAKE_ACP_MODELS = 'gemini-4-neon,gemini-4-argon,gemini-3.8-flash,claude-opus-5-5,gpt-oss-120b-medium';
   const acpLog = () => (fs.existsSync(process.env.FAKE_ACP_LOG) ? fs.readFileSync(process.env.FAKE_ACP_LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : []);
   const sets = () => acpLog().filter(e => e.set).map(e => [e.set, e.value]);
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
-  return Promise.resolve(fn({ dir, calls, acpLog, sets })).finally(() => {
+  const argsLog = () => (fs.existsSync(argvLog) ? fs.readFileSync(argvLog, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : []);
+  return Promise.resolve(fn({ dir, calls, argsLog, acpLog, sets })).finally(() => {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   });
 }
@@ -173,12 +178,48 @@ test('#46: a plan seat runs over agy acp in plan mode, with the CLI model id spl
   });
 });
 
-test('research allows a web fetch and still refuses a write; plan refuses the fetch', async () => {
-  await withFakeAgy(async ({ dir }) => {
-    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:fetch', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'FETCHED');
-    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:write', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'DENIED');
-    assert.equal(fs.existsSync(path.join(dir, 'fake-write.txt')), false);
+test('research uses agy print mode, with the prompt immediately after -p, and plan still refuses a web fetch', async () => {
+  await withFakeAgy(async ({ dir, calls, argsLog }) => {
+    const out = await new AntigravityAdapter().runPrompt('Search the web: who founded Quibi', {
+      cwd: dir, permissionMode: 'research', model: ANTIGRAVITY_DEFAULT_MODEL, timeoutSeconds: 30
+    });
+    assert.equal(out.trim(), `ok ${ANTIGRAVITY_DEFAULT_MODEL}`);
+    assert.deepEqual(calls(), [ANTIGRAVITY_DEFAULT_MODEL], 'research does not start agy acp');
+    const args = argsLog()[0];
+    assert.equal(args[0], '-p');
+    assert.match(args[1], /who founded Quibi/);
+    assert.notEqual(args[1], '--model');
+    assert.equal(args[args.indexOf('--output-format') + 1], 'json');
+    assert.equal(args.includes('--dangerously-skip-permissions'), false);
+    assert.equal(args.includes('--mode'), false);
+    assert.equal(args.includes('--add-dir'), false);
+    process.env.FAKE_AGY_STDOUT = JSON.stringify({ response: '{"verdict":{"decision":"no-go"}}' });
+    const wrapped = await new AntigravityAdapter().runPrompt('again', {
+      cwd: dir, permissionMode: 'research', model: ANTIGRAVITY_DEFAULT_MODEL, timeoutSeconds: 30
+    });
+    assert.equal(wrapped, '{"verdict":{"decision":"no-go"}}');
     assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:fetch', { cwd: dir, permissionMode: 'plan', timeoutSeconds: 30 }), 'DENIED');
+  });
+});
+
+test('a research call records raw stdout and redacts a long prompt', async () => {
+  await withFakeAgy(async ({ dir }) => {
+    const prompt = 'Q'.repeat(400);
+    const traceDir = path.join(dir, 'run');
+    await new AntigravityAdapter().runPrompt(prompt, {
+      cwd: dir, permissionMode: 'research', model: ANTIGRAVITY_DEFAULT_MODEL, timeoutSeconds: 30,
+      trace: { dir: traceDir, name: 'antigravity' }
+    });
+    const meta = JSON.parse(fs.readFileSync(path.join(traceDir, 'seat-antigravity.meta.json'), 'utf8'));
+    assert.equal(meta.attempts[0].exitCode, 0);
+    assert.ok(meta.attempts[0].durationMs >= 0);
+    assert.ok(meta.attempts[0].promptHead.endsWith('…'));
+    assert.equal(meta.attempts[0].promptHead.includes('Q'.repeat(201)), false);
+    assert.equal(JSON.stringify(meta.attempts[0].argv).includes('Q'.repeat(201)), false);
+    const raw = fs.readFileSync(path.join(traceDir, 'seat-antigravity.raw.txt'), 'utf8');
+    assert.match(raw, /--- stdout ---/);
+    assert.match(raw, new RegExp(`ok ${ANTIGRAVITY_DEFAULT_MODEL}`));
+    assert.equal(raw.includes('Q'.repeat(201)), false);
   });
 });
 
@@ -189,19 +230,15 @@ test('research refuses a local read and a shell command; plan may still read', a
   assert.equal(readOnlyPolicy(read, { cwd: '/', permissionMode: 'research' }), false);
   assert.equal(readOnlyPolicy({ title: 'cat /etc/passwd', kind: 'execute', command: 'cat /etc/passwd' }, { cwd: '/', permissionMode: 'research' }), false);
   assert.equal(readOnlyPolicy({ title: 'fetch', kind: 'fetch' }, { cwd: '/', permissionMode: 'research' }), true);
+  assert.equal(allowsResearchAsk({ title: 'web_search query', kind: 'other' }), true);
+  assert.equal(allowsResearchAsk({ title: 'fetch https://example.com/x', kind: 'other' }), true);
+  assert.equal(allowsResearchAsk({ title: 'Write https://example.com', kind: 'edit' }), false);
   assert.equal(readOnlyPolicy(read, { cwd: '/', permissionMode: 'plan' }), true);
   assert.equal(allowsResearchAsk(read, ['/tmp/public']), false);
   assert.equal(allowsResearchAsk({ title: 'Read note', kind: 'read', paths: ['/tmp/public/note.txt'] }, ['/tmp/public']), true);
   assert.equal(allowsResearchAsk({ title: 'Read note', kind: 'read' }, ['/tmp/public']), false);
   await withFakeAgy(async ({ dir }) => {
-    assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:read', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'DENIED');
     assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:read', { cwd: dir, permissionMode: 'plan', timeoutSeconds: 30 }), 'READ');
-    process.env.FAKE_ACP_COMMAND = 'cat /etc/passwd';
-    try {
-      assert.equal(await new AntigravityAdapter().runPrompt('SCENARIO:shell', { cwd: dir, permissionMode: 'research', timeoutSeconds: 30 }), 'DENIED');
-    } finally {
-      delete process.env.FAKE_ACP_COMMAND;
-    }
   });
 });
 

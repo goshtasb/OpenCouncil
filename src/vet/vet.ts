@@ -109,21 +109,25 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
   const gaps: string[] = [...(options.dropped || [])];
   const allowMissingSeats = options.allowMissingSeats === true;
   let calls = 0;
-  const run = async (seat: VetSeat, prompt: string): Promise<string> => {
+  const run = async (seat: VetSeat, prompt: string, traceName: string): Promise<string> => {
     calls++;
     if (seat.provider === 'ollama') gaps.push(`${seatName(seat)} has no web search, so its report is not research.`);
     return getAdapter(seat.provider).runPrompt(prompt, {
-      cwd, model: seat.model, systemPrompt: VET_SYSTEM_PROMPT, timeoutSeconds, permissionMode: 'research'
+      cwd, model: seat.model, systemPrompt: VET_SYSTEM_PROMPT, timeoutSeconds, permissionMode: 'research',
+      trace: { dir, name: traceName }
     });
   };
 
   try {
+    fs.mkdirSync(dir, { recursive: true });
     progress(`Research: ${researchers.map(seatName).join(', ')} look up competitors and failures separately (${researchers.length} calls).`);
     const prompt = researchPrompt(text);
-    const results: ResearcherResult[] = await Promise.all(researchers.map(async seat => {
+    const results: ResearcherResult[] = await Promise.all(researchers.map(async (seat, i) => {
       const base: ResearcherResult = { seat, name: seatName(seat), label: '' };
+      const same = researchers.filter(s => s.provider === seat.provider).length;
+      const traceName = same > 1 ? `research-${i + 1}-${seat.provider}` : seat.provider;
       try {
-        const answer = (await run(seat, prompt)).trim();
+        const answer = (await run(seat, prompt, traceName)).trim();
         const report = parseVetReport(answer);
         if (!report) return { ...base, text: answer, error: 'the reply had no verdict in the required JSON' };
         return { ...base, text: answer, report };
@@ -148,7 +152,7 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
     progress(`Verdict: ${seatName(merger)} merges ${labeled.length} anonymous reports (1 call).`);
     let merged: string;
     try {
-      merged = (await run(merger, synthesisPrompt(text, labeled))).trim();
+      merged = (await run(merger, synthesisPrompt(text, labeled), `${merger.provider}-merge`)).trim();
     } catch (err) {
       writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps: [...gaps, `${seatName(merger)} could not merge: ${errorText(err)}`], allowMissingSeats, seatTable: options.seatTable || '' });
       throw new Error(`${seatName(merger)} could not merge the reports: ${errorText(err)}. The reports are in ${dir}.`);
