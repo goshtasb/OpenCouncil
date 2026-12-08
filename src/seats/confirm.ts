@@ -60,7 +60,7 @@ export interface SeatRow {
 }
 
 export interface ExecResult { stdout: string; stderr: string; exitCode: number }
-export type ExecFn = (bin: string, args: string[], opts: { cwd: string; input?: string; timeoutMs: number }) => Promise<ExecResult>;
+export type ExecFn = (bin: string, args: string[], opts: { cwd: string; input?: string; timeoutMs: number; env?: NodeJS.ProcessEnv }) => Promise<ExecResult>;
 
 export interface ConfirmOptions {
   exec?: ExecFn;
@@ -314,9 +314,9 @@ function probeArgs(provider: string, model: string): { args: string[]; input?: s
   return { args: [] };
 }
 
-async function defaultExec(bin: string, args: string[], opts: { cwd: string; input?: string; timeoutMs: number }): Promise<ExecResult> {
+async function defaultExec(bin: string, args: string[], opts: { cwd: string; input?: string; timeoutMs: number; env?: NodeJS.ProcessEnv }): Promise<ExecResult> {
   try {
-    const result = await execa(bin, args, { cwd: opts.cwd, input: opts.input, timeout: opts.timeoutMs, reject: false });
+    const result = await execa(bin, args, { cwd: opts.cwd, input: opts.input, timeout: opts.timeoutMs, reject: false, env: opts.env ? { ...process.env, ...opts.env } : process.env });
     return { stdout: result.stdout || '', stderr: result.stderr || '', exitCode: result.exitCode ?? 1 };
   } catch (err: any) {
     return {
@@ -439,11 +439,29 @@ async function resolveRequest(seat: SeatSpec, facts: ProviderFacts, probes: Map<
       } else {
         let versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true });
         if (!versioned.ok && seat.provider === 'antigravity') {
-          const log = await exec(facts.cli, ['changelog'], { cwd, timeoutMs: quickMs });
-          const changelog = log.exitCode === 0 ? log.stdout : '';
-          versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true, changelog });
+          // PAGER=cat: a changelog that opens `less` never returns text to this capture, and the
+          // seat then looks like the families were never ordered. The temp cwd is only where the
+          // process starts; the product changelog does not depend on it.
+          const log = await exec(facts.cli, ['changelog'], {
+            cwd, timeoutMs: probeMs, env: { PAGER: 'cat', GIT_PAGER: 'cat', MANPAGER: 'cat' }
+          });
+          if (log.exitCode !== 0 || !String(log.stdout || '').trim()) {
+            const detail = String(log.stderr || log.stdout || '').trim().split(/\r?\n/).find(Boolean) || '';
+            const short = detail.replace(/\s+/g, ' ').slice(0, 160);
+            const why = log.exitCode !== 0
+              ? `agy changelog failed (exit ${log.exitCode}${short ? `: ${short}` : ''})`
+              : 'agy changelog produced no text';
+            versioned = {
+              ...versioned,
+              reason: versioned.reason.includes('the CLI does not say which is newer')
+                ? versioned.reason.replace('the CLI does not say which is newer', why)
+                : `${versioned.reason} ${why}`
+            };
+          } else {
+            versioned = resolveLatest(seat.provider, facts.listing, { ignoreUnresolvedMarker: true, changelog: log.stdout });
+          }
         }
-        if (versioned.ok) resolution = versioned;
+        if (versioned.ok || versioned.reason !== resolution.reason) resolution = versioned;
       }
     }
   }

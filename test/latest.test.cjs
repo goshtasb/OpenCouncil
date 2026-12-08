@@ -154,7 +154,7 @@ const AGY_MODELS = [
   'gemini-pro-orchestrator-neon, gemini-pro-orchestrator, gemini-pro-orchestrator-argon',
   'claude-opus-5-5-low/medium/high, claude-sonnet-5-5-low/medium/high'
 ].join('\n');
-// Newest-first, as `agy changelog` reads on the Mac. A line counts only when the family name is the last word.
+// Newest-first, as `agy changelog` reads on the Mac. A feature line does not choose a family.
 const AGY_CHANGELOG = [
   'Added Gemini 4 Neon',
   'Added Gemini 4 Neon image sizes.',
@@ -193,7 +193,8 @@ test('antigravity latest ignores orchestrator and Claude ids, and the changelog 
   });
   const failed = await lib.confirmSeats([{ name: 'Lead PM', provider: 'antigravity', model: 'latest' }], { exec: unread.exec, cwd: '/tmp' });
   assert.equal(failed[0].status, 'failed');
-  assert.match(failed[0].reason, /Pin a model id/);
+  assert.match(failed[0].reason, /agy changelog failed \(exit 1\)/);
+  assert.doesNotMatch(failed[0].reason, /does not say which is newer/);
   assert.doesNotMatch(failed[0].reason, /claude/);
 });
 
@@ -226,6 +227,21 @@ test('a help marker names the family through confirmSeats', async () => {
   assert.equal(rows[0].resolvedModel, 'gemini-4-neon-high');
 });
 
+const AGY_CHANGELOG_BULLET = [
+  '- Added Gemini 4 Carbon image sizes.',
+  '- Added Gemini 4 Neon (Low, Medium, High, and XHigh) to `/model` and `--model` when you sign in with Application Default Credentials.',
+  '- Added Gemini 4 Hydrogen (Low, Medium, High, and XHigh) and Gemini 4 Carbon (Low, Medium, and High) to `/model` and `--model`.'
+].join('\n');
+
+test('a real agy changelog bullet names Neon, and a feature line does not', () => {
+  assert.equal(lib.resolveLatest('antigravity', AGY_MODELS, { changelog: AGY_CHANGELOG_BULLET }).id, 'gemini-4-neon-high');
+  assert.equal(lib.geminiFamilyFromChangelog('Added Gemini 4 Neon image sizes.\n', ['gemini-4-neon']), null);
+  const missed = lib.resolveLatest('antigravity', AGY_MODELS, { changelog: 'no family announcement\n' });
+  assert.equal(missed.ok, false);
+  assert.match(missed.reason, /agy changelog did not name which family is newer/);
+  assert.doesNotMatch(missed.reason, /does not say which is newer/);
+});
+
 test('a changelog feature line does not choose a family', async () => {
   const featureFirst = 'Added Gemini 4 Carbon image sizes.\nAdded Gemini 4 Hydrogen\n';
   assert.equal(lib.resolveLatest('antigravity', AGY_MODELS, { changelog: featureFirst }).id, 'gemini-4-hydrogen-high');
@@ -241,6 +257,7 @@ test('a changelog feature line does not choose a family', async () => {
   assert.equal(rows[0].status, 'failed');
   assert.equal(rows[0].configuredModel, 'latest');
   assert.equal(rows[0].resolvedModel, '');
+  assert.match(rows[0].reason, /agy changelog did not name which family is newer/);
 });
 
 test('the benchmark pins the resolved ids and reuses the single arm only for claude-opus-5-5', () => {
@@ -265,7 +282,7 @@ function writeCli(dir, name, body) {
   fs.writeFileSync(file, `#!${process.execPath}\n${body}\n`, { mode: 0o755 });
 }
 
-function doctorWithAgy(changelogExit) {
+function runWithAgy(argv, changelogExit, changelogText = AGY_CHANGELOG) {
   const repo = makeRepo();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'council-agy-path-'));
   writeCli(dir, 'claude', `
@@ -284,7 +301,7 @@ console.log(JSON.stringify({ text: 'PONG', model: 'grok-4.7-build' }));
 const args = process.argv.slice(2);
 if (args.includes('--version')) { console.log('agy 1.5.25'); process.exit(0); }
 if (args[0] === 'models') { console.log(${JSON.stringify(AGY_MODELS)}); process.exit(0); }
-if (args[0] === 'changelog') { console.log(${JSON.stringify(AGY_CHANGELOG)}); process.exit(${changelogExit}); }
+if (args[0] === 'changelog') { console.log(${JSON.stringify(changelogText)}); process.exit(${changelogExit}); }
 if (args[0] === '--help') process.exit(0);
 console.log('PONG');
 `);
@@ -293,7 +310,7 @@ console.log('PONG');
   const node = process.env.PATH.split(path.delimiter).map(entry => path.join(entry, 'node')).find(file => fs.existsSync(file));
   if (node) fs.symlinkSync(node, path.join(dir, 'node'));
   const bin = path.join(__dirname, '..', 'bin', 'council.js');
-  return spawnSync(process.execPath, [bin, 'doctor'], {
+  return spawnSync(process.execPath, [bin, ...argv], {
     cwd: repo,
     encoding: 'utf8',
     env: { ...process.env, PATH: dir, HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'council-agy-home-')), COUNCIL_HOME: home, GROK_BIN: '' }
@@ -301,17 +318,32 @@ console.log('PONG');
 }
 
 test('doctor seats the changelog family and does not give a failed Gemini seat to Claude', () => {
-  const ok = doctorWithAgy(0);
+  const ok = runWithAgy(['doctor'], 0);
   const okText = `${ok.stdout}\n${ok.stderr}`;
   assert.equal(ok.status, 0, okText);
   assert.match(okText, /latest -> gemini-4-neon-high/);
   assert.match(okText, /Lead PM Gemini \(gemini-4-neon-high\)/);
   assert.doesNotMatch(okText, /Lead PM Claude/);
 
-  const failed = doctorWithAgy(1);
+  const failed = runWithAgy(['doctor'], 1);
   const failedText = `${failed.stdout}\n${failed.stderr}`;
   assert.notEqual(failed.status, 0);
-  assert.match(failedText, /Pin a model id/);
+  assert.match(failedText, /agy changelog failed \(exit 1/);
+  assert.doesNotMatch(failedText, /does not say which is newer/);
   assert.doesNotMatch(failedText, /would seat/);
   assert.doesNotMatch(failedText, /Lead PM Claude/);
+});
+
+test('vet preflight uses the same changelog tie-break as doctor', () => {
+  const ok = runWithAgy(['vet', '--preflight'], 0, AGY_CHANGELOG_BULLET);
+  const okText = `${ok.stdout}\n${ok.stderr}`;
+  assert.equal(ok.status, 0, okText);
+  assert.match(okText, /latest -> gemini-4-neon-high/);
+  assert.match(okText, /Model check passed/);
+
+  const failed = runWithAgy(['vet', '--preflight'], 2, '');
+  const failedText = `${failed.stdout}\n${failed.stderr}`;
+  assert.notEqual(failed.status, 0);
+  assert.match(failedText, /agy changelog failed \(exit 2\)/);
+  assert.doesNotMatch(failedText, /does not say which is newer/);
 });
