@@ -113,10 +113,11 @@ export function isQuotaNotice(text: string): boolean {
 // seats keep the CLI path unchanged.
 //
 // Research does not use that ACP session. Plan mode returned no `agent_message_chunk` on a web
-// search (an empty reply, then the same empty reply on the retry), while `agy -p` print mode
-// answered the same question. Research therefore uses print mode: the prompt is the argv element
-// immediately after `-p`, output is JSON, and `--dangerously-skip-permissions` is not passed.
-// The working directory is an empty folder that is deleted afterwards.
+// search (an empty reply, then the same empty reply on the retry). agy's plan mode is an outline
+// step, and it is ignored when slash commands are disabled. Research uses print mode: the prompt
+// is the argv element immediately after `-p`, output is JSON, slash commands are disabled, and
+// `--dangerously-skip-permissions` is not passed. The working directory is an empty folder that
+// is deleted afterwards. Plan seats keep the ACP permission callback.
 //
 // Two side effects of agy's plan mode, both outside the workspace: it may save its plan as
 // implementation_plan.md under ~/.gemini/antigravity-cli/brain, and it keeps its own session state there.
@@ -154,7 +155,10 @@ export class AntigravityAdapter implements AgentAdapter {
   private async runResearch(prompt: string, options: AgentRunOptions): Promise<string> {
     const timeoutSeconds = options.timeoutSeconds || 900;
     const text = withPreamble(prompt, options.systemPrompt);
-    const base = ['-p', text, '--output-format', 'json', '--print-timeout', `${timeoutSeconds}s`];
+    // The prompt is the argv element immediately after -p. `--disable-slash-commands` keeps an idea,
+    // or another model's report, from being expanded as a slash command. `--mode plan` is not passed:
+    // agy ignores that mode when slash commands are off, and plan mode is an outline step, not this search.
+    const base = ['-p', text, '--output-format', 'json', '--print-timeout', `${timeoutSeconds}s`, '--disable-slash-commands'];
     const argsFor = (model?: string) => [...base, ...(model ? ['--model', model] : []), ...(options.appendArgs || [])];
     const timeoutMs = (timeoutSeconds + 30) * 1000;
     let stdout: string;

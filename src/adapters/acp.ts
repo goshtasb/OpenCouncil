@@ -10,7 +10,7 @@
 // real, signed-in agy (Nov 2026): in plan mode it would not write a file that it wrote when allowed.
 import { spawn, ChildProcess } from 'child_process';
 import { AgentAdapter, AgentRunOptions, withPreamble } from './base.js';
-import { recordSeatCall } from './trace.js';
+import { safeRecordSeatCall } from './trace.js';
 
 export interface AcpAdapterOptions {
   name: string;
@@ -199,7 +199,7 @@ export class AcpAdapter implements AgentAdapter {
       throw err;
     } finally {
       clearTimeout(timer);
-      recordSeatCall(options.trace, {
+      safeRecordSeatCall(options.trace, {
         argv: [this.opts.command, ...this.opts.args],
         prompt,
         stdout: conn.rawStdout(),
@@ -213,13 +213,18 @@ export class AcpAdapter implements AgentAdapter {
   }
 }
 
+const WEB_TOOL_NAME = /^(web[_\s-]?search|web[_\s-]?fetch|fetch_url)$/i;
+
+/**
+ * A web search or fetch. A shell command is never one, including a command whose text contains a URL.
+ * `other` and `unknown` count only when the title is exactly a web-tool name. An empty kind does not.
+ */
 function isWebAsk(ask: AcpPermissionAsk): boolean {
+  if (ask.command) return false;
   const kind = (ask.kind || '').toLowerCase();
   if (kind === 'fetch' || kind === 'web' || kind === 'web_search' || kind === 'web_fetch') return true;
-  // agy has asked for a web fetch under kind `other`. A write or a shell command is not one of these.
-  if (kind && kind !== 'other' && kind !== 'unknown') return false;
-  const blob = `${ask.title || ''} ${ask.command || ''}`;
-  return /\bweb[_\s-]?search\b|\bweb[_\s-]?fetch\b|\bfetch_url\b|https?:\/\//i.test(blob);
+  if (kind !== 'other' && kind !== 'unknown') return false;
+  return WEB_TOOL_NAME.test((ask.title || '').trim());
 }
 
 function underAllowlist(filePath: string, allowlist: readonly string[]): boolean {
@@ -231,6 +236,7 @@ function underAllowlist(filePath: string, allowlist: readonly string[]): boolean
  * A local read or search is refused unless every path is under `allowlist`. The default list is empty.
  */
 export function allowsResearchAsk(ask: AcpPermissionAsk, allowlist: readonly string[] = RESEARCH_LOCAL_READ_ALLOWLIST): boolean {
+  if (ask.command) return false;
   const kind = (ask.kind || '').toLowerCase();
   if (kind === 'think' || isWebAsk(ask)) return true;
   if (kind !== 'read' && kind !== 'search') return false;

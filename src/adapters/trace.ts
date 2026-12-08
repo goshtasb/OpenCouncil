@@ -85,6 +85,23 @@ export function recordSeatCall(target: SeatTraceTarget | undefined, attempt: {
   fs.writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
 }
 
+/** A trace that cannot be written must not replace the seat's answer or its real error. */
+export function safeRecordSeatCall(target: SeatTraceTarget | undefined, attempt: {
+  argv: string[];
+  prompt: string;
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+  durationMs: number;
+  error?: string;
+}): void {
+  try {
+    recordSeatCall(target, attempt);
+  } catch (err: any) {
+    console.error(`[HARNESS] could not write the seat trace: ${err?.message || err}`);
+  }
+}
+
 /** Runs a CLI and records stdout, stderr, argv, exit code and duration before returning or throwing. */
 export async function captureExec(bin: string, args: string[], options: {
   cwd?: string;
@@ -115,7 +132,7 @@ export async function captureExec(bin: string, args: string[], options: {
     error = String(err?.shortMessage || err?.message || err);
     throw err;
   } finally {
-    recordSeatCall(options.trace, {
+    safeRecordSeatCall(options.trace, {
       argv: [bin, ...args],
       prompt: options.prompt || options.input || '',
       stdout,
