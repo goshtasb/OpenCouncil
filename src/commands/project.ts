@@ -106,8 +106,7 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
         }
       }
       if (rows.some(row => row.status !== 'confirmed')) {
-        if (configFile) console.log(`A seat in ${configFile} was not confirmed. Edit that file, or run \`council init --force\` to rewrite the seat models from the current defaults.`);
-        logger.error(formatConfirmFailure(rows));
+        logger.error(formatConfirmFailure(rows, configFile));
         process.exitCode = 1;
         return;
       }

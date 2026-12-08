@@ -66,6 +66,8 @@ test('a model the CLI does not list fails before a probe, and a 402 fails the pr
   assert.equal(lib.formatConfirmFailure(rows).includes('No AI CLI is ready'), false);
   const missing = rows.map(row => ({ ...row, reason: 'its CLI is not installed' }));
   assert.match(lib.formatConfirmFailure(missing), /No AI CLI is ready to hold a seat/);
+  assert.match(lib.formatConfirmFailure(rows, '/repo/.councilmen/config.yml'), /council init --force/);
+  assert.match(lib.formatConfirmFailure(rows, '/repo/.councilmen/config.yml'), /read before a \.councilmen config/);
 });
 
 test('a served model that is not the configured id is a mismatch, including a Claude alias that resolved to the other family', async () => {

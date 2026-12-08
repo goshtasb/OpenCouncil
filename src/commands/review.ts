@@ -5,6 +5,7 @@ import chalk from 'chalk';
 import { spawn, spawnSync } from 'child_process';
 import { REVIEW_DEBATE_ROUNDS, REVIEW_MAX_ROUNDS, REVIEW_MIN_ROUNDS, REVIEW_ROUNDS, ReviewResult, reviewConfig, runReview } from '../review/quick-review.js';
 import { describeLineup, lineupLines } from '../review/preflight.js';
+import { findConfigFile } from '../config.js';
 import { confirmSeats, formatConfirmFailure, formatSeatTable, seatSpecsForRepo } from '../seats/confirm.js';
 import { nothingFoundText, rulingNote } from '../replay/markdown-replay.js';
 import { resolveRepoRoot } from '../utils/paths.js';
@@ -74,7 +75,7 @@ export function registerReviewCommands(program: Command, ctx: CliContext): void 
       const seatChecks = await confirmSeats(await seatSpecsForRepo(repo));
       const seatTable = formatSeatTable(seatChecks);
       console.log(seatTable);
-      if (seatChecks.some(row => row.status !== 'confirmed')) throw new Error(formatConfirmFailure(seatChecks));
+      if (seatChecks.some(row => row.status !== 'confirmed')) throw new Error(formatConfirmFailure(seatChecks, findConfigFile(repo)));
       const ready = new Set<string>(seatChecks.map(row => row.provider));
       const { config, gates, notes } = await reviewConfig(repo, rounds, ready);
       const lineup = describeLineup(config.seats);

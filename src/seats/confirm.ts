@@ -171,13 +171,19 @@ export function formatSeatTable(rows: SeatRow[]): string {
   return lines.join('\n');
 }
 
-export function formatConfirmFailure(rows: SeatRow[]): string {
+/** What to do when the file `council doctor` read names a model that was not confirmed. */
+export function configModelHint(configFile: string): string {
+  return `A seat in ${configFile} was not confirmed. Edit the model in that file. \`council init --force\` rewrites .council/config.yml in this checkout from the current defaults. That file is read before a .councilmen config and before a config in a parent directory.`;
+}
+
+export function formatConfirmFailure(rows: SeatRow[], configFile?: string | null): string {
   const failed = rows.filter(row => row.status !== 'confirmed');
   const lines = failed.map(row => `  - ${row.seat} (configured ${row.configuredModel}): ${row.reason}`);
   let message = `Model check failed. No seat ran.\n${lines.join('\n')}`;
   if (rows.length && failed.length === rows.length && failed.every(row => /not installed/i.test(row.reason))) {
     message += '\nNo AI CLI is ready to hold a seat.';
   }
+  if (configFile) message += `\n${configModelHint(configFile)}`;
   return message;
 }
 

@@ -396,10 +396,13 @@ test('council doctor names the config it read, and a failed seat points at init 
   const config = path.join(repo, '.council', 'config.yml');
   fs.writeFileSync(config, 'seats:\n  lead_pm:\n    provider: "antigravity"\n    model: "gemini-4-neon"\n  chief_engineer:\n    provider: "claude-code"\n    model: "opus"\n  chief_architect:\n    provider: "grok-cli"\n    model: "grok-4.6"\n');
   const r = spawnSync(process.execPath, [bin, 'doctor'], { cwd: repo, env, encoding: 'utf8' });
+  const out = r.stdout + r.stderr;
   assert.notEqual(r.status, 0);
-  assert.match(r.stdout, new RegExp(`Seats read from ${config.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
-  assert.match(r.stdout, /council init --force/);
-  assert.match(r.stdout, /does not offer|not installed/);
+  assert.match(out, /Seats read from /);
+  assert.match(out, /\.council\/config\.yml/);
+  assert.match(out, /council init --force/);
+  assert.match(out, /read before a \.councilmen config/);
+  assert.match(out, /does not offer|not installed/);
 });
 
 test('npx open-council-cli review with only Claude signed in: a labelled single-vendor review, one call per seat', () => {

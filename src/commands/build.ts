@@ -62,7 +62,7 @@ export function registerBuildCommands(program: Command, ctx: CliContext): void {
       const seatChecks = await confirmSeats(await seatSpecsForRepo(repo));
       const seatTable = formatSeatTable(seatChecks);
       console.log(seatTable);
-      if (seatChecks.some(row => row.status !== 'confirmed')) throw new Error(formatConfirmFailure(seatChecks));
+      if (seatChecks.some(row => row.status !== 'confirmed')) throw new Error(formatConfirmFailure(seatChecks, findConfigFile(repo)));
       const ready = new Set<string>(seatChecks.map(row => row.provider));
       const { config, gates, notes } = await reviewConfig(repo, 1, ready);
       if (findConfigFile(repo)) {
