@@ -292,8 +292,8 @@ run_one() { # idea arm n syc
   mkdir -p "$out"
   if [ -f "$out/score.json" ] && grep -q '"status": "OK"' "$out/score.json"; then
     if [ "${PILOT:-}" = 1 ]; then return 0; fi
-    if node "$BENCH/lib/reuse.cjs" mismatch "$out" "$JUDGE_MODEL" "$(cross_expect)"; then
-      say "rejudge $(run_label "$idea" "$arm" "$n" "$syc") (judge model is not $JUDGE_MODEL / $(cross_expect))"
+    if ! node "$BENCH/lib/reuse.cjs" ready "$out" "$JUDGE_MODEL" "$(cross_expect)"; then
+      say "rejudge $(run_label "$idea" "$arm" "$n" "$syc") (judge is missing, partial, or not $JUDGE_MODEL / $(cross_expect))"
       judge_report "$out" "$idea" "$arm" "$n" "$syc"
       return 0
     fi

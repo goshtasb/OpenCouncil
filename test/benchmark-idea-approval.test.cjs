@@ -427,7 +427,64 @@ test('a finished v3 judge is kept, a partial one is rejudged, and a missing run 
     crossModel: 'grok-4.7'
   });
   assert.equal(resume.runs.find(run => run.run === 'single-1').kept, true);
+  assert.match(resume.runs.find(run => run.run === 'single-1').source, /idea-v3-/);
   assert.equal(fs.readFileSync(path.join(to, 'quibi-replay', 'single-1', 'judge.json'), 'utf8').includes('gemini-4-neon-high'), true);
+});
+
+test('a missing reused report copies nothing, and a kept run with no earlier entry does not invent a source path', () => {
+  const from = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-miss-'));
+  const to = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-miss-to-'));
+  fs.writeFileSync(path.join(to, 'plan.json'), JSON.stringify({
+    lines: ['quibi-replay single 1', 'quibi-replay single 1 syc']
+  }));
+  const src = path.join(from, 'quibi-replay', 'single-1');
+  fs.mkdirSync(src, { recursive: true });
+  fs.writeFileSync(path.join(src, 'report.json'), '{"verdict":{"decision":"no-go"}}\n');
+  fs.writeFileSync(path.join(from, 'commit.txt'), 'abc\n');
+  assert.throws(() => copyReused(from, to, 'council', 'harness', 'claude-opus-5-5'), /single-1-syc/);
+  assert.equal(fs.existsSync(path.join(to, 'quibi-replay')), false);
+  assert.equal(fs.existsSync(path.join(to, 'reuse.json')), false);
+
+  const keptDir = path.join(to, 'quibi-replay', 'single-1');
+  fs.mkdirSync(keptDir, { recursive: true });
+  fs.writeFileSync(path.join(keptDir, 'report.json'), '{"verdict":{"decision":"no-go"}}\n');
+  fs.writeFileSync(path.join(keptDir, 'judge.json'), JSON.stringify({ status: 'OK', model: 'gemini-4-neon-high' }));
+  fs.writeFileSync(path.join(keptDir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.7', served: 'grok-4.7-build' }));
+  fs.writeFileSync(path.join(to, 'plan.json'), JSON.stringify({ lines: ['quibi-replay single 1'] }));
+  const kept = copyReused(from, to, 'council', 'harness', 'claude-opus-5-5', {
+    primaryModel: 'gemini-4-neon-high',
+    crossModel: 'grok-4.7'
+  });
+  assert.equal(kept.runs[0].source, 'not recorded');
+  assert.equal(kept.runs[0].kept, true);
+});
+
+test('summary.md is not written when a copied score is OK but its judge is not the pinned ids', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-judge-wait-'));
+  const plan = {
+    lines: ['quibi-replay council 1', 'quibi-replay single 1'],
+    models: { judge: { id: 'gemini-4-neon-high' }, cross: { id: 'grok-4.7' } }
+  };
+  fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+  const score = { status: 'OK', gold: 'no-go', falseApprove: false, predecessorRecall: 1, competitorRecall: 1, urlHallucinationRate: 0, verdictExact: true, falseReject: null };
+  for (const name of ['council-1', 'single-1']) {
+    const run = path.join(dir, 'quibi-replay', name);
+    fs.mkdirSync(run, { recursive: true });
+    fs.writeFileSync(path.join(run, 'score.json'), JSON.stringify(score));
+  }
+  const council = path.join(dir, 'quibi-replay', 'council-1');
+  fs.writeFileSync(path.join(council, 'judge.json'), JSON.stringify({ status: 'OK', model: 'gemini-4-neon-high' }));
+  fs.writeFileSync(path.join(council, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.7', served: 'grok-4.7-build' }));
+  assert.deepEqual(summaryReady(dir, plan), ['quibi-replay single 1']);
+  assert.throws(() => summarize(dir), err => {
+    assert.deepEqual(err.missing, ['quibi-replay single 1']);
+    assert.equal(err.invalid, undefined);
+    return true;
+  });
+  const single = path.join(dir, 'quibi-replay', 'single-1');
+  fs.writeFileSync(path.join(single, 'judge.json'), JSON.stringify({ status: 'OK', model: 'gemini-4-neon-high' }));
+  fs.writeFileSync(path.join(single, 'cross.json'), JSON.stringify({ status: 'NOT_CROSS_JUDGED', model: 'grok-4.7', error: 'empty output' }));
+  assert.deepEqual(summaryReady(dir, plan), []);
 });
 
 test('the council pool starts before the rejudge pool finishes, and a sycophancy line keeps its suffix', () => {

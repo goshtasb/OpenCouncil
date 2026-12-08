@@ -86,7 +86,12 @@ function copyReused(from, to, runningArms, harnessCommit, singleModel, options) 
   const primaryModel = typeof opts.primaryModel === 'string' ? opts.primaryModel : '';
   const crossModel = typeof opts.crossModel === 'string' ? opts.crossModel : '';
   const judgeKnown = primaryModel.length > 0;
-  const runs = [];
+  const previous = readJson(path.join(to, 'reuse.json'));
+  const earlier = new Map();
+  if (previous && Array.isArray(previous.runs)) {
+    for (const row of previous.runs) earlier.set(`${row.idea}/${row.run}`, row);
+  }
+  const planned = [];
   const missing = [];
   const blocked = [];
   for (const line of plan.lines) {
@@ -95,13 +100,19 @@ function copyReused(from, to, runningArms, harnessCommit, singleModel, options) 
     const dest = path.join(to, run.rel);
     const name = path.basename(run.rel);
     if (judgeKnown && judgeReady(dest, primaryModel, crossModel)) {
-      runs.push({
+      const prev = earlier.get(`${run.idea}/${name}`);
+      const carried = prev && typeof prev.source === 'string' && prev.source && prev.source !== dest && prev.source !== 'not recorded'
+        ? prev
+        : null;
+      planned.push({
         idea: run.idea,
         arm: run.arm,
         run: name,
-        source: dest,
+        dest,
+        skipCopy: true,
+        source: carried ? carried.source : 'not recorded',
         bytes: fs.statSync(path.join(dest, 'report.json')).size,
-        commit: 'already in this directory',
+        commit: carried && carried.commit ? carried.commit : 'not recorded',
         kept: true,
         reason: 'judge ids match and the judge output is valid'
       });
@@ -127,20 +138,14 @@ function copyReused(from, to, runningArms, harnessCommit, singleModel, options) 
       else missing.push(run.rel);
       continue;
     }
-    fs.cpSync(chosen.dir, dest, { recursive: true });
-    if (!nonEmpty(path.join(dest, 'report.json'))) { missing.push(run.rel); continue; }
-    const kept = judgeKnown && judgeReady(dest, primaryModel, crossModel);
-    runs.push({
+    planned.push({
       idea: run.idea,
       arm: run.arm,
       run: name,
-      source: chosen.dir,
-      bytes: fs.statSync(path.join(chosen.dir, 'report.json')).size,
-      commit: sourceCommitOf(chosen.sourceRoot),
-      kept,
-      reason: kept
-        ? 'judge ids match and the judge output is valid'
-        : 'judge output is missing, partial, or not the pinned ids'
+      dest,
+      skipCopy: false,
+      sourceDir: chosen.dir,
+      sourceRoot: chosen.sourceRoot
     });
   }
   if (blocked.length) {
@@ -148,6 +153,36 @@ function copyReused(from, to, runningArms, harnessCommit, singleModel, options) 
   }
   if (missing.length) {
     throw new Error(`No reusable non-empty report.json for: ${missing.join(', ')}`);
+  }
+  const runs = [];
+  for (const item of planned) {
+    if (item.skipCopy) {
+      runs.push({
+        idea: item.idea,
+        arm: item.arm,
+        run: item.run,
+        source: item.source,
+        bytes: item.bytes,
+        commit: item.commit,
+        kept: true,
+        reason: item.reason
+      });
+      continue;
+    }
+    fs.cpSync(item.sourceDir, item.dest, { recursive: true });
+    const kept = judgeKnown && judgeReady(item.dest, primaryModel, crossModel);
+    runs.push({
+      idea: item.idea,
+      arm: item.arm,
+      run: item.run,
+      source: item.sourceDir,
+      bytes: fs.statSync(path.join(item.sourceDir, 'report.json')).size,
+      commit: sourceCommitOf(item.sourceRoot),
+      kept,
+      reason: kept
+        ? 'judge ids match and the judge output is valid'
+        : 'judge output is missing, partial, or not the pinned ids'
+    });
   }
   const data = {
     from: unique[0],
@@ -194,21 +229,28 @@ function judgeMismatch(dir, primaryModel, crossModel) {
 }
 
 /**
- * A reused judge can be kept when the report is present, both recorded ids match
- * the pinned ids (a Grok served id of exactly `<id>-build` counts), the primary
- * status is OK, and the cross status is OK or NOT_CROSS_JUDGED. A missing file,
- * a partial write, ERROR, or INVALID (including 402) is judged again.
+ * The judge files match the pinned ids. A Grok served id of exactly `<id>-build`
+ * counts. Primary status must be OK. Cross status must be OK or NOT_CROSS_JUDGED.
+ * A missing file, a partial write, ERROR, or INVALID (including 402) is not ready.
+ * This does not look at report.json: a scored run can be waiting on its judge.
  */
+function judgeOutputReady(dir, primaryModel, crossModel) {
+  const primaryFile = path.join(dir, 'judge.json');
+  const primary = readJson(primaryFile);
+  if (!primary || primary.status !== 'OK') return false;
+  if (recordedJudgeModel(primaryFile) !== String(primaryModel || '') || !servedAgrees(primary, false)) return false;
+  if (!crossModel) return true;
+  const crossFile = path.join(dir, 'cross.json');
+  const cross = readJson(crossFile);
+  if (!cross) return false;
+  if (recordedJudgeModel(crossFile) !== String(crossModel) || !servedAgrees(cross, true)) return false;
+  return cross.status === 'OK' || cross.status === 'NOT_CROSS_JUDGED';
+}
+
+/** A reused report can be kept only when the report is present and the judge output is ready. */
 function judgeReady(dir, primaryModel, crossModel) {
   if (!nonEmpty(path.join(dir, 'report.json'))) return false;
-  const mismatch = judgeMismatch(dir, primaryModel, crossModel);
-  if (mismatch.primary || mismatch.cross) return false;
-  const primary = readJson(path.join(dir, 'judge.json'));
-  if (!primary || primary.status !== 'OK') return false;
-  if (!crossModel) return true;
-  const cross = readJson(path.join(dir, 'cross.json'));
-  if (!cross) return false;
-  return cross.status === 'OK' || cross.status === 'NOT_CROSS_JUDGED';
+  return judgeOutputReady(dir, primaryModel, crossModel);
 }
 
 /** Reused runs in reuse.json whose judge is missing, partial, or not the pinned ids. */
@@ -343,6 +385,10 @@ function main() {
     const mismatch = judgeMismatch(args[0], args[1], cross);
     process.exit(mismatch.primary || mismatch.cross ? 0 : 1);
   }
+  if (cmd === 'ready') {
+    const cross = args[2] === '-' ? '' : (args[2] || '');
+    process.exit(judgeReady(args[0], args[1], cross) ? 0 : 1);
+  }
   if (cmd === 'list-rejudge') {
     const cross = args[2] === '-' ? '' : (args[2] || '');
     for (const row of runsToRejudge(args[0], args[1], cross)) {
@@ -353,12 +399,12 @@ function main() {
   if (cmd === 'pilot-report') {
     process.exit(pilotReport(args[0], args[1]));
   }
-  process.stderr.write('Usage: node reuse.cjs pilot|copy|copy-chain|cross-failed|mismatch|list-rejudge|pilot-report\n');
+  process.stderr.write('Usage: node reuse.cjs pilot|copy|copy-chain|cross-failed|mismatch|ready|list-rejudge|pilot-report\n');
   process.exit(1);
 }
 
 module.exports = {
-  pilotIdea, copyReused, crossFailed, judgeMismatch, judgeReady, runsToRejudge,
+  pilotIdea, copyReused, crossFailed, judgeMismatch, judgeReady, judgeOutputReady, runsToRejudge,
   reuseSection, seatCheckSection, pilotReport, servedAgrees, recordedArmModel, resolveResultsDir
 };
 if (require.main === module) main();
