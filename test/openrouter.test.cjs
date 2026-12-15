@@ -225,6 +225,13 @@ test('the default via is cli, and a saved choice is openrouter only when the fil
   fs.rmSync(lib.settingsPath());
 });
 
+test('page text drops script and style bodies, including a spaced closing tag', () => {
+  const text = lib.htmlText('<script>InventedCo</script ><style>Hidden</style> <p>Quibi</p>');
+  assert.equal(text.includes('InventedCo'), false);
+  assert.equal(text.includes('Hidden'), false);
+  assert.match(text, /Quibi/);
+});
+
 test('the harness does not open a private, local, or metadata URL', async () => {
   for (const url of [
     'http://127.0.0.1/', 'http://169.254.169.254/', 'http://localhost/', 'http://[::1]/',

@@ -37,11 +37,47 @@ async function unsafeHost(hostname: string): Promise<boolean> {
   }
 }
 
-function htmlText(raw: string): string {
-  return raw
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ');
+function cutBlock(raw: string, tag: string): string {
+  const lower = raw.toLowerCase();
+  const open = `<${tag}`;
+  const close = `</${tag}`;
+  let out = '';
+  let i = 0;
+  while (i < raw.length) {
+    const start = lower.indexOf(open, i);
+    if (start < 0) return out + raw.slice(i);
+    const next = lower[start + open.length];
+    if (next && next !== '>' && next !== '/' && !/\s/.test(next)) {
+      out += raw.slice(i, start + 1);
+      i = start + 1;
+      continue;
+    }
+    const end = lower.indexOf(close, start + open.length);
+    const gt = end < 0 ? -1 : raw.indexOf('>', end);
+    if (gt < 0) return out + raw.slice(i);
+    out += `${raw.slice(i, start)} `;
+    i = gt + 1;
+  }
+  return out;
+}
+
+function dropTags(raw: string): string {
+  let out = '';
+  let i = 0;
+  while (i < raw.length) {
+    const start = raw.indexOf('<', i);
+    if (start < 0) return out + raw.slice(i);
+    const end = raw.indexOf('>', start + 1);
+    if (end < 0) return out + raw.slice(i);
+    out += `${raw.slice(i, start)} `;
+    i = end + 1;
+  }
+  return out;
+}
+
+/** Visible text. Script and style bodies are removed, including a closing tag with a space. */
+export function htmlText(raw: string): string {
+  return dropTags(cutBlock(cutBlock(raw, 'script'), 'style'));
 }
 
 /** Opens an http(s) page the model cited. Private hosts are refused. */

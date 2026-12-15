@@ -66,4 +66,4 @@ export { completeOpenRouter, requestBody, redactSecrets, RESEARCH_TOOLS, OPENROU
 export { resolveVia, openRouterApiKey, readViaSetting, openRouterKeyPath, settingsPath } from './openrouter/key.js';
 export { sumCost, formatCost } from './openrouter/cost.js';
 export { OPENROUTER_RESEARCHERS, OPENROUTER_MERGER } from './openrouter/seats.js';
-export { openCitedPage } from './openrouter/pages.js';
+export { openCitedPage, htmlText } from './openrouter/pages.js';
