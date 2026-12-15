@@ -26,7 +26,7 @@ Want to hear when something ships? **Watch → Custom → Releases** at the top 
 ## Later
 
 - iOS Charm.
-- Windows support without WSL.
+- Code-council commands (`review`, `build`, `run`) on Windows without WSL. `council vet`, `council polish`, and `council doctor` already run natively.
 
 ## Shipped
 
