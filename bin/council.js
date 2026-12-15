@@ -29,8 +29,13 @@ function commandName(args) {
   return '';
 }
 
-const command = commandName(userArgs());
-if (process.platform === 'win32' && POSIX_ONLY.has(command)) {
+function asksForHelp(args) {
+  return args.some(arg => arg === '--help' || arg === '-h' || arg === '--version' || arg === '-V');
+}
+
+const args = userArgs();
+const command = commandName(args);
+if (process.platform === 'win32' && POSIX_ONLY.has(command) && !asksForHelp(args)) {
   console.error(
     `\`council ${command}\` needs a POSIX shell. On Windows, run it inside WSL.\n` +
     'These commands run in Windows itself: council vet, council polish, council doctor, and council setup.'

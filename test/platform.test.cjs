@@ -7,8 +7,8 @@ const { spawnSync } = require('node:child_process');
 
 const bin = path.join(__dirname, '..', 'bin', 'council.js');
 const posixMessage = /needs a POSIX shell/;
-const nativeCommands = [[], ['--help'], ['--version'], ['vet', '--help'], ['polish', '--help'], ['doctor', '--help'], ['setup'], ['not-a-command']];
-const posixCommands = [['init'], ['run'], ['review'], ['build'], ['office'], ['deliberate'], ['backlog']];
+const nativeCommands = [[], ['--help'], ['--version'], ['vet', '--help'], ['polish', '--help'], ['doctor', '--help'], ['setup'], ['approve', '--help'], ['not-a-command']];
+const posixCommands = [['init'], ['run'], ['review'], ['build'], ['office'], ['deliberate'], ['backlog'], ['approve']];
 
 function assertPosixOnly(result, args) {
   assert.ifError(result.error);
