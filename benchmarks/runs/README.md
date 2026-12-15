@@ -1,6 +1,6 @@
 # Run files
 
-The raw runs behind the code results in [Why ideas, not code](../../README.md#-why-ideas-not-code).
+The raw runs behind the first version, code mode, November 2026, in [History: the first version](../../README.md#-history-the-first-version-code-mode-nov-2026). These results say nothing about `council vet`.
 
 ## full-loop/
 
