@@ -207,7 +207,7 @@ A `gemini-cli` seat cannot separate the web from local reads, so it refuses rese
 
 The one-line install is in [Start here](#start-here). It is the path for someone who does not want a checkout.
 
-`council vet`, `council polish`, `council doctor`, and `council setup` run on macOS, Linux, and Windows. The code-council commands (`review`, `build`, `run`, and the project gates) still need a POSIX shell. On Windows, run those inside WSL.
+`council vet`, `council polish`, `council doctor`, and `council setup` run on macOS, Linux, and Windows. The code-council commands (`review`, `build`, `run`, and the project gates) still need a POSIX shell. On Windows, run those inside WSL. The launcher says so before it starts one.
 
 To build this repository yourself, Node 18 or newer:
 

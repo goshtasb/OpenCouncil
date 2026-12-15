@@ -32,6 +32,22 @@ jobs:
     - run: npm run build
     - run: npm test
 
+  windows:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Use Node.js 22
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22.x
+        cache: npm
+    - run: npm ci
+    - name: npm audit (fail on high or critical)
+      run: npm audit --audit-level=high
+    - run: npm run build
+    - name: Tests that do not need a POSIX shell
+      run: node --test test/platform.test.cjs test/vet.test.cjs test/polish.test.cjs
+
   gold-urls:
     runs-on: ubuntu-latest
     steps:
