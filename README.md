@@ -13,6 +13,40 @@ It was built to write and review code. On its own November 2026 benchmarks it lo
 
 </div>
 
+## Start here
+
+You do not need to know how to code.
+
+**Mac or Linux.** Paste this into Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/goshtasb/OpenCouncil/main/scripts/install.sh | sh
+```
+
+**Windows.** Paste this into PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/goshtasb/OpenCouncil/main/scripts/install.ps1 | iex
+```
+
+The installer adds Node.js 18 or newer if it is missing, then installs the `council` command. It does not ask for an administrator password. Until `open-council-cli@0.6.0` is on npm, the installer builds the current GitHub source instead. That is expected.
+
+Then:
+
+```text
+council setup
+```
+
+It asks one question: use the three apps you sign in to (Claude, Gemini, and Grok), or one OpenRouter key. It explains each missing piece and can run the Mac or Linux install command if you say yes. Then it sends one short word to each model. That check is not a verdict.
+
+```text
+council vet "your idea, in a sentence or two"
+```
+
+You get one verdict: go, no-go, or conditional, with the reasons and the pages those reasons came from.
+
+The three-app way is the default. One-key mode is newer and is not yet known to match the three-app results. The code-review commands (`review`, `build`, `run`, and the project gates) still need macOS, Linux, or Windows Subsystem for Linux. `council vet`, `council polish`, `council doctor`, and `council setup` are the ones meant for Windows itself.
+
 ## What it is
 
 Open Council is a command-line harness. It does not host a model. Each seat is a CLI you already pay for: Claude Code, Antigravity (`agy`, which serves Gemini), and Grok. The harness confirms the model, sends the prompt, keeps the raw output, and writes a report. A failed check, a failed gate, or a stalled council ends as a failure. It does not print success for a run that did not finish.
@@ -25,7 +59,7 @@ The code council is still in the tool. Three seats with fixed jobs draft a plan,
 
 `council polish` is a third command. The same three models critique a spec with no tools and no verdict, and one model merges a stronger draft.
 
-Git tag `v0.5.0` includes `council vet` and `council polish`. The copy on npm is still 0.4.0, which is the code council only, until 0.5.0 is published there. Install 0.5.0 from source, or from the GitHub release tarball once it is attached. See [Install](#install).
+Version 0.6.0 is the one the installer asks for. It includes `council vet`, `council polish`, and `council setup`. The copy on npm is still 0.4.0, which is the code council only, until 0.6.0 is published there. The git tag `v0.5.0` already exists and is not this version. See [Install](#install) and [Releases and audits](#releases-and-audits).
 
 ## Verdict rule
 
@@ -171,9 +205,11 @@ A `gemini-cli` seat cannot separate the web from local reads, so it refuses rese
 
 ## Install
 
-Node 18 or newer. `council vet`, `council polish`, `council doctor`, and `council setup` run on macOS, Linux, and Windows. The code-council commands (`review`, `build`, `run`, and the project gates) still need a POSIX shell. On Windows, run those inside WSL. The launcher says so before it starts one.
+The one-line install is in [Start here](#start-here). It is the path for someone who does not want a checkout.
 
-Git tag `v0.5.0` includes `council vet` and `council polish`. Install that tag from source:
+`council vet`, `council polish`, `council doctor`, and `council setup` run on macOS, Linux, and Windows. The code-council commands (`review`, `build`, `run`, and the project gates) still need a POSIX shell. On Windows, run those inside WSL. The launcher says so before it starts one.
+
+To build this repository yourself, Node 18 or newer:
 
 ```bash
 git clone https://github.com/goshtasb/OpenCouncil
@@ -188,7 +224,7 @@ You need the three CLIs signed in on your own plans: `claude`, `agy`, and `grok`
 
 To put `council` on your PATH from this checkout: `npm link`. The binaries are `council`, `open-council`, and `open-council-cli`.
 
-The package on npm is still the code council, version 0.4.0, until 0.5.0 is published there:
+The package on npm is still the code council, version 0.4.0, until 0.6.0 is published there:
 
 ```bash
 npm install -g open-council-cli
@@ -196,7 +232,7 @@ npm install -g open-council-cli
 npm install -g https://github.com/goshtasb/OpenCouncil/releases/download/v0.4.0/open-council-cli-0.4.0.tgz
 ```
 
-That install can `init`, `deliberate`, `review`, and `run`. It cannot `vet` or `polish`. The `v0.5.0` tarball, when the release carries one, is `open-council-cli-0.5.0.tgz` on the same download path.
+That install can `init`, `deliberate`, `review`, and `run`. It cannot `vet` or `polish`. Do not move the `v0.5.0` tag. The 0.6.0 tarball, when the release carries one, is `open-council-cli-0.6.0.tgz` on the same download path.
 
 As a Claude Code plugin, for the code-council loop inside a Claude session:
 
@@ -358,7 +394,7 @@ Copied from [`benchmarks/polish-critique-2026-12-r2/OWNER-RESULTS.md`](benchmark
 
 ## Releases and audits
 
-Versions are semantic versions in `package.json`. `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/). It records 0.1.0 onward. 0.2.1 through 0.4.0 are the releases that were already tagged. 0.5.0 is the next one.
+Versions are semantic versions in `package.json`. `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/). It records 0.1.0 onward. 0.2.1 through 0.5.0 are already tagged. 0.6.0 is the next publish. Publishing it to npm needs an npm login this repository does not store: from a clean `main` at 0.6.0, run `npm login` (or set `NPM_TOKEN`), then `npm publish`. `prepublishOnly` builds and tests first. Tag that commit `v0.6.0`. Do not move `v0.5.0`.
 
 To cut a release:
 

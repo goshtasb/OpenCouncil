@@ -12,6 +12,13 @@ versions follow [SemVer](https://semver.org/). Get notified of new versions with
 ### Changed
 - Dependabot ignores chalk major updates and pdfkit 0.21 and later. chalk 5+ is ESM-only, and pdfkit 0.21 pulls fontkit 3, which Node 18 cannot `require()`. pdfkit 0.16 through 0.20 still use fontkit 2. Patches on chalk 4 and pdfkit 0.15 can still open.
 
+## [0.6.0] — unreleased
+
+### Added
+- `scripts/install.sh` and `scripts/install.ps1`. One command installs Node.js 18 or newer when it is missing, then installs `open-council-cli@0.6.0` for the current user, without an administrator password. If 0.6.0 is not on npm yet, the installer builds the current GitHub source. `INSTALL_DRY_RUN=1` prints the plan and changes nothing. The PowerShell script is the Windows path.
+- `council setup` asks, in plain language, whether to use the three signed-in apps or one OpenRouter key. It names each missing app and the command that installs it. `--yes` prints those commands and does not run them. The OpenRouter key is saved in `~/.council/openrouter.key` (mode 0600) and is not printed. The choice is saved in `~/.council/settings.json` as `{"via":"cli"}` or `{"via":"openrouter"}`. A one-word model check runs unless `--no-test` is set. Setup does not vet an idea.
+- `npm run build` copies the office page with Node, so a Windows source install does not need `mkdir` or `cp`.
+
 ## [0.5.0] — 2026-12-15
 
 ### Added
@@ -187,6 +194,7 @@ First public release.
 - The zero-tool Architect seat stays tool-free across providers.
 
 [Unreleased]: https://github.com/goshtasb/OpenCouncil/compare/v0.5.0...HEAD
+[0.6.0]: https://github.com/goshtasb/OpenCouncil/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/goshtasb/OpenCouncil/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/goshtasb/OpenCouncil/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/goshtasb/OpenCouncil/compare/v0.3.1...v0.3.2

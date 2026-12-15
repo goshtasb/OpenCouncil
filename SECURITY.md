@@ -23,8 +23,9 @@ Particularly interested in: a path that reaches execution without the Operator's
 
 | Version | Supported |
 | :--- | :--- |
-| 0.5.x on `main` | yes |
-| 0.4.0, the copy published on npm | security fixes only, until 0.5.0 is published there |
+| 0.6.x on `main` | yes |
+| 0.5.x | yes |
+| 0.4.0, the copy published on npm | security fixes only, until 0.6.0 is published there |
 | older than 0.4.0 | no |
 
 The git tag is the version. `package.json` in that tag matches it.
