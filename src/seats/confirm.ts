@@ -16,7 +16,7 @@ import { DEFAULT_MODELS, detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIX
 import { CouncilConfig } from '../types.js';
 import { logger } from '../utils/logger.js';
 import { SeatName } from '../utils/prompts.js';
-import { acceptAntigravityMarker, antigravityMarkerIds, defaultMarker, expandListedToken, expandListingForMarkers, isAntigravityGeminiId, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
+import { acceptAntigravityMarker, antigravityMarkerIds, defaultMarker, excluded, expandListedToken, expandListingForMarkers, isAntigravityGeminiId, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
 
 export const MODEL_PROBE_PROMPT = 'Reply with the single word: PONG';
 
@@ -162,7 +162,8 @@ export function judgeIdentity(configured: string, served: string | null, offered
   // whose probe served a concrete id containing that alias (`opus` → `claude-opus-5-5`).
   // `opus` confirms only a served id that is a claude-opus model. A sonnet id does not.
   if (configured.toLowerCase() === 'opus' && served && !sameId(served, configured)) {
-    if (/claude-opus/i.test(served)) return { ok: true, confirmedModel: served, reason: '' };
+    if (/claude-opus/i.test(served) && !excluded(served)) return { ok: true, confirmedModel: served, reason: '' };
+    if (excluded(served)) return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which is a fast, mini, lite, or low model` };
     return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which is not a claude-opus model` };
   }
   const aliasName = configured.toLowerCase();

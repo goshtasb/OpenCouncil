@@ -42,6 +42,7 @@ test('latest follows a default marker, else the highest flagship, and never a fa
   assert.equal(lib.resolveLatest('claude-code', 'Use the Claude Agent SDK.').id, 'opus');
   assert.equal(lib.resolveLatest('claude-code', 'OAuth authentication is currently not supported. request_id: req_011Cad8bMLnLV5K51nXzeLJ8').id, 'opus');
   assert.equal(lib.resolveLatest('claude-code', 'Sonnet\nHaiku\n').ok, false);
+  assert.equal(lib.resolveLatest('claude-code', 'claude-opus-5-5-fast\nclaude-sonnet-5-5-fast\n').ok, false);
   assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon-xhigh\ngemini-4-neon-high\ngemini-4-neon-low\n').id, 'gemini-4-neon-high');
   assert.equal(lib.resolveLatest('antigravity', 'gemini-4-neon-high (default)\ngemini-4-carbon-high\n').id, 'gemini-4-neon-high');
   const tied = lib.resolveLatest('antigravity', GEMINI_LIST);

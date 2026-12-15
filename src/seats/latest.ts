@@ -131,7 +131,7 @@ export interface LatestResolution {
 }
 
 /** A hyphen-segment that is a smaller variant, not the flagship id. */
-function excluded(id: string): boolean {
+export function excluded(id: string): boolean {
   return id.toLowerCase().split(/[^a-z0-9]+/).some(part => EXCLUDED.has(part));
 }
 
@@ -228,8 +228,9 @@ function resolveClaude(offered: string[]): LatestResolution {
   if (!opus.length) {
     // `claude models` under a CI token or an API key does not list models. The text can still
     // contain a request id or a version. That is not a catalog, so latest is the alias `opus`.
-    // A real catalog that names Sonnet or Haiku and not Opus still fails.
-    if (!usable.some(isClaudeCatalogId)) return ok('opus');
+    // A real catalog that names Sonnet or Haiku and not Opus still fails. So does a catalog
+    // of only fast, mini, lite, or low ids: those are excluded, but they are still a catalog.
+    if (!offered.some(isClaudeCatalogId)) return ok('opus');
     return fail('Claude lists no Opus model, so latest cannot be resolved. Pin a model id (opus, or a claude-opus id).');
   }
   const concrete = opus.filter(id => id.toLowerCase() !== 'opus' && /\d/.test(id));

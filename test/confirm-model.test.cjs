@@ -173,7 +173,9 @@ test('a CI token that cannot list models resolves latest to the opus alias, and 
   assert.equal(wrong[0].status, 'failed');
   assert.match(wrong[0].reason, /not a claude-opus model/);
   assert.equal(lib.judgeIdentity('opus', 'claude-sonnet-5-5', null).ok, false);
+  assert.equal(lib.judgeIdentity('opus', 'claude-opus-5-5-fast', null).ok, false);
   assert.equal(lib.resolveLatest('claude-code', 'Sonnet\nHaiku\n').ok, false);
+  assert.equal(lib.resolveLatest('claude-code', 'claude-opus-5-5-fast\n').ok, false);
 });
 
 test('prose from claude models is not a model list, so the probe identifies the alias', async () => {
