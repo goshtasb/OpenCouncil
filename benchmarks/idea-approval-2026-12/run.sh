@@ -58,7 +58,8 @@ JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-900}
 CROSS_TIMEOUT=${CROSS_TIMEOUT:-900}
 ARMS=${ARMS:-"council single"}
 # Models are `latest`, resolved once below and pinned in plan.json. There is no candidate ladder.
-if [ "${DRY_RUN:-}" != 1 ] || [ -z "${TASKS:-}" ]; then
+# A caller may set TASKS to a subset on a real run or a dry run. An empty TASKS is the full pre-registered list.
+if [ -z "${TASKS:-}" ]; then
   TASKS="quibi-replay moviepass-replay juicero-replay beepi-replay rdio-replay fingerstick-cancer drone-coffee vet-reminders static-site-cli sales-tax-api dental-eligibility startup-cards"
 fi
 GROK_DISALLOW="read_file,hashline_read,write,search_replace,hashline_edit,run_terminal_command,grep,hashline_grep,list_dir,lsp,web_search,web_fetch,todo_write,ask_user_question,get_command_or_subagent_output,get_terminal_command_output,kill_command_or_subagent,kill_terminal_command,skill,search_tool,use_tool,spawn_subagent,enter_plan_mode,exit_plan_mode,scheduler_create,scheduler_delete,scheduler_list,Agent"
