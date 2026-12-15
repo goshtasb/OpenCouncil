@@ -15,6 +15,20 @@ Repository content, dependency manifests, issue text and tool output are treated
 
 ## Reporting a vulnerability
 
-Open a [security advisory](https://github.com/goshtasb/OpenCouncil/security/advisories/new), or an issue if it is not sensitive. Please include the session evidence if a council's behaviour is involved.
+Report an unfixed vulnerability in private. Use a [GitHub security advisory](https://github.com/goshtasb/OpenCouncil/security/advisories/new). Do not open a public issue, pull request, or discussion for it. The maintainer is @goshtasb. Include what you ran, the version or commit, what an attacker could do with it, and the session evidence if a council's behaviour is involved.
 
 Particularly interested in: a path that reaches execution without the Operator's typed approval, a way to make the harness report DONE when a gate failed, and anything that escapes the isolated execution clone.
+
+## Supported versions
+
+| Version | Supported |
+| :--- | :--- |
+| 0.5.x on `main` | yes |
+| 0.4.0, the copy published on npm | security fixes only, until 0.5.0 is published there |
+| older than 0.4.0 | no |
+
+The git tag is the version. `package.json` in that tag matches it.
+
+## What the CI checks
+
+Every pull request and push runs `npm audit --audit-level=high`. A high or critical advisory fails the job. Dependabot opens weekly update pull requests for npm and for GitHub Actions. CodeQL analyzes JavaScript and TypeScript on pull requests to `main`, on pushes to `main`, and every Monday.
