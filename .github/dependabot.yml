@@ -5,8 +5,36 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # execa 6+ is ESM-only and the call shape changed. This package is CommonJS and calls execa 5.
+      - dependency-name: execa
+        update-types:
+          - version-update:semver-major
+      # Commander 14 needs Node 20. Commander 15 is ESM-only and needs Node 22.12. CI still runs Node 18.
+      - dependency-name: commander
+        update-types:
+          - version-update:semver-major
+      # Stay on the @types/node 20 line. CI runs Node 18, 20, and 22.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+      # js-yaml 5 drops the default export and changes YAML 1.1 parsing of config files.
+      - dependency-name: js-yaml
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
