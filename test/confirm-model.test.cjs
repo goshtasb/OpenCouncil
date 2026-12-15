@@ -148,6 +148,36 @@ test('a Claude listing that names Sonnet and omits Opus still probes opus, and t
   assert.equal(lib.judgeIdentity('gemini-4-neon-high', 'gemini-4-neon-high', ['gemini-4-neon']).ok, false);
 });
 
+test('a CI token that cannot list models resolves latest to the opus alias, and the served id must be claude-opus', async () => {
+  const listing = 'OAuth authentication is currently not supported. request_id: req_011Cad8bMLnLV5K51nXzeLJ8\n';
+  const served = execOf({
+    'claude --version': { stdout: '2.1.347 (Claude Code)\n', stderr: '', exitCode: 0 },
+    'claude models': { stdout: listing, stderr: '', exitCode: 1 },
+    'claude probe': { stdout: JSON.stringify({ result: 'PONG', model: 'claude-opus-5-5' }), stderr: '', exitCode: 0 }
+  });
+  const rows = await lib.confirmSeats([{ name: 'Chief Engineer', provider: 'claude-code', model: 'latest' }], { exec: served.exec, cwd: '/tmp' });
+  assert.equal(rows[0].status, 'confirmed');
+  assert.equal(rows[0].configuredModel, 'latest -> opus');
+  assert.equal(rows[0].resolvedModel, 'opus');
+  assert.equal(rows[0].servedModel, 'claude-opus-5-5');
+  assert.equal(rows[0].confirmedModel, 'claude-opus-5-5');
+  assert.equal(served.calls.some(c => c.includes('--model') && c.includes('opus')), true);
+  assert.equal(served.calls.some(c => c.includes('claude-opus-4')), false);
+
+  const other = execOf({
+    'claude --version': { stdout: '2.1.347 (Claude Code)\n', stderr: '', exitCode: 0 },
+    'claude models': { stdout: listing, stderr: '', exitCode: 1 },
+    'claude probe': { stdout: JSON.stringify({ result: 'PONG', model: 'claude-sonnet-5-5' }), stderr: '', exitCode: 0 }
+  });
+  const wrong = await lib.confirmSeats([{ name: 'Chief Engineer', provider: 'claude-code', model: 'latest' }], { exec: other.exec, cwd: '/tmp' });
+  assert.equal(wrong[0].status, 'failed');
+  assert.match(wrong[0].reason, /not a claude-opus model/);
+  assert.equal(lib.judgeIdentity('opus', 'claude-sonnet-5-5', null).ok, false);
+  assert.equal(lib.judgeIdentity('opus', 'claude-opus-5-5-fast', null).ok, false);
+  assert.equal(lib.resolveLatest('claude-code', 'Sonnet\nHaiku\n').ok, false);
+  assert.equal(lib.resolveLatest('claude-code', 'claude-opus-5-5-fast\n').ok, false);
+});
+
 test('prose from claude models is not a model list, so the probe identifies the alias', async () => {
   const { exec, calls } = execOf({
     'claude --version': { stdout: '2.1.339 (Claude Code)\n', stderr: '', exitCode: 0 },
