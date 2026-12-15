@@ -184,6 +184,104 @@ test('vet.md, each research brief, and both prompts use the five sections in ord
   assert.equal(s.list[0].calls[0].options.permissionMode, 'research');
 });
 
+test('why sits under the verdict with sourced facts only, and a no-go stays a no-go', async () => {
+  const prompts = require(path.join(__dirname, '..', 'dist', 'vet', 'prompts.js'));
+  const verdictRule = 'go, no-go, or conditional. The reasoning must explicitly tie the decision back to the Idea breakdown, the Strong parts, the Weak parts, and the Research. If the decision is conditional, list the conditions. A conditional verdict is sound only if those conditions are met.';
+  const research = prompts.researchPrompt(IDEA);
+  const merge = prompts.synthesisPrompt(IDEA, [{ label: 'A', text: 'notes' }]);
+  assert.ok(research.includes(verdictRule));
+  assert.ok(merge.includes(verdictRule));
+  assert.equal(research.includes('what_would_change'), false);
+  assert.match(merge, /They do not change the decision/);
+  assert.match(merge, /No fact without a source/);
+  assert.match(merge, /What would change|what_would_change/);
+
+  const explained = JSON.stringify({
+    competitors: [
+      { name: 'Acme Reminders', url: 'https://example.com/acme', 'one-line': 'Clinic text reminders at $29 a month.' },
+      { name: 'Northstar', url: 'https://example.com/northstar', 'one-line': 'The same clinic reminders.' }
+    ],
+    failed_predecessors: [{ name: 'Pagerly', years: '2016-2019', url: 'https://example.com/pagerly', why_failed: 'Clinics already had reminders in their practice software.' }],
+    verdict: {
+      decision: 'no-go',
+      confidence: 0.8,
+      reasons: ['Research: the same product is already sold.'],
+      conditions: [],
+      why: [
+        { fact: 'Acme Reminders already sells clinic text reminders for $29 a month.', source: 'https://example.com/acme' },
+        { fact: 'Northstar sells the same clinic reminders.', source: 'https://example.com/northstar' },
+        { fact: 'Pagerly tried this from 2016 to 2019 and stopped because clinics already had reminders in their practice software.', source: 'https://example.com/pagerly' },
+        { fact: 'A fourth claim with no source.', source: '' },
+        { fact: 'A fifth claim with a note instead of a link.', source: 'see the research' },
+        'Clinics pay about $29 a month for this. https://example.com/price',
+        { fact: 'Sixth sourced fact is past the cap.', source: 'https://example.com/sixth' },
+        { fact: 'Seventh sourced fact is past the cap.', source: 'https://example.com/seventh' }
+      ],
+      what_would_change: 'A channel these clinic tools do not offer, named against that list, would move this to conditional. The research does not show one.'
+    }
+  });
+  const parsed = lib.parseVetReport(explained);
+  assert.equal(parsed.verdict.decision, 'no-go');
+  assert.deepEqual(parsed.verdict.why.map(item => item.source), [
+    'https://example.com/acme',
+    'https://example.com/northstar',
+    'https://example.com/pagerly',
+    'https://example.com/price',
+    'https://example.com/sixth'
+  ]);
+  assert.equal(parsed.verdict.why.some(item => /no source|see the research|seventh/i.test(item.fact)), false);
+  const md = lib.renderVetMarkdown(parsed);
+  const whyBlock = [
+    '**no-go**',
+    '',
+    '### Why',
+    '',
+    '1. Acme Reminders already sells clinic text reminders for $29 a month. (https://example.com/acme)',
+    '2. Northstar sells the same clinic reminders. (https://example.com/northstar)',
+    '3. Pagerly tried this from 2016 to 2019 and stopped because clinics already had reminders in their practice software. (https://example.com/pagerly)',
+    '4. Clinics pay about $29 a month for this. (https://example.com/price)',
+    '5. Sixth sourced fact is past the cap. (https://example.com/sixth)'
+  ].join('\n');
+  assert.ok(md.includes(whyBlock), md);
+  const verdictAt = md.indexOf('**no-go**');
+  const whyAt = md.indexOf('\n### Why\n');
+  assert.ok(whyAt > verdictAt);
+  assert.ok(whyAt < md.indexOf('Confidence:'));
+  assert.match(md, /### What would change this verdict\n\nA channel these clinic tools do not offer/);
+  assert.equal(md.includes('A fourth claim'), false);
+
+  const go = lib.parseVetReport(JSON.stringify({
+    verdict: { decision: 'go', confidence: 0.6, reasons: ['It works as specified.'], why: [{ fact: 'One person can run it offline.', source: 'https://example.com/offline' }], what_would_change: 'This text must not become a section.' }
+  }));
+  assert.equal(go.verdict.decision, 'go');
+  const goMd = lib.renderVetMarkdown(go);
+  assert.match(goMd, /### Why\n\n1\. One person can run it offline\. \(https:\/\/example\.com\/offline\)/);
+  assert.equal(goMd.includes('### What would change this verdict'), false);
+  assert.equal(goMd.includes('This text must not become a section'), false);
+
+  const old = lib.parseVetReport(REPORT('no-go', 'old'));
+  assert.deepEqual(old.verdict.why, []);
+  assert.equal(old.verdict.whatWouldChange, '');
+  assert.equal(old.verdict.decision, 'no-go');
+  const oldMd = lib.renderVetMarkdown(old);
+  assert.match(oldMd, /### Why\n\nNone stated\./);
+  assert.match(oldMd, /### What would change this verdict\n\nNot stated\./);
+
+  const s = seats();
+  s.list.forEach(a => a.responses.push(REPORT('no-go', a.name)));
+  s.merger.responses.push(explained);
+  const dir = out();
+  const r = await lib.runVet(IDEA, { researchers: s.researchers, merger: s.mergerSeat, outDir: dir, random: () => 0 });
+  assert.equal(r.report.verdict.decision, 'no-go');
+  const vetMd = fs.readFileSync(r.mdPath, 'utf8');
+  assert.ok(vetMd.includes(whyBlock));
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'vet.json'), 'utf8'));
+  assert.equal(saved.report.verdict.decision, 'no-go');
+  assert.equal(saved.report.verdict.why.length, 5);
+  assert.equal(saved.report.verdict.why[0].source, 'https://example.com/acme');
+  assert.match(saved.report.verdict.whatWouldChange, /would move this to conditional/);
+});
+
 test('a seat with no usable report stops the vet, and --allow-missing-seats says so in vet.md', async () => {
   const s = seats();
   s.list[0].responses.push(REPORT('no-go', 'a'));

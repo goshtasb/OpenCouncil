@@ -37,7 +37,7 @@ export * from './review/preflight.js';
 export * from './polish/prompts.js';
 export * from './polish/polish.js';
 export {
-  type VetDecision, type VetPoint, type IdeaBreakdown, type VetCompetitor, type VetPredecessor, type VetVerdict, type VetReport,
+  type VetDecision, type VetPoint, type IdeaBreakdown, type VetCompetitor, type VetPredecessor, type VetWhyFact, type VetVerdict, type VetReport,
   VET_SECTION_HEADINGS, VET_RESEARCH_HEADINGS,
   extractJsonObject, parseVetReport, renderVetMarkdown
 } from './vet/schema.js';

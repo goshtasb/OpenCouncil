@@ -34,7 +34,16 @@ export interface IdeaBreakdown {
 
 export interface VetCompetitor { name: string; url: string; oneLine: string }
 export interface VetPredecessor { name: string; years: string; url: string; whyFailed: string }
-export interface VetVerdict { decision: VetDecision; confidence: number; reasons: string[]; conditions: string[] }
+/** One plain sentence under the verdict, kept only when it has a source URL. */
+export interface VetWhyFact { fact: string; source: string }
+export interface VetVerdict {
+  decision: VetDecision;
+  confidence: number;
+  reasons: string[];
+  conditions: string[];
+  why: VetWhyFact[];
+  whatWouldChange: string;
+}
 
 export interface VetReport {
   ideaBreakdown: IdeaBreakdown;
@@ -89,6 +98,32 @@ function breakdownOf(v: unknown): IdeaBreakdown {
     keyAssumptions: reasonsOf(o.key_assumptions ?? o.keyAssumptions),
     whatHasToBeTrue: reasonsOf(o.what_has_to_be_true ?? o.whatHasToBeTrue)
   };
+}
+
+function sourceUrl(v: unknown): string {
+  const s = str(v).replace(/[)\].,]+$/, '');
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+/** Keeps at most five facts. A fact with no http(s) source is left out. */
+function whyOf(v: unknown): VetWhyFact[] {
+  const items = Array.isArray(v) ? v : [];
+  const facts: VetWhyFact[] = [];
+  for (const item of items) {
+    let fact = '';
+    let source = '';
+    if (typeof item === 'string') {
+      source = sourceUrl(item.match(/https?:\/\/\S+/i)?.[0]);
+      fact = source ? item.replace(item.match(/https?:\/\/\S+/i)?.[0] || '', '').replace(/\s+/g, ' ').trim() : '';
+    } else if (item && typeof item === 'object') {
+      fact = str((item as any).fact ?? (item as any).sentence ?? (item as any).text);
+      source = sourceUrl((item as any).source ?? (item as any).url ?? (item as any).link);
+    }
+    if (!fact || !source) continue;
+    facts.push({ fact, source });
+    if (facts.length === 5) break;
+  }
+  return facts;
 }
 
 function stayingAwayOf(obj: Record<string, any>): string {
@@ -189,8 +224,10 @@ export function extractJsonObject(text: string): unknown {
 /**
  * Reads the schema out of a model's reply. Returns null when the decision is missing or not one of
  * go, no-go, conditional. Extra keys are ignored. `one-line` and `one_line` are the same field.
- * Missing idea breakdown, strong parts, weak parts, why-staying-away, and conditions become empty,
- * so a reply that only has the original competitors / failed predecessors / verdict keys still parses.
+ * Missing idea breakdown, strong parts, weak parts, why-staying-away, conditions, why, and
+ * what-would-change become empty, so a reply that only has the original competitors / failed
+ * predecessors / verdict keys still parses. A why sentence with no source URL is left out.
+ * These fields explain the decision. They do not change it.
  */
 export function parseVetReport(text: string): VetReport | null {
   const raw = extractJsonObject(text);
@@ -222,7 +259,9 @@ export function parseVetReport(text: string): VetReport | null {
       decision,
       confidence: Number.isFinite(confidence) ? confidence : Number.NaN,
       reasons: reasonsOf(verdictRaw.reasons ?? verdictRaw.top_reasons ?? verdictRaw['top reasons'] ?? obj.reasons),
-      conditions: reasonsOf(verdictRaw.conditions ?? obj.conditions)
+      conditions: reasonsOf(verdictRaw.conditions ?? obj.conditions),
+      why: whyOf(verdictRaw.why ?? obj.why),
+      whatWouldChange: str(verdictRaw.what_would_change ?? verdictRaw.whatWouldChange ?? obj.what_would_change ?? obj.whatWouldChange)
     }
   };
 }
@@ -264,7 +303,11 @@ export function renderVetMarkdown(report: VetReport): string {
     if (p.whyFailed) lines.push(`  ${p.whyFailed}`);
   }
   lines.push('', VET_RESEARCH_HEADINGS[2], '', report.whyStayingAway || 'Not stated.', '');
-  lines.push(VET_SECTION_HEADINGS[4], '', `**${report.verdict.decision}**`, '');
+  lines.push(VET_SECTION_HEADINGS[4], '', `**${report.verdict.decision}**`, '', '### Why', '');
+  const why = report.verdict.why || [];
+  if (why.length) why.forEach((item, i) => lines.push(`${i + 1}. ${item.fact} (${item.source})`));
+  else lines.push('None stated.');
+  lines.push('');
   if (Number.isFinite(report.verdict.confidence)) lines.push(`Confidence: ${report.verdict.confidence}`, '');
   lines.push('The reasoning below ties the decision back to the idea breakdown, the strong parts, the weak parts, and the research.', '');
   if (report.verdict.reasons.length) report.verdict.reasons.forEach((r, i) => lines.push(`${i + 1}. ${r}`));
@@ -273,6 +316,9 @@ export function renderVetMarkdown(report: VetReport): string {
     lines.push('', '### Conditions', '');
     if (report.verdict.conditions.length) report.verdict.conditions.forEach((c, i) => lines.push(`${i + 1}. ${c}`));
     else lines.push('None listed.');
+  }
+  if (report.verdict.decision === 'no-go' || report.verdict.decision === 'conditional') {
+    lines.push('', '### What would change this verdict', '', report.verdict.whatWouldChange || 'Not stated.');
   }
   lines.push('');
   return lines.join('\n');
