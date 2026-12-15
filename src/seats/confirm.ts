@@ -160,6 +160,11 @@ function isClaudeAlias(configured: string): boolean {
 export function judgeIdentity(configured: string, served: string | null, offered: string[] | null, provider?: string): { ok: boolean; confirmedModel: string; reason: string } {
   // The only case that confirms without the configured id being on the list: a Claude alias
   // whose probe served a concrete id containing that alias (`opus` → `claude-opus-5-5`).
+  // `opus` confirms only a served id that is a claude-opus model. A sonnet id does not.
+  if (configured.toLowerCase() === 'opus' && served && !sameId(served, configured)) {
+    if (/claude-opus/i.test(served)) return { ok: true, confirmedModel: served, reason: '' };
+    return { ok: false, confirmedModel: '', reason: `the provider served "${served}", which is not a claude-opus model` };
+  }
   const aliasName = configured.toLowerCase();
   const aliasHit = Boolean(served) && !sameId(served!, configured) && isClaudeAlias(configured)
     && served!.toLowerCase().split(/[^a-z0-9]+/).includes(aliasName);
