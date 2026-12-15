@@ -272,6 +272,28 @@ OPENROUTER_API_KEY=sk-or-... bash benchmarks/idea-approval-2026-12/run-openroute
 
 `~/.council/settings.json` with `{"via":"openrouter"}` makes vet and polish use one-key mode when you omit `--via`. `--via cli` forces the three CLIs. The default, with no file and no flag, remains the three CLIs.
 
+## No install
+
+A browser page does the same vet. You paste an idea and an OpenRouter key. The key stays in that browser tab. The page sends it only to OpenRouter. This site's server refuses a request that carries the key, does not store it, and does not write requests to a log. The idea is sent to the server so the prompt matches `council vet`. Claude, Gemini, and Grok all have to answer. A company or a Why fact is kept only when that URL was fetched. The verdict word is the merger's.
+
+```bash
+npm ci
+npm run build
+node web/server.cjs
+```
+
+Open `http://localhost:8787`. The port is `PORT` or 8787.
+
+To host it, the repository includes a `Dockerfile` and a `render.yaml` for Render. The web service has no API key in its environment. Connecting the host is the owner's account: in Render, New → Blueprint, and point it at this repo. Any other host that can build the Dockerfile works the same way. Do not set `OPENROUTER_API_KEY` on that service.
+
+A Telegram bot is optional and separate. It uses the operator's key, so people text an idea and do not paste a key into the chat. It is not part of the public web service.
+
+```bash
+TELEGRAM_BOT_TOKEN=... OPENROUTER_API_KEY=... node telegram/bot.cjs
+```
+
+The bot token comes from BotFather. The process was not started here, and no bot is deployed.
+
 ## Config
 
 `council init` writes `.council/config.yml` in the repository. `council init --force` rewrites that file and leaves personas, contracts, and standards as they are. A `.councilmen/config.yml` is read before `.council`, and a config in a parent directory is read if this checkout has none.

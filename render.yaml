@@ -1,0 +1,12 @@
+# One-click web service. The OpenRouter key is typed in the browser.
+# Do not add OPENROUTER_API_KEY or TELEGRAM_BOT_TOKEN to this service.
+services:
+  - type: web
+    name: open-council
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "10000"
