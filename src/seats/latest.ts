@@ -214,11 +214,22 @@ function tokens(id: string): string[] {
   return id.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 }
 
+const CLAUDE_FAMILIES = new Set(['opus', 'sonnet', 'haiku', 'fable']);
+
+/** An alias or a `claude-…` id. A request id or a version string is not a catalog entry. */
+function isClaudeCatalogId(id: string): boolean {
+  const lower = id.toLowerCase();
+  return CLAUDE_FAMILIES.has(lower) || lower.startsWith('claude-');
+}
+
 function resolveClaude(offered: string[]): LatestResolution {
   const usable = offered.filter(id => !excluded(id));
-  const opus = usable.filter(id => tokens(id).includes('opus'));
+  const opus = usable.filter(id => isClaudeCatalogId(id) && tokens(id).includes('opus'));
   if (!opus.length) {
-    if (!offered.length) return ok('opus');
+    // `claude models` under a CI token or an API key does not list models. The text can still
+    // contain a request id or a version. That is not a catalog, so latest is the alias `opus`.
+    // A real catalog that names Sonnet or Haiku and not Opus still fails.
+    if (!usable.some(isClaudeCatalogId)) return ok('opus');
     return fail('Claude lists no Opus model, so latest cannot be resolved. Pin a model id (opus, or a claude-opus id).');
   }
   const concrete = opus.filter(id => id.toLowerCase() !== 'opus' && /\d/.test(id));
