@@ -25,6 +25,16 @@ updates:
       - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
+      # chalk 5+ is ESM-only. This package is CommonJS and calls chalk 4.
+      - dependency-name: chalk
+        update-types:
+          - version-update:semver-major
+      # pdfkit 0.16+ depends on fontkit 3, which is ESM-only. Node 18 cannot require() it.
+      # 0.15.x patches can still open.
+      - dependency-name: pdfkit
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:
