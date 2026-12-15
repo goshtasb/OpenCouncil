@@ -123,7 +123,7 @@ runs:
 
     - name: Keep the replay
       if: steps.guard.outputs.run == 'true' && always() && steps.review.outputs.out != ''
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: open-council-review
         path: |
