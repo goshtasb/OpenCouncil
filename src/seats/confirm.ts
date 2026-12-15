@@ -16,6 +16,7 @@ import { DEFAULT_MODELS, detectProviders, planSeats, PROVIDER_CLIS, PROVIDER_FIX
 import { CouncilConfig } from '../types.js';
 import { logger } from '../utils/logger.js';
 import { SeatName } from '../utils/prompts.js';
+import { confirmOpenRouterSeats, OpenRouterConfirmDeps } from '../openrouter/confirm.js';
 import { acceptAntigravityMarker, antigravityMarkerIds, defaultMarker, excluded, expandListedToken, expandListingForMarkers, isAntigravityGeminiId, isLatestRequest, mapServedToListed, resolveLatest } from './latest.js';
 
 export const MODEL_PROBE_PROMPT = 'Reply with the single word: PONG';
@@ -57,6 +58,10 @@ export interface SeatRow {
   confirmedModel: string;
   status: 'confirmed' | 'failed';
   reason: string;
+  /** OpenRouter Gemini flagship seats. Absent for everyone else. */
+  reasoningEffort?: 'high';
+  /** OpenRouter catalog token prices, when the model list included them. */
+  tokenPrice?: { prompt: number; completion: number } | null;
 }
 
 export interface ExecResult { stdout: string; stderr: string; exitCode: number }
@@ -67,6 +72,8 @@ export interface ConfirmOptions {
   /** Probe budget. Version and model-list calls use a shorter budget. */
   timeoutSeconds?: number;
   cwd?: string;
+  /** Injected by tests. Live commands omit it and use the real OpenRouter API. */
+  openrouter?: OpenRouterConfirmDeps;
 }
 
 const MODEL_ALIASES = new Set(['opus', 'sonnet', 'haiku', 'fable', 'best', 'default', 'opusplan']);
@@ -227,7 +234,11 @@ export function confirmedSeats<T extends { provider: string; model?: string }>(s
   for (const seat of seats) {
     const row = ok.get(`${seat.provider}\0${seat.model || ''}`);
     if (!row) continue;
-    out.push(row.resolvedModel && row.resolvedModel !== (seat.model || '') ? { ...seat, model: row.resolvedModel } : seat);
+    const next = { ...seat } as T & { reasoningEffort?: 'high'; tokenPrice?: { prompt: number; completion: number } | null };
+    if (row.resolvedModel && row.resolvedModel !== (seat.model || '')) next.model = row.resolvedModel;
+    if (row.reasoningEffort) next.reasoningEffort = row.reasoningEffort;
+    if (row.tokenPrice) next.tokenPrice = row.tokenPrice;
+    out.push(next);
   }
   return out;
 }
@@ -365,7 +376,16 @@ export async function confirmSeats(seats: SeatSpec[], options: ConfirmOptions = 
   const rows: SeatRow[] = [];
   const trustBin = Boolean(options.exec);
   try {
+    const openRouterSeats = seats.filter(seat => seat.provider === 'openrouter');
+    const openRouterRows = openRouterSeats.length
+      ? await confirmOpenRouterSeats(openRouterSeats, options.openrouter, MODEL_PROBE_PROMPT)
+      : [];
+    let openRouterIndex = 0;
     for (const seat of seats) {
+      if (seat.provider === 'openrouter') {
+        rows.push(openRouterRows[openRouterIndex++]);
+        continue;
+      }
       const facts = await providerFacts(seat.provider, providers, exec, cwd, quickMs, trustBin);
       if (!facts.installed) {
         rows.push(row(seat, facts, '', 'failed', facts.installReason));

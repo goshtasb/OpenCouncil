@@ -150,6 +150,18 @@ Re-running resumes. One copy at a time.
 - `lib/usage.cjs`, `lib/limit-message.cjs`, `lib/grok-text.cjs`, `lib/reuse.cjs`, `lib/validity.cjs`, `lib/models.cjs`
 - `lib/pools.sh`, `lib/with-timeout.pl`
 
+## One-key mode
+
+Not a registered arm, and not a parity claim. `run-openrouter.sh` runs `council vet --via openrouter` on these ideas. The three-CLI `run.sh` is unchanged and remains the benchmark. A summary written by the one-key script says it is not a comparison. Do not copy its numbers into the repository README unless a real run finished and the summary is filed with the run directory.
+
+```bash
+DRY_RUN=1 bash benchmarks/idea-approval-2026-12/run-openrouter.sh
+OPENROUTER_API_KEY=... PILOT=1 bash benchmarks/idea-approval-2026-12/run-openrouter.sh
+OPENROUTER_API_KEY=... bash benchmarks/idea-approval-2026-12/run-openrouter.sh
+```
+
+`DRY_RUN=1` does not call a model. `PILOT=1` vets the first idea only. `RUNS` defaults to 1. This does not judge failure reasons and does not reuse the December CLI runs.
+
 ## Changes after pre-registration
 
 The first Mac run is invalid and is not a result. Gemini was asked for `gemini-4-argon-high`, which `agy models` does not offer, and Grok returned 402 on most runs. No score from that directory is a result. A later rerun pinned `gemini-4-neon-high` and requested Grok as `grok-4.6` (the CLI serves `grok-4.6-build`). This harness no longer uses that ladder. It resolves `latest` once, writes the ids into `plan.json`, and keeps them for the whole run. The lists and the power figures in this file are the registered ones. The first commit of this file listed 25 competitors and 6 predecessors, and it cited an FDA overview URL that returns 404 to the checker (GitHub Actions included). Both were corrected before any scored run. `https://www.taxjar.com/` returns 521 to that same checker, so the TaxJar citation is `https://developers.taxjar.com/`, which names TaxJar and contains the support phrase. The primary judge is the one resolved Gemini id. It does not try a second Gemini.

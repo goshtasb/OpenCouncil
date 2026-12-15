@@ -13,13 +13,19 @@ import * as os from 'os';
 import * as path from 'path';
 import { getAdapter } from '../adapters/registry.js';
 import { DEFAULT_MODELS } from '../setup.js';
+import { CallMeta, formatCost, sumCost, VetCost } from '../openrouter/cost.js';
 import { councilHome } from '../utils/paths.js';
 import {
   CRITIQUE_SECTIONS, LabeledCritique, POLISH_SYSTEM_PROMPT, SYNTHESIS_SECTIONS,
   criticLabel, critiquePrompt, isNoObjection, parseSections, rebuttalPrompt, shuffledOrder, synthesisPrompt
 } from './prompts.js';
 
-export interface PolishSeat { provider: string; model?: string }
+export interface PolishSeat {
+  provider: string;
+  model?: string;
+  reasoningEffort?: 'high';
+  tokenPrice?: { prompt: number; completion: number } | null;
+}
 
 /** Claude, Gemini (through Antigravity) and Grok, each on its own subscription CLI. */
 export const DEFAULT_POLISH_CRITICS: PolishSeat[] = [
@@ -36,8 +42,18 @@ export const POLISH_TIMEOUT_SECONDS = 600;
 const PROVIDER_NAMES: Record<string, string> = {
   'claude-code': 'Claude', antigravity: 'Gemini', 'gemini-cli': 'Gemini', 'grok-cli': 'Grok', ollama: 'Ollama'
 };
+
+function openRouterLabel(model: string | undefined): string {
+  const id = model || '';
+  if (id === 'family:claude' || id.startsWith('anthropic/claude')) return 'Claude';
+  if (id === 'family:gemini' || id.startsWith('google/gemini')) return 'Gemini';
+  if (id === 'family:grok' || id.startsWith('x-ai/grok')) return 'Grok';
+  return 'OpenRouter';
+}
+
 export function seatName(seat: PolishSeat): string {
-  return `${PROVIDER_NAMES[seat.provider] || seat.provider}${seat.model ? ` (${seat.model})` : ''}`;
+  const who = seat.provider === 'openrouter' ? openRouterLabel(seat.model) : (PROVIDER_NAMES[seat.provider] || seat.provider);
+  return `${who}${seat.model ? ` (${seat.model})` : ''}`;
 }
 
 /** Calls a run makes: one per critic, one merge, and one more per critic with the rebuttal. */
@@ -68,6 +84,7 @@ export interface PolishResult {
   calls: number;
   seconds: number;
   gaps: string[];
+  cost?: VetCost;
 }
 
 export interface PolishOptions {
@@ -112,10 +129,16 @@ export async function runPolish(idea: string, options: PolishOptions = {}): Prom
   // An empty folder as every seat's workspace: a CLI that reads its workspace finds nothing to read.
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'opencouncil-polish-'));
   const gaps: string[] = [];
+  const metas: CallMeta[] = [];
   let calls = 0;
   const run = async (seat: PolishSeat, prompt: string): Promise<string> => {
     calls++;
-    return getAdapter(seat.provider).runPrompt(prompt, { cwd, model: seat.model, systemPrompt: POLISH_SYSTEM_PROMPT, timeoutSeconds });
+    return getAdapter(seat.provider).runPrompt(prompt, {
+      cwd, model: seat.model, systemPrompt: POLISH_SYSTEM_PROMPT, timeoutSeconds,
+      reasoningEffort: seat.reasoningEffort,
+      tokenPrice: seat.tokenPrice,
+      onCallMeta: item => { metas.push(item); }
+    });
   };
 
   try {
@@ -159,8 +182,9 @@ export async function runPolish(idea: string, options: PolishOptions = {}): Prom
     }
 
     const seconds = secondsSince(started);
-    const mdPath = writeReport(dir, { id, idea: text, critics: results, merger, merged, sections, calls, seconds, gaps, rebuttal: !!options.rebuttal, seatTable: options.seatTable || '' });
-    return { id, dir, mdPath, critics: results, merger, merged, sections, calls, seconds, gaps };
+    const cost = metas.length ? sumCost(metas) : undefined;
+    const mdPath = writeReport(dir, { id, idea: text, critics: results, merger, merged, sections, calls, seconds, gaps, rebuttal: !!options.rebuttal, seatTable: options.seatTable || '', cost });
+    return { id, dir, mdPath, critics: results, merger, merged, sections, calls, seconds, gaps, cost };
   } finally {
     try { fs.rmSync(cwd, { recursive: true, force: true }); } catch { /* ignore */ }
   }
@@ -174,6 +198,7 @@ interface ReportInput {
   id: string; idea: string; critics: CriticResult[]; merger: PolishSeat; merged: string;
   sections: Record<string, string>; calls: number; seconds: number; gaps: string[]; rebuttal: boolean;
   seatTable: string;
+  cost?: VetCost;
 }
 
 /** Writes polish.md and polish.json into `dir` and returns the Markdown path. */
@@ -185,6 +210,7 @@ export function writeReport(dir: string, r: ReportInput): string {
   fs.writeFileSync(path.join(dir, 'polish.json'), JSON.stringify({
     id: r.id, idea: r.idea, merger: r.merger, calls: r.calls, seconds: r.seconds, gaps: r.gaps,
     seatTable: r.seatTable,
+    cost: r.cost,
     critics: r.critics.map(c => ({ ...c, sections: c.text ? parseSections(c.text, CRITIQUE_SECTIONS) : undefined })),
     merged: r.merged
   }, null, 2), 'utf8');
@@ -194,6 +220,7 @@ export function writeReport(dir: string, r: ReportInput): string {
 export function renderPolishMarkdown(r: ReportInput): string {
   const out: string[] = ['# Polished idea', ''];
   if (r.seatTable) out.push('## Seat check', '', r.seatTable, '');
+  if (r.cost) out.push(formatCost(r.cost), '');
   const shown = r.critics.filter(c => c.label).sort((a, b) => a.label.localeCompare(b.label));
   out.push(`${shown.length} critic${shown.length === 1 ? '' : 's'} worked blind, ${seatName(r.merger)} merged, ${r.calls} model call${r.calls === 1 ? '' : 's'}, ${r.seconds} s.`, '');
   if (r.gaps.length) out.push('**Gaps:**', ...r.gaps.map(g => `- ${g}`), '');

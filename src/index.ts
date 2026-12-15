@@ -58,3 +58,12 @@ export {
   expandListedToken, isAntigravityGeminiId, geminiFamilyFromChangelog,
   type LatestResolution
 } from './seats/latest.js';
+export {
+  resolveFamily, resolveSeatModel, familyRequest, type CatalogModel, type ResolvedModel, type OpenRouterFamily
+} from './openrouter/families.js';
+export { fetchedUrls, enforceSources, reportToJson, urlKey } from './openrouter/evidence.js';
+export { completeOpenRouter, requestBody, redactSecrets, RESEARCH_TOOLS, OPENROUTER_TOOL_NOTE } from './openrouter/http.js';
+export { resolveVia, openRouterApiKey, readViaSetting, openRouterKeyPath, settingsPath } from './openrouter/key.js';
+export { sumCost, formatCost } from './openrouter/cost.js';
+export { OPENROUTER_RESEARCHERS, OPENROUTER_MERGER } from './openrouter/seats.js';
+export { openCitedPage, htmlText } from './openrouter/pages.js';
