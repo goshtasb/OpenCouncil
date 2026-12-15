@@ -25,7 +25,7 @@ The code council is still in the tool. Three seats with fixed jobs draft a plan,
 
 `council polish` is a third command. The same three models critique a spec with no tools and no verdict, and one model merges a stronger draft.
 
-`open-council-cli` 0.4.0 on npm is the code council only. `council vet` and `council polish` are on `main` and are not in that release. Install from source to use them. See [Install](#install).
+Git tag `v0.5.0` includes `council vet` and `council polish`. The copy on npm is still 0.4.0, which is the code council only, until 0.5.0 is published there. Install 0.5.0 from source, or from the GitHub release tarball once it is attached. See [Install](#install).
 
 ## Verdict rule
 
@@ -173,7 +173,7 @@ A `gemini-cli` seat cannot separate the web from local reads, so it refuses rese
 
 Node 18 or newer. macOS or Linux. Windows is not supported: gates and project commands run through a POSIX shell. Use WSL there.
 
-`council vet` and `council polish` are not in the npm package. Install from source:
+Git tag `v0.5.0` includes `council vet` and `council polish`. Install that tag from source:
 
 ```bash
 git clone https://github.com/goshtasb/OpenCouncil
@@ -188,15 +188,15 @@ You need the three CLIs signed in on your own plans: `claude`, `agy`, and `grok`
 
 To put `council` on your PATH from this checkout: `npm link`. The binaries are `council`, `open-council`, and `open-council-cli`.
 
-The published package is the code council, version 0.4.0:
+The package on npm is still the code council, version 0.4.0, until 0.5.0 is published there:
 
 ```bash
 npm install -g open-council-cli
-# or the release tarball, no registry:
+# or the 0.4.0 release tarball, no registry:
 npm install -g https://github.com/goshtasb/OpenCouncil/releases/download/v0.4.0/open-council-cli-0.4.0.tgz
 ```
 
-That install can `init`, `deliberate`, `review`, and `run`. It cannot `vet` or `polish`.
+That install can `init`, `deliberate`, `review`, and `run`. It cannot `vet` or `polish`. The `v0.5.0` tarball, when the release carries one, is `open-council-cli-0.5.0.tgz` on the same download path.
 
 As a Claude Code plugin, for the code-council loop inside a Claude session:
 
@@ -332,6 +332,21 @@ Copied from [`benchmarks/polish-critique-2026-12-r2/OWNER-RESULTS.md`](benchmark
 - The code council can name a real risk and then defer it. The November full loop did that on all 7 hidden tests it failed. `council build` refuses a deferral that is not a verbatim quote, and that design has no published score here.
 - Seats fail closed. A 402, a lost login, or a model the CLI does not offer stops the command. `--allow-missing-seats` is opt-in, and only for vet and polish.
 - Everything runs on your own CLI plans. This repo does not hold API keys for the seats.
+
+## Releases and audits
+
+Versions are semantic versions in `package.json`. `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/). It records 0.1.0 onward. 0.2.1 through 0.4.0 are the releases that were already tagged. 0.5.0 is the next one.
+
+To cut a release:
+
+1. Move the `[Unreleased]` notes into a new section, dated the day of the release. Set `package.json` to that version (`npm version X.Y.Z --no-git-tag-version`, which also updates the lockfile).
+2. Merge that change to `main` through a pull request. The test CI checks must be green.
+3. Tag that commit `vX.Y.Z` and push the tag.
+4. Publish a GitHub release for the tag. The notes are that changelog section. Attach `open-council-cli-X.Y.Z.tgz` from `npm pack` when the release should be installable without the npm registry. Publishing to npm is a separate step.
+
+The test CI jobs are `build (ubuntu-latest, 18.x)`, `build (ubuntu-latest, 20.x)`, `build (ubuntu-latest, 22.x)`, `build (macos-latest, 22.x)`, and `gold-urls`. Each one that installs dependencies also runs `npm audit --audit-level=high` and fails on a high or critical advisory. CodeQL analyzes JavaScript and TypeScript on pull requests to `main`, on pushes to `main`, and every Monday. Dependabot opens weekly update pull requests for npm and for GitHub Actions.
+
+`.github/CODEOWNERS` names @goshtasb. Approving reviews are not required to merge: there is one maintainer, and an agent merges his pull requests once those test checks pass. Report a vulnerability in private. See [SECURITY.md](SECURITY.md).
 
 ## Development
 
