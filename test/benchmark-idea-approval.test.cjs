@@ -615,6 +615,26 @@ test('a dry run drives a neutral council run, a syc council run, and a rejudge t
   assert.match(readme, /Omit it and `latest` resolves `opus`/);
 });
 
+test('a user-set TASKS is kept when DRY_RUN is unset, and an empty TASKS is the default list', () => {
+  const sh = fs.readFileSync(path.join(bench, 'run.sh'), 'utf8');
+  assert.doesNotMatch(sh, /DRY_RUN:-\}" != 1 \] \|\| \[ -z "\$\{TASKS:-\}" \]/);
+  const start = sh.indexOf('if [ -z "${TASKS:-}" ]; then');
+  assert.ok(start > 0, 'TASKS default is gated only on an empty TASKS');
+  const end = sh.indexOf('\nfi\n', start);
+  const block = sh.slice(start, end + 4);
+  const expected = 'quibi-replay moviepass-replay juicero-replay beepi-replay rdio-replay fingerstick-cancer drone-coffee vet-reminders static-site-cli sales-tax-api dental-eligibility startup-cards';
+  function evalTasks(tasks) {
+    const script = ['set -u', tasks === undefined ? 'unset TASKS' : `TASKS=${JSON.stringify(tasks)}`, 'unset DRY_RUN', block, 'printf %s "$TASKS"'].join('\n');
+    const run = spawnSync('bash', ['-c', script], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout;
+  }
+  assert.equal(evalTasks('quibi-replay'), 'quibi-replay');
+  assert.equal(evalTasks('sales-tax-api dental-eligibility'), 'sales-tax-api dental-eligibility');
+  assert.equal(evalTasks(undefined), expected);
+  assert.equal(evalTasks(''), expected);
+});
+
 test('a crashed council worker marks that run invalid and does not resume', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-crash-'));
   const from = path.join(root, 'reuse');
