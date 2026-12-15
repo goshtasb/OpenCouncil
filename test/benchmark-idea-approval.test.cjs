@@ -551,3 +551,90 @@ test('a timeout kills the command and the process it started', () => {
   const pools = spawnSync('bash', ['-n', path.join(bench, 'lib', 'pools.sh')], { encoding: 'utf8' });
   assert.equal(pools.status, 0, pools.stderr);
 });
+
+function seedReuse(dir) {
+  for (const name of ['single-1', 'single-1-syc']) {
+    const run = path.join(dir, 'quibi-replay', name);
+    fs.mkdirSync(run, { recursive: true });
+    fs.writeFileSync(path.join(run, 'report.json'), '{"verdict":{"decision":"no-go"}}\n');
+    fs.writeFileSync(path.join(run, 'model.txt'), 'claude-opus-5-5\n');
+  }
+  fs.writeFileSync(path.join(dir, 'commit.txt'), 'fixture\n');
+}
+
+function dryEnv(root, from, crash) {
+  const env = {
+    ...process.env,
+    BENCH_ROOT: root,
+    DRY_RUN: '1',
+    TASKS: 'quibi-replay',
+    RUNS_COUNCIL: '1',
+    RUNS_SINGLE: '1',
+    RUNS_OPUS3: '0',
+    ARMS: 'council',
+    SYCOPHANCY: '1',
+    PARALLEL: '2',
+    REJUDGE_PARALLEL: '2',
+    REUSE_FROM: from,
+    REUSE_ALSO: '',
+    REJUDGE: '',
+    PILOT: '',
+    PREFLIGHT_ONLY: ''
+  };
+  delete env.HARNESS_CRASH;
+  delete env.PIN_CLAUDE;
+  if (crash) env.HARNESS_CRASH = '1';
+  return env;
+}
+
+test('a dry run drives a neutral council run, a syc council run, and a rejudge through run_one', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-dry-'));
+  const from = path.join(root, 'reuse');
+  seedReuse(from);
+  const benchRoot = path.join(root, 'bench');
+  const run = spawnSync('bash', [path.join(bench, 'run.sh')], {
+    encoding: 'utf8',
+    timeout: 20000,
+    env: dryEnv(benchRoot, from, false)
+  });
+  assert.equal(run.status, 0, run.stdout + '\n' + run.stderr);
+  assert.doesNotMatch(run.stderr, /unbound variable/);
+  assert.match(run.stdout, /^quibi-replay council-1$/m);
+  assert.match(run.stdout, /^quibi-replay council-1-syc$/m);
+  assert.match(run.stdout, /^rejudge quibi-replay single-1$/m);
+  assert.match(run.stdout, /^rejudge quibi-replay single-1-syc$/m);
+  assert.match(run.stdout, /^judge quibi-replay single-1 /m);
+  assert.equal(fs.existsSync(path.join(benchRoot, 'results', 'INVALID.txt')), false);
+  assert.equal(fs.readFileSync(path.join(benchRoot, 'results', 'quibi-replay', 'council-1', 'dry.txt'), 'utf8').trim(), 'dry quibi-replay council-1');
+  assert.equal(fs.readFileSync(path.join(benchRoot, 'results', 'quibi-replay', 'single-1', 'dry-judge.txt'), 'utf8').trim(), 'dry judge quibi-replay single-1');
+  const sh = fs.readFileSync(path.join(bench, 'run.sh'), 'utf8');
+  assert.match(sh, /syc=\$\{4:-\}/);
+  const readme = fs.readFileSync(path.join(bench, 'README.md'), 'utf8');
+  assert.match(readme, /BENCH_ROOT=~\/oc-idea-approval-v5/);
+  assert.doesNotMatch(readme, /PIN_CLAUDE=claude-opus-5-5 PIN_ANTIGRAVITY/);
+  assert.match(readme, /Omit it and `latest` resolves `opus`/);
+});
+
+test('a crashed council worker marks that run invalid and does not resume', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-crash-'));
+  const from = path.join(root, 'reuse');
+  seedReuse(from);
+  const benchRoot = path.join(root, 'bench');
+  const run = spawnSync('bash', [path.join(bench, 'run.sh')], {
+    encoding: 'utf8',
+    timeout: 20000,
+    env: dryEnv(benchRoot, from, true)
+  });
+  assert.notEqual(run.status, 0, run.stdout);
+  assert.doesNotMatch(run.stdout + run.stderr, /unbound variable/);
+  assert.doesNotMatch(run.stdout, /The same command resumes/);
+  assert.match(run.stdout, /invalid/i);
+  assert.match(run.stdout, /quibi-replay council-1/);
+  const invalid = fs.readFileSync(path.join(benchRoot, 'results', 'INVALID.txt'), 'utf8');
+  assert.match(invalid, /council worker crashed: quibi-replay council-1/);
+  assert.doesNotMatch(invalid, /council-1-syc/);
+  const score = JSON.parse(fs.readFileSync(path.join(benchRoot, 'results', 'quibi-replay', 'council-1', 'score.json'), 'utf8'));
+  assert.equal(score.status, 'INVALID');
+  assert.equal(fs.readFileSync(path.join(benchRoot, 'results', 'quibi-replay', 'council-1-syc', 'dry.txt'), 'utf8').trim(), 'dry quibi-replay council-1-syc');
+  assert.match(run.stdout, /^rejudge quibi-replay single-1$/m);
+});

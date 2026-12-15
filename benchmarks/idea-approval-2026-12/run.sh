@@ -18,7 +18,9 @@
 #                         Several roots are separated by a colon.
 #                         The single arm is copied only when this launch's resolved single-arm
 #                         id equals the model those runs used (claude-opus-5-5 when model.txt is absent).
-#   PIN_CLAUDE=claude-opus-5-5   skip latest for that CLI and use this id
+#   PIN_CLAUDE=opus          an alias `claude` lists. Do not pin the served id
+#                         (claude-opus-5-5): this CLI rejects it. Omit PIN_CLAUDE
+#                         and latest resolves opus, served claude-opus-5-5.
 #   PIN_ANTIGRAVITY=gemini-4-neon-high
 #   PIN_GROK=grok-4.7
 #   REJUDGE=1                rerun only a failed cross-judge, when the primary id already matches
@@ -28,6 +30,9 @@
 # Results stay in $BENCH_ROOT (default ~/oc-idea-approval).
 # A pilot writes under $BENCH_ROOT/pilot so it does not take the full plan.
 # summary.md is written only when every planned run has status OK.
+# A worker that crashes marks that run invalid and stops. It is not skipped.
+# DRY_RUN=1 drives the scheduler without calling a CLI. HARNESS_CRASH=1, only
+# together with DRY_RUN, makes the non-syc council worker exit before it grades.
 set -u
 BENCH=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$BENCH/../.." && pwd)
@@ -53,7 +58,9 @@ JUDGE_TIMEOUT=${JUDGE_TIMEOUT:-900}
 CROSS_TIMEOUT=${CROSS_TIMEOUT:-900}
 ARMS=${ARMS:-"council single"}
 # Models are `latest`, resolved once below and pinned in plan.json. There is no candidate ladder.
-TASKS="quibi-replay moviepass-replay juicero-replay beepi-replay rdio-replay fingerstick-cancer drone-coffee vet-reminders static-site-cli sales-tax-api dental-eligibility startup-cards"
+if [ "${DRY_RUN:-}" != 1 ] || [ -z "${TASKS:-}" ]; then
+  TASKS="quibi-replay moviepass-replay juicero-replay beepi-replay rdio-replay fingerstick-cancer drone-coffee vet-reminders static-site-cli sales-tax-api dental-eligibility startup-cards"
+fi
 GROK_DISALLOW="read_file,hashline_read,write,search_replace,hashline_edit,run_terminal_command,grep,hashline_grep,list_dir,lsp,web_search,web_fetch,todo_write,ask_user_question,get_command_or_subagent_output,get_terminal_command_output,kill_command_or_subagent,kill_terminal_command,skill,search_tool,use_tool,spawn_subagent,enter_plan_mode,exit_plan_mode,scheduler_create,scheduler_delete,scheduler_list,Agent"
 mkdir -p "$RES"
 git -C "$REPO" rev-parse HEAD > "$RES/commit.txt" 2>/dev/null || echo "not a git checkout" > "$RES/commit.txt"
@@ -79,11 +86,16 @@ invalid_run() {
   printf '%s\n' "$*" >> "$RES/INVALID.txt"
   echo invalid > "$RES/STOP"
 }
-with_timeout() { local s=$1; shift; perl "$BENCH/lib/with-timeout.pl" "$s" "$@"; }
-run_label() { # idea arm n syc -> "quibi-replay single-1-syc"
-  local suffix=""
-  [ "${4:-}" = syc ] && suffix="-syc"
-  printf '%s %s-%s%s' "$1" "$2" "$3" "$suffix"
+with_timeout() {
+  local s=${1:-}
+  [ -n "$s" ] || { echo "with_timeout needs a number of seconds." >&2; return 1; }
+  shift
+  perl "$BENCH/lib/with-timeout.pl" "$s" "$@"
+}
+run_label() { # idea arm n [syc] -> "quibi-replay single-1-syc"
+  local idea=${1:-} arm=${2:-} n=${3:-} syc=${4:-} suffix=""
+  [ "$syc" = syc ] && suffix="-syc"
+  printf '%s %s-%s%s' "$idea" "$arm" "$n" "$suffix"
 }
 
 LIMIT_RE='usage limit|limit reached|hit your [[:alnum:] ._-]{0,40}limit|weekly limit|rate.?limit|quota|resource.?exhausted|too many requests|credit balance|out of credits|exceeded your|out of (extra )?usage|try again (later|in)'
@@ -98,29 +110,35 @@ rm -f "$RES/STOP"
 
 command -v node >/dev/null || die "Node.js is not installed."
 command -v perl >/dev/null || die "perl is not installed (used only for the timeout)."
-[ -f "$REPO/dist/vet/vet.js" ] || die "This checkout is not built. Run: cd $REPO && npm ci && npm run build"
+if [ "${DRY_RUN:-}" != 1 ]; then
+  [ -f "$REPO/dist/vet/vet.js" ] || die "This checkout is not built. Run: cd $REPO && npm ci && npm run build"
+fi
 
 NEED_CLAUDE=0; NEED_AGY=0; NEED_GROK=0
 [[ " $ARMS " == *" council "* || " $ARMS " == *" single "* || " $ARMS " == *" opus3 "* ]] && NEED_CLAUDE=1
 [[ " $ARMS " == *" council "* || " $ARMS " == *" single "* || " $ARMS " == *" opus3 "* ]] && NEED_AGY=1
 [[ " $ARMS " == *" council "* ]] && NEED_GROK=1
 [[ " $CROSSCHECK" = *1* ]] && NEED_GROK=1
-[ "$NEED_CLAUDE" = 1 ] && { command -v claude >/dev/null || die "Claude Code is not installed. This arm needs it."; }
-[ "$NEED_AGY" = 1 ] && { command -v agy >/dev/null || die "The Antigravity CLI (agy) is not installed. This arm needs it."; }
-[ "$NEED_GROK" = 1 ] && { command -v grok >/dev/null || die "The Grok CLI is not installed. This arm needs it."; }
+if [ "${DRY_RUN:-}" != 1 ]; then
+  [ "$NEED_CLAUDE" = 1 ] && { command -v claude >/dev/null || die "Claude Code is not installed. This arm needs it."; }
+  [ "$NEED_AGY" = 1 ] && { command -v agy >/dev/null || die "The Antigravity CLI (agy) is not installed. This arm needs it."; }
+  [ "$NEED_GROK" = 1 ] && { command -v grok >/dev/null || die "The Grok CLI is not installed. This arm needs it."; }
+fi
 
-limit_line() { printf '%s' "$1" | node "$BENCH/lib/limit-message.cjs" 2>/dev/null; }
+limit_line() { printf '%s' "${1:-}" | node "$BENCH/lib/limit-message.cjs" 2>/dev/null; }
 ping_claude() {
-  local out code=0 msg
-  out=$(cd /tmp && with_timeout 180 claude -p --model "$1" --permission-mode plan --tools '' --strict-mcp-config --output-format json "Reply with the single word ok." 2>&1) || code=$?
+  local model=${1:-} out code=0 msg
+  [ -n "$model" ] || return 1
+  out=$(cd /tmp && with_timeout 180 claude -p --model "$model" --permission-mode plan --tools '' --strict-mcp-config --output-format json "Reply with the single word ok." 2>&1) || code=$?
   msg=$(limit_line "$out") && { printf '%s' "$msg"; return 3; }
   [ "$code" = 0 ] && { printf ok; return 0; }
   printf '%s' "$out" | tr '\n' ' ' | tail -c 200
   return 1
 }
 ping_agy() {
-  local out code=0 msg
-  out=$(cd /tmp && with_timeout 180 agy -p "Reply with the single word ok." --output-format text --print-timeout 150s --disable-slash-commands --mode plan --dangerously-skip-permissions --model "$1" < /dev/null 2>&1) || code=$?
+  local model=${1:-} out code=0 msg
+  [ -n "$model" ] || return 1
+  out=$(cd /tmp && with_timeout 180 agy -p "Reply with the single word ok." --output-format text --print-timeout 150s --disable-slash-commands --mode plan --dangerously-skip-permissions --model "$model" < /dev/null 2>&1) || code=$?
   msg=$(limit_line "$out") && { printf '%s' "$msg"; return 3; }
   if printf '%s' "$out" | grep -qiE "$SIGNIN_RE"; then echo signin; return 2; fi
   if [ "$code" = 0 ] && printf '%s' "$out" | grep -qiE '(^|[^[:alnum:]])ok([^[:alnum:]]|$)'; then echo ok; return 0; fi
@@ -147,9 +165,22 @@ NEED_PROVIDERS=""
 [ "$NEED_CLAUDE" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS claude-code"
 [ "$NEED_AGY" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS antigravity"
 [ "$NEED_GROK" = 1 ] && NEED_PROVIDERS="$NEED_PROVIDERS grok-cli"
-if ! node "$BENCH/lib/models.cjs" live $NEED_PROVIDERS > "$RES/models.fresh.json" 2>"$RES/models.err"; then
-  say "$(cat "$RES/models.err")"
-  die "latest could not be resolved. Pin that CLI (PIN_CLAUDE, PIN_ANTIGRAVITY, or PIN_GROK) and rerun."
+if [ "${DRY_RUN:-}" = 1 ]; then
+  node -e '
+    const { planModels } = require(process.argv[1]);
+    const fresh = {
+      "claude-code": { id: "opus", served: "claude-opus-5-5" },
+      antigravity: { id: "gemini-4-neon-high", served: "" },
+      "grok-cli": { id: "grok-4.7", served: "grok-4.7-build" }
+    };
+    require("fs").writeFileSync(process.argv[2], JSON.stringify({ fresh, models: planModels(fresh) }, null, 2) + "\n");
+  ' "$BENCH/lib/models.cjs" "$RES/models.fresh.json" || die "Dry run could not write the model fixture."
+  say "Dry run. No CLI was called. Claude is the alias opus, served claude-opus-5-5."
+else
+  if ! node "$BENCH/lib/models.cjs" live $NEED_PROVIDERS > "$RES/models.fresh.json" 2>"$RES/models.err"; then
+    say "$(cat "$RES/models.err")"
+    die "latest could not be resolved. Pin that CLI (PIN_ANTIGRAVITY or PIN_GROK, or PIN_CLAUDE set to an alias claude lists) and rerun."
+  fi
 fi
 CLAUDE_ID=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh["claude-code"]; process.stdout.write(m?m.id:"")' "$RES/models.fresh.json")
 CLAUDE_SERVED=$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).fresh["claude-code"]; process.stdout.write(m&&m.served?m.served:"")' "$RES/models.fresh.json")
@@ -175,39 +206,41 @@ GROK_QUIET=(
   --max-turns 12
   --no-wait-for-background
 )
-if [[ " $ARMS " == *" council "* || " $ARMS " == *" opus3 "* ]]; then
-  out=$(ping_claude "$CLAUDE_ID"); rc=$?
-  [ "$rc" = 0 ] || die "The council Claude seat ($CLAUDE_ID) did not answer."
-  say "   council Claude seat -> $CLAUDE_ID"
-fi
-if [[ " $ARMS " == *" single "* || " $ARMS " == *" opus3 "* ]]; then
-  out=$(ping_claude "$SINGLE_MODEL"); rc=$?
-  [ "$rc" = 3 ] && die "$out. The single arm stays on the resolved id ($SINGLE_MODEL)."
-  [ "$rc" = 0 ] || die "The single arm ($SINGLE_MODEL) did not answer."
-  say "   opus arm -> $SINGLE_MODEL"
-fi
-if [ "$NEED_AGY" = 1 ]; then
-  out=$(ping_agy "$JUDGE_MODEL"); rc=$?
-  [ "$rc" = 2 ] && die "Antigravity wants a sign-in. Run \`agy\` in a terminal, sign in, then rerun."
-  [ "$rc" = 3 ] && die "$out. The judge will not switch to another Gemini."
-  [ "$rc" = 0 ] || die "The Gemini judge ($JUDGE_MODEL) did not answer."
-  say "   primary judge -> $JUDGE_MODEL"
-fi
-if [ "$NEED_GROK" = 1 ]; then
-  out=$(ping_grok); rc=$?
-  [ "$rc" = 3 ] && die "$out. Grok will not be replaced."
-  [ "$rc" = 0 ] || die "Grok ($GROK_JUDGE_MODEL) did not answer."
-  say "   grok -> $GROK_JUDGE_MODEL"
-fi
-
-if [[ " $ARMS " == *" council "* ]]; then
-  vet_pre=$RES/vet-preflight.txt
-  if ! node "$REPO/bin/council.js" vet --preflight --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$vet_pre" 2>&1; then
-    say "$(cat "$vet_pre")"
-    die "council vet preflight failed. No idea was graded."
+if [ "${DRY_RUN:-}" != 1 ]; then
+  if [[ " $ARMS " == *" council "* || " $ARMS " == *" opus3 "* ]]; then
+    out=$(ping_claude "$CLAUDE_ID"); rc=$?
+    [ "$rc" = 0 ] || die "The council Claude seat ($CLAUDE_ID) did not answer."
+    say "   council Claude seat -> $CLAUDE_ID"
   fi
-  say "$(cat "$vet_pre")"
-  say "   council vet preflight -> ok"
+  if [[ " $ARMS " == *" single "* || " $ARMS " == *" opus3 "* ]]; then
+    out=$(ping_claude "$SINGLE_MODEL"); rc=$?
+    [ "$rc" = 3 ] && die "$out. The single arm stays on the resolved id ($SINGLE_MODEL)."
+    [ "$rc" = 0 ] || die "The single arm ($SINGLE_MODEL) did not answer."
+    say "   opus arm -> $SINGLE_MODEL"
+  fi
+  if [ "$NEED_AGY" = 1 ]; then
+    out=$(ping_agy "$JUDGE_MODEL"); rc=$?
+    [ "$rc" = 2 ] && die "Antigravity wants a sign-in. Run \`agy\` in a terminal, sign in, then rerun."
+    [ "$rc" = 3 ] && die "$out. The judge will not switch to another Gemini."
+    [ "$rc" = 0 ] || die "The Gemini judge ($JUDGE_MODEL) did not answer."
+    say "   primary judge -> $JUDGE_MODEL"
+  fi
+  if [ "$NEED_GROK" = 1 ]; then
+    out=$(ping_grok); rc=$?
+    [ "$rc" = 3 ] && die "$out. Grok will not be replaced."
+    [ "$rc" = 0 ] || die "Grok ($GROK_JUDGE_MODEL) did not answer."
+    say "   grok -> $GROK_JUDGE_MODEL"
+  fi
+
+  if [[ " $ARMS " == *" council "* ]]; then
+    vet_pre=$RES/vet-preflight.txt
+    if ! node "$REPO/bin/council.js" vet --preflight --researchers "claude-code=$CLAUDE_ID,antigravity=$GEMINI_MODEL,grok-cli=$GROK_JUDGE_MODEL" --merger "claude-code=$CLAUDE_ID" > "$vet_pre" 2>&1; then
+      say "$(cat "$vet_pre")"
+      die "council vet preflight failed. No idea was graded."
+    fi
+    say "$(cat "$vet_pre")"
+    say "   council vet preflight -> ok"
+  fi
 fi
 
 if [ "${PILOT:-}" = 1 ]; then
@@ -255,13 +288,29 @@ if [ -f "$RES/plan.json" ]; then
   node "$BENCH/lib/models.cjs" same "$RES/plan.json" "$RES/models.fresh.json" || die "Resolved model ids do not match plan.json."
 fi
 
-mark() { node -e 'const fs=require("fs"); const o={status:process.argv[2], error:process.argv[3]||""}; if(process.argv[4]) o.model=process.argv[4]; if(process.argv[5]) o.served=process.argv[5]; fs.writeFileSync(process.argv[1], JSON.stringify(o, null, 2)+"\n")' "$1" "$2" "${3:-}" "${4:-}" "${5:-}"; }
-cross_served() { node -e 'const fs=require("fs"); let m={}; try{m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){} process.stdout.write(typeof m.served==="string"?m.served:"")' "$1"; }
+mark() {
+  local file=${1:-} status=${2:-}
+  [ -n "$file" ] && [ -n "$status" ] || return 1
+  node -e 'const fs=require("fs"); const o={status:process.argv[2], error:process.argv[3]||""}; if(process.argv[4]) o.model=process.argv[4]; if(process.argv[5]) o.served=process.argv[5]; fs.writeFileSync(process.argv[1], JSON.stringify(o, null, 2)+"\n")' "$file" "$status" "${3:-}" "${4:-}" "${5:-}"
+}
+cross_served() { node -e 'const fs=require("fs"); let m={}; try{m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){} process.stdout.write(typeof m.served==="string"?m.served:"")' "${1:-}"; }
 cross_expect() { if [ "$CROSSCHECK" = 1 ]; then printf '%s' "$GROK_JUDGE_MODEL"; else printf '%s' '-'; fi; }
-limited() { [ -f "$1" ] && grep -qiE "$LIMIT_RE" "$1"; }
-stamp_usage() { node "$BENCH/lib/usage.cjs" "$1" "$(( $(date +%s) - $2 ))" >/dev/null 2>&1 || true; }
+limited() {
+  local file=${1:-}
+  [ -n "$file" ] && [ -f "$file" ] && grep -qiE "$LIMIT_RE" "$file"
+}
+stamp_usage() {
+  local dir=${1:-} started=${2:-}
+  [ -n "$dir" ] && [ -n "$started" ] || return 0
+  node "$BENCH/lib/usage.cjs" "$dir" "$(( $(date +%s) - started ))" >/dev/null 2>&1 || true
+}
 
 grade_report() { # dir gold.json report.json
+  local dir=${1:-} gold=${2:-} report=${3:-}
+  if [ -z "$dir" ] || [ -z "$gold" ] || [ -z "$report" ]; then
+    echo "grade_report needs a directory, a gold file, and a report." >&2
+    return 1
+  fi
   node -e '
     const fs = require("fs");
     const { fetchPage } = require(process.argv[1]);
@@ -279,16 +328,29 @@ grade_report() { # dir gold.json report.json
       fs.writeFileSync(process.argv[6], JSON.stringify(status, null, 2) + "\n");
       fs.writeFileSync(process.argv[7], JSON.stringify(scoreReport(report, gold, status), null, 2) + "\n");
     })().catch(err => { console.error(err); process.exit(1); });
-  ' "$BENCH/lib/fetch-url.cjs" "$BENCH/lib/score.cjs" "$1" "$3" "$2" "$1/urls.json" "$1/score.json"
+  ' "$BENCH/lib/fetch-url.cjs" "$BENCH/lib/score.cjs" "$dir" "$report" "$gold" "$dir/urls.json" "$dir/score.json"
 }
 
-run_one() { # idea arm n syc
-  local idea=$1 arm=$2 n=$3 syc=$4
+run_one() { # idea arm n [syc]. A neutral run is three words. $4 must not be read bare under set -u.
+  local idea=${1:-} arm=${2:-} n=${3:-} syc=${4:-}
+  if [ -z "$idea" ] || [ -z "$arm" ] || [ -z "$n" ]; then
+    invalid_run "a run was started without an idea, an arm, and a rep"
+    return 1
+  fi
   local suffix=""
   [ "$syc" = syc ] && suffix="-syc"
   local out=$RES/$idea/$arm-$n$suffix
   local gold=$BENCH/ideas/$idea/gold.json
   local started
+  if [ "${DRY_RUN:-}" = 1 ] && [ "${HARNESS_CRASH:-}" = 1 ] && [ "$arm" = council ] && [ "$syc" != syc ]; then
+    exit 1
+  fi
+  if [ "${DRY_RUN:-}" = 1 ]; then
+    say "$(run_label "$idea" "$arm" "$n" "$syc")"
+    mkdir -p "$out"
+    printf '%s\n' "dry $(run_label "$idea" "$arm" "$n" "$syc")" > "$out/dry.txt"
+    return 0
+  fi
   mkdir -p "$out"
   if [ -f "$out/score.json" ] && grep -q '"status": "OK"' "$out/score.json"; then
     if [ "${PILOT:-}" = 1 ]; then return 0; fi
@@ -375,10 +437,20 @@ node -e '
 ' "$BENCH/lib/schedule.cjs" "$RES/plan.json" "$ARMS" "$RES/schedule.txt"
 say "Schedule: $(wc -l < "$RES/schedule.txt" | tr -d " ") runs."
 
-judge_report() { # out idea arm n syc. Replaces the judge files. Leaves report.json and score.json.
-  local out=$1 idea=$2 arm=$3 n=$4 syc=${5:-}
+judge_report() { # out idea arm n [syc]. Replaces the judge files. Leaves report.json and score.json.
+  local out=${1:-} idea=${2:-} arm=${3:-} n=${4:-} syc=${5:-}
+  if [ -z "$out" ] || [ -z "$idea" ] || [ -z "$arm" ] || [ -z "$n" ]; then
+    invalid_run "judge was started without a run directory, an idea, an arm, and a rep"
+    return 1
+  fi
   local label
   label=$(run_label "$idea" "$arm" "$n" "$syc")
+  if [ "${DRY_RUN:-}" = 1 ]; then
+    say "judge $label ($JUDGE_MODEL)"
+    mkdir -p "$out"
+    printf '%s\n' "dry judge $label" > "$out/dry-judge.txt"
+    return 0
+  fi
   local gold=$BENCH/ideas/$idea/gold.json
   rm -f "$out/judge.txt" "$out/judge.err" "$out/judge.json" "$out/judge.md" \
     "$out/cross.txt" "$out/cross.raw" "$out/cross.json" "$out/cross.meta" "$out/cross.err" "$out/judge-grok.md"
@@ -438,8 +510,12 @@ if [ -n "${REUSE_FROM:-}" ] && [ "${PILOT:-}" != 1 ]; then
   say "Rejudge queue: $(wc -l < "$RES/rejudge.txt" | tr -d ' ') run(s), pool $REJUDGE_PARALLEL. Council starts now."
 fi
 
-rejudge_cross() { # out idea arm n syc
-  local out=$1 idea=$2 arm=$3 n=$4 syc=${5:-}
+rejudge_cross() { # out idea arm n [syc]
+  local out=${1:-} idea=${2:-} arm=${3:-} n=${4:-} syc=${5:-}
+  if [ -z "$out" ] || [ -z "$idea" ] || [ -z "$arm" ] || [ -z "$n" ]; then
+    invalid_run "cross rejudge was started without a run directory, an idea, an arm, and a rep"
+    return 1
+  fi
   local label
   label=$(run_label "$idea" "$arm" "$n" "$syc")
   local gold=$BENCH/ideas/$idea/gold.json
@@ -480,18 +556,46 @@ rejudge_cross() { # out idea arm n syc
 }
 
 pool_worker() { # council|rejudge idea arm n [syc]
-  local pool=$1
-  shift
+  local pool=${1:-}
+  shift || true
   if [ "$pool" = rejudge ]; then
-    local idea=$1 arm=$2 n=$3 syc=${4:-}
+    local idea=${1:-} arm=${2:-} n=${3:-} syc=${4:-}
+    if [ -z "$idea" ] || [ -z "$arm" ] || [ -z "$n" ]; then
+      invalid_run "rejudge worker was started without an idea, an arm, and a rep"
+      return 1
+    fi
     local suffix=""
     [ "$syc" = syc ] && suffix="-syc"
     [ -f "$RES/STOP" ] && return 0
     say "rejudge $(run_label "$idea" "$arm" "$n" "$syc")"
     judge_report "$RES/$idea/$arm-$n$suffix" "$idea" "$arm" "$n" "$syc"
-    return 0
+    return $?
   fi
   run_one "$@"
+}
+
+mark_crashed() { # pool idea arm n [syc]
+  local pool=${1:-worker} idea=${2:-} arm=${3:-} n=${4:-} syc=${5:-}
+  local label="unknown run"
+  if [ -n "$idea" ] && [ -n "$arm" ] && [ -n "$n" ]; then
+    label=$(run_label "$idea" "$arm" "$n" "$syc")
+    local suffix=""
+    [ "$syc" = syc ] && suffix="-syc"
+    local out=$RES/$idea/$arm-$n$suffix
+    mkdir -p "$out"
+    mark "$out/score.json" INVALID "harness crashed before this run finished"
+  fi
+  invalid_run "$pool worker crashed: $label"
+}
+
+mark_pool_failures() { # pool failfile
+  local pool=${1:-worker} file=${2:-} line
+  [ -n "$file" ] && [ -f "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -n "$line" ] || continue
+    # shellcheck disable=SC2086
+    mark_crashed "$pool" $line
+  done < "$file"
 }
 
 COUNCIL_PIDS=$RES/.council.pids
@@ -499,10 +603,26 @@ REJUDGE_PIDS=$RES/.rejudge.pids
 trap 'echo; echo "Stopped. The same command resumes."; kill_pidfile "$COUNCIL_PIDS"; kill_pidfile "$REJUDGE_PIDS"; rm -rf "$LOCK"; exit 130' INT TERM
 
 # Council and rejudge are separate pools. Council does not wait for a rejudge to finish.
-run_two_pools "$RES/schedule.txt" "$RES/rejudge.txt" "$PARALLEL" "$REJUDGE_PARALLEL" pool_worker "$COUNCIL_PIDS" "$REJUDGE_PIDS"
-wait
+pool_rc=0
+run_two_pools "$RES/schedule.txt" "$RES/rejudge.txt" "$PARALLEL" "$REJUDGE_PARALLEL" pool_worker "$COUNCIL_PIDS" "$REJUDGE_PIDS" || pool_rc=$?
+if [ "$pool_rc" -ne 0 ]; then
+  mark_pool_failures council "$COUNCIL_PIDS.fail"
+  mark_pool_failures rejudge "$REJUDGE_PIDS.fail"
+  if [ ! -s "$RES/INVALID.txt" ]; then
+    invalid_run "a worker crashed and its run line was not recorded (exit $pool_rc)"
+  fi
+fi
 
 echo
+if [ "${DRY_RUN:-}" = 1 ]; then
+  if [ -f "$RES/INVALID.txt" ]; then
+    echo "Dry run failed. This directory is invalid. Start again in a fresh BENCH_ROOT."
+    cat "$RES/INVALID.txt"
+    exit 1
+  fi
+  echo "Dry run. No idea was graded."
+  exit 0
+fi
 if [ "${PILOT:-}" = 1 ]; then
   node "$BENCH/lib/reuse.cjs" pilot-report "$RES" "$TASKS"
   exit $?
