@@ -23,7 +23,7 @@
     "templates"
   ],
   "scripts": {
-    "build": "tsc && mkdir -p dist/office/public && cp -r src/office/public/* dist/office/public/",
+    "build": "tsc && node scripts/copy-public.cjs",
     "watch": "tsc -w",
     "start": "node bin/council.js",
     "test": "node --test test/*.test.cjs",
@@ -71,6 +71,7 @@
   },
   "os": [
     "darwin",
-    "linux"
+    "linux",
+    "win32"
   ]
 }
