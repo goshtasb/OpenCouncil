@@ -25,10 +25,6 @@ updates:
       - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
-      # js-yaml 5 drops the default export and changes YAML 1.1 parsing of config files.
-      - dependency-name: js-yaml
-        update-types:
-          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:
