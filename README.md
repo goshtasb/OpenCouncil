@@ -171,7 +171,7 @@ A `gemini-cli` seat cannot separate the web from local reads, so it refuses rese
 
 ## Install
 
-Node 18 or newer. macOS or Linux. Windows is not supported: gates and project commands run through a POSIX shell. Use WSL there.
+Node 18 or newer. `council vet`, `council polish`, `council doctor`, and `council setup` run on macOS, Linux, and Windows. The code-council commands (`review`, `build`, `run`, and the project gates) still need a POSIX shell. On Windows, run those inside WSL. The launcher says so before it starts one.
 
 Git tag `v0.5.0` includes `council vet` and `council polish`. Install that tag from source:
 
