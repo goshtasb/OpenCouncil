@@ -14,6 +14,12 @@ export interface AgentRunOptions {
   appendArgs?: string[];
   /** When set, the adapter writes `seat-<name>.raw.txt` and `seat-<name>.meta.json` for every attempt. */
   trace?: { dir: string; name: string };
+  /** OpenRouter Gemini seats request this. Other providers ignore it. */
+  reasoningEffort?: 'high';
+  /** Catalog token prices for an OpenRouter estimate. Not a charge. */
+  tokenPrice?: { prompt: number; completion: number } | null;
+  /** OpenRouter reports fetched URLs and cost here. Other adapters ignore it. */
+  onCallMeta?: (meta: { fetched: string[]; costActual: number | null; costEstimated: number | null; model: string }) => void;
 }
 
 export interface AgentAdapter {

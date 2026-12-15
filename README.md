@@ -213,6 +213,29 @@ npx skills add goshtasb/OpenCouncil
 
 A vet or a polish spends your subscription quota. A default vet is four calls. A polish is four, or seven with `--rebuttal`. The November code-council medians were 17.0 minutes for a review and 67.8 minutes for a full loop. Those times are the first version, code mode. They say nothing about `council vet`. The idea-approval council calls were capped at 900 seconds each, and the council wrapper at 2100 seconds so it does not cut a research-plus-merge.
 
+## One OpenRouter key
+
+The default is still the three CLIs. One-key mode is off until you ask for it. It runs the same three research seats and the same merger through OpenRouter, with one `OPENROUTER_API_KEY`. Claude is the newest Opus OpenRouter is serving, Gemini is the newest flagship at effort high, and Grok is the newest flagship. Those ids are resolved when the command starts, pinned for that run, and written into the seat table. A family OpenRouter is not serving stops the command. A different family is not used in its place.
+
+```bash
+export OPENROUTER_API_KEY=sk-or-...
+council vet --via openrouter "A phone app that texts patients before appointments. Clinic software already sends those texts. The pitch names no feature they lack."
+council doctor --via openrouter
+council polish --via openrouter --file spec.md
+```
+
+Research seats get OpenRouter web search and web fetch. A company, a failure, or a Why fact stays in the report only when that URL was fetched. The verdict word is still the merger's. Crowded ideas stay no-go, or conditional only with a differentiator, on the same terms as the three-CLI vet. `vet.md` says what OpenRouter charged when the response includes `usage.cost`. A token-price figure is labeled as an estimate, not as the charge.
+
+This mode is not known to match the three-CLI benchmark. Do not treat it as the same until a real idea-approval run says so. To run that benchmark this way, without publishing a parity score:
+
+```bash
+OPENROUTER_API_KEY=sk-or-... bash benchmarks/idea-approval-2026-12/run-openrouter.sh
+```
+
+`DRY_RUN=1` prints the plan and does not call a model. The summary from a real run is not a comparison with the three-CLI council.
+
+`~/.council/settings.json` with `{"via":"openrouter"}` makes vet and polish use one-key mode when you omit `--via`. `--via cli` forces the three CLIs. The default, with no file and no flag, remains the three CLIs.
+
 ## Config
 
 `council init` writes `.council/config.yml` in the repository. `council init --force` rewrites that file and leaves personas, contracts, and standards as they are. A `.councilmen/config.yml` is read before `.council`, and a config in a parent directory is read if this checkout has none.

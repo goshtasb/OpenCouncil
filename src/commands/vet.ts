@@ -5,6 +5,9 @@ import { getAdapter } from '../adapters/registry.js';
 import { DEFAULT_MODELS, ProviderId } from '../setup.js';
 import { logger } from '../utils/logger.js';
 import { confirmedSeats, confirmSeats, formatConfirmFailure, formatSeatTable } from '../seats/confirm.js';
+import { formatCost } from '../openrouter/cost.js';
+import { resolveVia } from '../openrouter/key.js';
+import { OPENROUTER_MERGER, OPENROUTER_RESEARCHERS } from '../openrouter/seats.js';
 import { DEFAULT_VET_MERGER, DEFAULT_VET_RESEARCHERS, VetSeat, plannedCalls, runVet, seatName } from '../vet/vet.js';
 import { action, readStdin } from './shared.js';
 
@@ -26,9 +29,13 @@ export function registerVetCommands(program: Command): void {
     .option('--allow-missing-seats', 'Merge anyway when a seat gives no usable report or fails the model check. vet.md says so. A seat that runs still has to pass the model check. Off by default.')
     .option('-o, --out <dir>', 'Write vet.md, each research brief, vet.json, and each seat\'s raw output here (default ~/.council/vet/<id>/)')
     .option('--timeout <seconds>', 'Seconds for each seat call (default 900). Research seats run together, then the merge.')
-    .action(action(async (words: string[], options: { file?: string; researchers?: string; merger?: string; out?: string; preflight?: boolean; allowMissingSeats?: boolean; timeout?: string }) => {
-      const wanted = options.researchers ? options.researchers.split(',').filter(s => s.trim()).map(parseSeat) : DEFAULT_VET_RESEARCHERS;
-      const merger = options.merger ? parseSeat(options.merger) : DEFAULT_VET_MERGER;
+    .option('--via <mode>', 'cli (default) uses the three CLIs. openrouter uses one OPENROUTER_API_KEY for Claude, Gemini, and Grok.')
+    .action(action(async (words: string[], options: { file?: string; researchers?: string; merger?: string; out?: string; preflight?: boolean; allowMissingSeats?: boolean; timeout?: string; via?: string }) => {
+      const via = resolveVia(options.via);
+      const wanted = options.researchers
+        ? options.researchers.split(',').filter(s => s.trim()).map(parseSeat)
+        : (via === 'openrouter' ? OPENROUTER_RESEARCHERS : DEFAULT_VET_RESEARCHERS);
+      const merger = options.merger ? parseSeat(options.merger) : (via === 'openrouter' ? OPENROUTER_MERGER : DEFAULT_VET_MERGER);
       const specs = [...wanted.map(seat => ({ name: seatName(seat), provider: seat.provider, model: seat.model || '' })), { name: seatName(merger), provider: merger.provider, model: merger.model || '' }];
       const checks = await confirmSeats(specs);
       const table = formatSeatTable(checks);
@@ -61,6 +68,7 @@ export function registerVetCommands(program: Command): void {
       });
       console.log('');
       console.log(chalk.bold(`Done in ${result.seconds} s, ${result.calls} calls. Verdict: ${result.report.verdict.decision}.`));
+      if (result.cost) console.log(formatCost(result.cost));
       result.gaps.forEach(g => logger.warn(g));
       console.log('');
       console.log(fs.readFileSync(result.mdPath, 'utf8').trim());

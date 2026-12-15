@@ -13,6 +13,8 @@ import { CliContext, action, copyDir } from './shared.js';
 import { FULL_SEATS, PROVIDER_CLIS, PROVIDER_FIXES, ProviderId, SOLO_SEATS, SeatsPlan, describePlan, detectProviders, planSeats, renderConfig } from '../setup.js';
 import { findConfigFile } from '../config.js';
 import { formatChecks, lineupLines, preflight, readyProviders } from '../review/preflight.js';
+import { openRouterApiKey, resolveVia } from '../openrouter/key.js';
+import { OPENROUTER_RESEARCHERS } from '../openrouter/seats.js';
 import { confirmSeats, formatConfirmFailure, formatSeatTable, seatSpecsForRepo, stampResolvedModels } from '../seats/confirm.js';
 import { providerLabel } from '../engine/seats.js';
 
@@ -81,7 +83,30 @@ export function registerProjectCommands(program: Command, ctx: CliContext): void
     .command('doctor')
     .description('Confirm each seat\'s CLI version and exact model, print the seat table, and stop. No review, vet, polish or build is started. In a project it checks the configured seats; elsewhere it checks the seats a review would use')
     .option('--no-live', 'Only check that the CLIs are installed (no model calls). This does not confirm models, and a council command will not start on it')
-    .action(action(async (options: { live: boolean }) => {
+    .option('--via <mode>', 'cli checks the CLIs. openrouter checks the one-key Claude, Gemini, and Grok models.')
+    .action(action(async (options: { live: boolean; via?: string }) => {
+      const via = resolveVia(options.via);
+      if (via === 'openrouter') {
+        if (!options.live) {
+          if (!openRouterApiKey()) {
+            logger.error('OpenRouter needs an API key. Set OPENROUTER_API_KEY, or run `council setup` and choose one-key mode.');
+            process.exitCode = 1;
+            return;
+          }
+          logger.info('An OpenRouter key is set. Models were not confirmed. A vet will not start until `council doctor --via openrouter` confirms Claude, Gemini, and Grok.');
+          return;
+        }
+        const specs = OPENROUTER_RESEARCHERS.map(seat => ({ name: seat.model === 'family:claude' ? 'Claude' : seat.model === 'family:gemini' ? 'Gemini' : 'Grok', provider: seat.provider, model: seat.model }));
+        const rows = await confirmSeats(specs);
+        console.log(formatSeatTable(rows));
+        if (rows.some(row => row.status !== 'confirmed')) {
+          logger.error(formatConfirmFailure(rows));
+          process.exitCode = 1;
+          return;
+        }
+        logger.success('OpenRouter confirmed Claude, Gemini, and Grok. Nothing else was run. The three-CLI mode is still the default.');
+        return;
+      }
       if (!options.live) {
         logger.info('Installed only. Models were not confirmed. A council command will not start until `council doctor` confirms each seat.');
         const checks = await preflight({ ping: false });

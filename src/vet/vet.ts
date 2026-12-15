@@ -13,10 +13,18 @@ import { getAdapter } from '../adapters/registry.js';
 import { DEFAULT_MODELS } from '../setup.js';
 import { councilHome } from '../utils/paths.js';
 import { criticLabel, shuffledOrder } from '../polish/prompts.js';
+import { CallMeta, formatCost, sumCost, VetCost } from '../openrouter/cost.js';
+import { enforceSources, reportToJson } from '../openrouter/evidence.js';
+import { openCitedPage } from '../openrouter/pages.js';
 import { LabeledReport, VET_SYSTEM_PROMPT, researchPrompt, synthesisPrompt } from './prompts.js';
 import { VetReport, parseVetReport, renderVetMarkdown } from './schema.js';
 
-export interface VetSeat { provider: string; model?: string }
+export interface VetSeat {
+  provider: string;
+  model?: string;
+  reasoningEffort?: 'high';
+  tokenPrice?: { prompt: number; completion: number } | null;
+}
 
 export const DEFAULT_VET_RESEARCHERS: VetSeat[] = [
   { provider: 'claude-code', model: DEFAULT_MODELS['claude-code'] },
@@ -31,8 +39,18 @@ export const VET_TIMEOUT_SECONDS = 900;
 const PROVIDER_NAMES: Record<string, string> = {
   'claude-code': 'Claude', antigravity: 'Gemini', 'gemini-cli': 'Gemini', 'grok-cli': 'Grok', ollama: 'Ollama'
 };
+
+function openRouterLabel(model: string | undefined): string {
+  const id = model || '';
+  if (id === 'family:claude' || id.startsWith('anthropic/claude')) return 'Claude';
+  if (id === 'family:gemini' || id.startsWith('google/gemini')) return 'Gemini';
+  if (id === 'family:grok' || id.startsWith('x-ai/grok')) return 'Grok';
+  return 'OpenRouter';
+}
+
 export function seatName(seat: VetSeat): string {
-  return `${PROVIDER_NAMES[seat.provider] || seat.provider}${seat.model ? ` (${seat.model})` : ''}`;
+  const who = seat.provider === 'openrouter' ? openRouterLabel(seat.model) : (PROVIDER_NAMES[seat.provider] || seat.provider);
+  return `${who}${seat.model ? ` (${seat.model})` : ''}`;
 }
 
 /** One research call per seat, then one merge. */
@@ -60,6 +78,8 @@ export interface VetResult {
   calls: number;
   seconds: number;
   gaps: string[];
+  /** Present when at least one seat reported an OpenRouter call. */
+  cost?: VetCost;
 }
 
 export interface VetOptions {
@@ -78,6 +98,8 @@ export interface VetOptions {
   dropped?: string[];
   /** Markdown seat table from the model check. Written at the top of vet.md and into vet.json. */
   seatTable?: string;
+  /** Opens a cited page when OpenRouter did not report a fetch. Tests pass a fake. */
+  openPage?: (url: string) => Promise<{ status: number; text: string }>;
 }
 
 function errorText(err: any): string {
@@ -108,14 +130,36 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'opencouncil-vet-'));
   const gaps: string[] = [...(options.dropped || [])];
   const allowMissingSeats = options.allowMissingSeats === true;
+  const metas: CallMeta[] = [];
+  const inherited: string[] = [];
+  const openPage = options.openPage || openCitedPage;
   let calls = 0;
-  const run = async (seat: VetSeat, prompt: string, traceName: string): Promise<string> => {
+  const run = async (seat: VetSeat, prompt: string, traceName: string, stage: 'research' | 'merge'): Promise<string> => {
     calls++;
     if (seat.provider === 'ollama') gaps.push(`${seatName(seat)} has no web search, so its report is not research.`);
-    return getAdapter(seat.provider).runPrompt(prompt, {
+    const metaBox: { current: CallMeta | null } = { current: null };
+    const answer = await getAdapter(seat.provider).runPrompt(prompt, {
       cwd, model: seat.model, systemPrompt: VET_SYSTEM_PROMPT, timeoutSeconds, permissionMode: 'research',
-      trace: { dir, name: traceName }
+      trace: { dir, name: traceName },
+      reasoningEffort: seat.reasoningEffort,
+      tokenPrice: seat.tokenPrice,
+      onCallMeta: item => { metaBox.current = item; }
     });
+    const meta = metaBox.current;
+    if (!meta) return answer;
+    metas.push(meta);
+    const parsed = parseVetReport(answer);
+    if (!parsed) return answer;
+    const checked = await enforceSources(parsed, {
+      fetched: meta.fetched,
+      inherited: stage === 'merge' ? inherited : [],
+      openPage
+    });
+    if (stage === 'research') {
+      for (const url of checked.kept) if (!inherited.includes(url)) inherited.push(url);
+    }
+    for (const line of checked.dropped) gaps.push(`${seatName(seat)}: ${line}`);
+    return reportToJson(checked.report);
   };
 
   try {
@@ -127,7 +171,7 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
       const same = researchers.filter(s => s.provider === seat.provider).length;
       const traceName = same > 1 ? `research-${i + 1}-${seat.provider}` : seat.provider;
       try {
-        const answer = (await run(seat, prompt, traceName)).trim();
+        const answer = (await run(seat, prompt, traceName, 'research')).trim();
         const report = parseVetReport(answer);
         if (!report) return { ...base, text: answer, error: 'the reply had no verdict in the required JSON' };
         return { ...base, text: answer, report };
@@ -138,8 +182,9 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
     for (const r of results) if (r.error) gaps.push(`${r.name} gave no usable report: ${r.error}`);
     const answered = results.filter(r => r.report && r.text);
     const missing = results.filter(r => !r.report);
+    const costNow = () => metas.length ? sumCost(metas) : undefined;
     if (missing.length && !allowMissingSeats) {
-      writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps, allowMissingSeats, seatTable: options.seatTable || '' });
+      writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps, allowMissingSeats, seatTable: options.seatTable || '', cost: costNow() });
       throw new Error(`A seat gave no usable report, so this vet stops. All three models have to take part.\n${missing.map(r => `  - ${r.name}: ${r.error}`).join('\n')}\nPass --allow-missing-seats to merge without that seat.`);
     }
     if (!answered.length) throw new Error(`No researcher returned a verdict.\n${gaps.map(g => `  - ${g}`).join('\n')}`);
@@ -152,20 +197,21 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
     progress(`Verdict: ${seatName(merger)} merges ${labeled.length} anonymous reports (1 call).`);
     let merged: string;
     try {
-      merged = (await run(merger, synthesisPrompt(text, labeled), `${merger.provider}-merge`)).trim();
+      merged = (await run(merger, synthesisPrompt(text, labeled), `${merger.provider}-merge`, 'merge')).trim();
     } catch (err) {
-      writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps: [...gaps, `${seatName(merger)} could not merge: ${errorText(err)}`], allowMissingSeats, seatTable: options.seatTable || '' });
+      writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps: [...gaps, `${seatName(merger)} could not merge: ${errorText(err)}`], allowMissingSeats, seatTable: options.seatTable || '', cost: costNow() });
       throw new Error(`${seatName(merger)} could not merge the reports: ${errorText(err)}. The reports are in ${dir}.`);
     }
     const report = parseVetReport(merged);
     if (!report) {
       gaps.push('The merged reply had no verdict in the required JSON. It is saved as written.');
-      writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report: null, calls, seconds: secondsSince(started), gaps, allowMissingSeats, seatTable: options.seatTable || '' });
+      writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report: null, calls, seconds: secondsSince(started), gaps, allowMissingSeats, seatTable: options.seatTable || '', cost: costNow() });
       throw new Error(`The merged reply had no verdict in the required JSON. The raw reply is in ${dir}.`);
     }
     const seconds = secondsSince(started);
-    const mdPath = writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report, calls, seconds, gaps, allowMissingSeats, seatTable: options.seatTable || '' });
-    return { id, dir, mdPath, researchers: results, merger, merged, report, calls, seconds, gaps };
+    const cost = costNow();
+    const mdPath = writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report, calls, seconds, gaps, allowMissingSeats, seatTable: options.seatTable || '', cost });
+    return { id, dir, mdPath, researchers: results, merger, merged, report, calls, seconds, gaps, cost };
   } finally {
     try { fs.rmSync(cwd, { recursive: true, force: true }); } catch { /* ignore */ }
   }
@@ -180,6 +226,7 @@ interface Saved {
   merged: string; report: VetReport | null; calls: number; seconds: number; gaps: string[];
   allowMissingSeats: boolean;
   seatTable: string;
+  cost?: VetCost;
 }
 
 function writeFiles(dir: string, r: Saved): string {
@@ -190,8 +237,9 @@ function writeFiles(dir: string, r: Saved): string {
     ? '**Degraded run.** `--allow-missing-seats` was set, so this verdict was merged without requiring every seat. Every seat that ran had its model confirmed.\n\n'
     : '';
   const seatTable = r.seatTable ? `## Seat check\n\n${r.seatTable}\n\n` : '';
+  const costLine = r.cost ? `${formatCost(r.cost)}\n\n` : '';
   const gaps = r.gaps.length ? `**Gaps:**\n${r.gaps.map(g => `- ${g}`).join('\n')}\n\n` : '';
-  fs.writeFileSync(mdPath, `${degraded}${seatTable}${body}${gaps}`, 'utf8');
+  fs.writeFileSync(mdPath, `${degraded}${seatTable}${costLine}${body}${gaps}`, 'utf8');
   for (const researcher of r.researchers) {
     if (!researcher.report || !researcher.label) continue;
     fs.writeFileSync(path.join(dir, `brief-${researcher.label}.md`), renderVetMarkdown(researcher.report), 'utf8');
@@ -200,6 +248,7 @@ function writeFiles(dir: string, r: Saved): string {
     id: r.id, idea: r.idea, merger: r.merger, calls: r.calls, seconds: r.seconds, gaps: r.gaps,
     allowMissingSeats: r.allowMissingSeats,
     seatTable: r.seatTable,
+    cost: r.cost,
     report: r.report,
     researchers: r.researchers.map(x => ({ seat: x.seat, name: x.name, label: x.label, error: x.error, report: x.report, text: x.text })),
     merged: r.merged

@@ -4,6 +4,9 @@ import chalk from 'chalk';
 import { getAdapter } from '../adapters/registry.js';
 import { DEFAULT_MODELS, ProviderId } from '../setup.js';
 import { logger } from '../utils/logger.js';
+import { formatCost } from '../openrouter/cost.js';
+import { resolveVia } from '../openrouter/key.js';
+import { OPENROUTER_MERGER, OPENROUTER_RESEARCHERS } from '../openrouter/seats.js';
 import { DEFAULT_POLISH_CRITICS, DEFAULT_POLISH_MERGER, PolishSeat, plannedCalls, runPolish, seatName } from '../polish/polish.js';
 import { confirmedSeats, confirmSeats, formatConfirmFailure, formatSeatTable } from '../seats/confirm.js';
 import { action, readStdin } from './shared.js';
@@ -30,12 +33,14 @@ export function registerPolishCommands(program: Command): void {
     .option('--merger <seat>', `Who merges, provider[=model] (default ${DEFAULT_POLISH_MERGER.provider}=${DEFAULT_POLISH_MERGER.model})`)
     .option('--allow-missing-seats', 'Polish anyway when a critic fails the model check or gives no critique. The merger still has to pass the model check. Off by default.')
     .option('-o, --out <dir>', 'Write polish.md and polish.json here (default ~/.council/polish/<id>/)')
-    .action(action(async (words: string[], options: { file?: string; rebuttal?: boolean; critics?: string; merger?: string; out?: string; allowMissingSeats?: boolean }) => {
+    .option('--via <mode>', 'cli (default) uses the three CLIs. openrouter uses one OPENROUTER_API_KEY for Claude, Gemini, and Grok. Polish still has no web search.')
+    .action(action(async (words: string[], options: { file?: string; rebuttal?: boolean; critics?: string; merger?: string; out?: string; allowMissingSeats?: boolean; via?: string }) => {
       let idea = words.join(' ').trim();
       if (!idea && options.file) idea = fs.readFileSync(options.file, 'utf8');
       if (!idea) idea = await readStdin();
-      const wanted = options.critics ? parseSeats(options.critics) : DEFAULT_POLISH_CRITICS;
-      const merger = options.merger ? parseSeat(options.merger) : DEFAULT_POLISH_MERGER;
+      const via = resolveVia(options.via);
+      const wanted = options.critics ? parseSeats(options.critics) : (via === 'openrouter' ? OPENROUTER_RESEARCHERS : DEFAULT_POLISH_CRITICS);
+      const merger = options.merger ? parseSeat(options.merger) : (via === 'openrouter' ? OPENROUTER_MERGER : DEFAULT_POLISH_MERGER);
       const specs = [...wanted.map(seat => ({ name: seatName(seat), provider: seat.provider, model: seat.model || '' })), { name: seatName(merger), provider: merger.provider, model: merger.model || '' }];
       const checks = await confirmSeats(specs);
       const table = formatSeatTable(checks);
@@ -53,6 +58,7 @@ export function registerPolishCommands(program: Command): void {
       });
       console.log('');
       console.log(chalk.bold(`Done in ${result.seconds} s, ${result.calls} calls.`));
+      if (result.cost) console.log(formatCost(result.cost));
       result.gaps.forEach(g => logger.warn(g));
       console.log('');
       console.log(fs.readFileSync(result.mdPath, 'utf8').split('\n## Who was who')[0].trim());
