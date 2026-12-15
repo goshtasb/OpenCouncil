@@ -6,7 +6,7 @@ versions follow [SemVer](https://semver.org/). Get notified of new versions with
 ## [Unreleased]
 
 ### Changed
-- Dependabot ignores chalk major updates and pdfkit 0.16 and later. chalk 5+ is ESM-only, and pdfkit 0.16+ pulls fontkit 3, which Node 18 cannot `require()`. Patches on chalk 4 and pdfkit 0.15 can still open.
+- Dependabot ignores chalk major updates and pdfkit 0.21 and later. chalk 5+ is ESM-only, and pdfkit 0.21 pulls fontkit 3, which Node 18 cannot `require()`. pdfkit 0.16 through 0.20 still use fontkit 2. Patches on chalk 4 and pdfkit 0.15 can still open.
 
 ## [0.5.0] — 2026-12-15
 
