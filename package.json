@@ -1,7 +1,7 @@
 {
   "name": "open-council-cli",
   "version": "0.6.0",
-  "description": "Three AIs argue over your spec until they agree. You approve it. Then one ships it as a tested, gated pull request. It never says done when it isn't.",
+  "description": "Go, no-go, or conditional verdicts on startup and product ideas, researched on the live web by Claude, Gemini, and Grok.",
   "homepage": "https://github.com/goshtasb/OpenCouncil#readme",
   "repository": {
     "type": "git",
@@ -31,23 +31,16 @@
     "prepublishOnly": "npm run build && npm test"
   },
   "keywords": [
-    "agent-skills",
-    "agents",
-    "ai",
-    "autonomous-coding",
+    "idea-validation",
+    "startup",
+    "ai-council",
+    "multi-agent",
+    "llm",
     "claude",
-    "claude-code",
-    "claude-code-plugin",
-    "code-review",
-    "council",
-    "deliberation",
-    "engineering",
     "gemini",
     "grok",
-    "multi-model",
-    "prd",
-    "pull-request",
-    "verification"
+    "cli",
+    "market-research"
   ],
   "author": "Ashkan Goshtasb (https://github.com/goshtasb)",
   "license": "MIT",

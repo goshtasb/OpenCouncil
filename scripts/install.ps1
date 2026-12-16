@@ -3,10 +3,32 @@
 $ErrorActionPreference = 'Stop'
 
 $Prefix = if ($env:PREFIX) { $env:PREFIX } else { Join-Path $env:LOCALAPPDATA 'OpenCouncil' }
-$Package = 'open-council-cli@0.6.0'
+$PackageName = 'open-council-cli'
 $Repo = 'https://github.com/goshtasb/OpenCouncil.git'
 
 function Say($Message) { Write-Host $Message }
+
+function Install-FromSource {
+  Say "Building the current GitHub source instead."
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    throw "git is not installed, so the source could not be downloaded. Install git and run this again."
+  }
+  $src = Join-Path $env:TEMP ("opencouncil-" + [guid]::NewGuid().ToString('n'))
+  & git clone --depth 1 $Repo $src
+  if ($LASTEXITCODE -ne 0) { throw "Could not clone $Repo." }
+  Push-Location $src
+  try {
+    & npm ci
+    if ($LASTEXITCODE -ne 0) { throw "npm ci did not finish." }
+    & npm run build
+    if ($LASTEXITCODE -ne 0) { throw "The build did not finish. council was not installed." }
+    & npm install -g .
+    if ($LASTEXITCODE -ne 0) { throw "The local install did not finish. council was not installed." }
+  } finally {
+    Pop-Location
+    Remove-Item -Recurse -Force $src -ErrorAction SilentlyContinue
+  }
+}
 
 function Node-Major {
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) { return 0 }
@@ -23,8 +45,8 @@ if ($env:INSTALL_DRY_RUN -eq '1') {
     Say "Would install Node.js 22 LTS with: winget install --id OpenJS.NodeJS.LTS -e --accept-package-agreements --accept-source-agreements"
     Say "If winget is missing, would download the Node.js 22 Windows zip from https://nodejs.org/dist/latest-v22.x/ into $Prefix."
   }
-  Say "Would install the council command with: npm install -g $Package"
-  Say "If that version is not on npm yet, would clone $Repo, build it, and install that."
+  Say "Would install the published latest of $PackageName with: npm install -g $PackageName"
+  Say "If that package cannot be installed from npm, would clone $Repo, build it, and install that."
   Say "Next, run: council setup"
   exit 0
 }
@@ -65,27 +87,25 @@ if ((Node-Major) -lt 18) {
 }
 
 Say "Installing the council command."
-& npm install -g $Package
-if ($LASTEXITCODE -ne 0) {
-  Say "open-council-cli@0.6.0 is not on npm yet. Building the current GitHub source instead."
-  if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-    throw "git is not installed, so the source could not be downloaded. Publish 0.6.0 to npm, or install git and run this again."
+$published = ''
+try {
+  $lines = @(& npm view $PackageName version 2>$null)
+  if ($LASTEXITCODE -eq 0 -and $lines) {
+    $published = @($lines | ForEach-Object { "$_".Trim() } | Where-Object { $_ -ne '' }) | Select-Object -Last 1
   }
-  $src = Join-Path $env:TEMP ("opencouncil-" + [guid]::NewGuid().ToString('n'))
-  & git clone --depth 1 $Repo $src
-  if ($LASTEXITCODE -ne 0) { throw "Could not clone $Repo." }
-  Push-Location $src
-  try {
-    & npm ci
-    if ($LASTEXITCODE -ne 0) { throw "npm ci did not finish." }
-    & npm run build
-    if ($LASTEXITCODE -ne 0) { throw "The build did not finish. council was not installed." }
-    & npm install -g .
-    if ($LASTEXITCODE -ne 0) { throw "The local install did not finish. council was not installed." }
-  } finally {
-    Pop-Location
-    Remove-Item -Recurse -Force $src -ErrorAction SilentlyContinue
+} catch {
+  $published = ''
+}
+if ($published -match '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') {
+  Say "npm latest is ${PackageName}@${published}."
+  & npm install -g "${PackageName}@${published}"
+  if ($LASTEXITCODE -ne 0) {
+    Say "npm could not install ${PackageName}@${published}."
+    Install-FromSource
   }
+} else {
+  Say "Could not read a published $PackageName version from npm."
+  Install-FromSource
 }
 
 Say ""
