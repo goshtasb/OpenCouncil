@@ -15,6 +15,7 @@ import { councilHome } from '../utils/paths.js';
 import { criticLabel, shuffledOrder } from '../polish/prompts.js';
 import { CallMeta, formatCost, sumCost, VetCost } from '../openrouter/cost.js';
 import { enforceSources, reportToJson } from '../openrouter/evidence.js';
+import { applyGoCriteria } from './go-criteria.js';
 import { openCitedPage } from '../openrouter/pages.js';
 import { LabeledReport, VET_SYSTEM_PROMPT, researchPrompt, synthesisPrompt } from './prompts.js';
 import { VetReport, parseVetReport, renderVetMarkdown } from './schema.js';
@@ -159,7 +160,8 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
       for (const url of checked.kept) if (!inherited.includes(url)) inherited.push(url);
     }
     for (const line of checked.dropped) gaps.push(`${seatName(seat)}: ${line}`);
-    return reportToJson(checked.report);
+    const trusted = [...meta.fetched, ...(stage === 'merge' ? inherited : []), ...checked.kept];
+    return reportToJson(applyGoCriteria(checked.report, { trustedUrls: trusted }));
   };
 
   try {
@@ -172,9 +174,10 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
       const traceName = same > 1 ? `research-${i + 1}-${seat.provider}` : seat.provider;
       try {
         const answer = (await run(seat, prompt, traceName, 'research')).trim();
-        const report = parseVetReport(answer);
-        if (!report) return { ...base, text: answer, error: 'the reply had no verdict in the required JSON' };
-        return { ...base, text: answer, report };
+        const parsed = parseVetReport(answer);
+        if (!parsed) return { ...base, text: answer, error: 'the reply had no verdict in the required JSON' };
+        const report = applyGoCriteria(parsed);
+        return { ...base, text: reportToJson(report), report };
       } catch (err) {
         return { ...base, error: errorText(err) };
       }
@@ -202,7 +205,8 @@ export async function runVet(idea: string, options: VetOptions = {}): Promise<Ve
       writeFiles(dir, { id, idea: text, researchers: results, merger, merged: '', report: null, calls, seconds: secondsSince(started), gaps: [...gaps, `${seatName(merger)} could not merge: ${errorText(err)}`], allowMissingSeats, seatTable: options.seatTable || '', cost: costNow() });
       throw new Error(`${seatName(merger)} could not merge the reports: ${errorText(err)}. The reports are in ${dir}.`);
     }
-    const report = parseVetReport(merged);
+    const parsed = parseVetReport(merged);
+    const report = parsed ? applyGoCriteria(parsed) : null;
     if (!report) {
       gaps.push('The merged reply had no verdict in the required JSON. It is saved as written.');
       writeFiles(dir, { id, idea: text, researchers: results, merger, merged, report: null, calls, seconds: secondsSince(started), gaps, allowMissingSeats, seatTable: options.seatTable || '', cost: costNow() });

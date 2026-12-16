@@ -48,16 +48,16 @@ function createServer(options = {}) {
   async function clean(payload) {
     const parsed = lib.parseVetReport(String(payload.text || ''));
     if (!parsed) return { report: null, dropped: [], kept: [], json: '', markdown: '' };
-    const checked = await lib.enforceSources(parsed, {
-      fetched: Array.isArray(payload.fetched) ? payload.fetched : [],
-      inherited: Array.isArray(payload.inherited) ? payload.inherited : []
-    });
+    const fetched = Array.isArray(payload.fetched) ? payload.fetched : [];
+    const inherited = Array.isArray(payload.inherited) ? payload.inherited : [];
+    const checked = await lib.enforceSources(parsed, { fetched, inherited });
+    const report = lib.applyGoCriteria(checked.report, { trustedUrls: [...fetched, ...inherited, ...checked.kept] });
     return {
-      report: checked.report,
+      report,
       dropped: checked.dropped,
       kept: checked.kept,
-      json: lib.reportToJson(checked.report),
-      markdown: lib.renderVetMarkdown(checked.report)
+      json: lib.reportToJson(report),
+      markdown: lib.renderVetMarkdown(report)
     };
   }
 

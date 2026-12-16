@@ -1,6 +1,7 @@
 // One-key research may only keep a company, a failure, or a Why fact whose URL was fetched.
 // The verdict word is not changed here.
 
+import { criteriaToJson } from '../vet/go-criteria.js';
 import { VetReport, VetWhyFact } from '../vet/schema.js';
 
 export interface OpenedPage { status: number; text: string }
@@ -154,7 +155,7 @@ export async function enforceSources(report: VetReport, check: SourceCheck): Pro
 /** The JSON shape `parseVetReport` reads. The decision fields are copied, not rewritten. */
 export function reportToJson(report: VetReport): string {
   const verdict = report.verdict;
-  return JSON.stringify({
+  const body: Record<string, unknown> = {
     idea_breakdown: {
       problem: report.ideaBreakdown?.problem || '',
       target_customer: report.ideaBreakdown?.targetCustomer || '',
@@ -182,7 +183,10 @@ export function reportToJson(report: VetReport): string {
       reasons: verdict.reasons || [],
       conditions: verdict.conditions || [],
       why: (verdict.why || []).map(fact => ({ fact: fact.fact, source: fact.source })),
-      what_would_change: verdict.whatWouldChange || ''
+      what_would_change: verdict.whatWouldChange || '',
+      applied_rule: verdict.appliedRule || ''
     }
-  });
+  };
+  if (report.criteria) body.criteria = criteriaToJson(report.criteria);
+  return JSON.stringify(body);
 }

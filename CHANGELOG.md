@@ -11,6 +11,7 @@ versions follow [SemVer](https://semver.org/). Get notified of new versions with
 - `council vet`, `council polish`, and `council doctor` run on Windows without WSL. `council setup` is allowed through the same gate. `npm run build` copies the office page with Node, so the build does not need `mkdir` or `cp`. The package lists `win32`. Code-council commands (`review`, `build`, `run`, and the rest of the project council) still need a POSIX shell and say so on Windows. CI runs the idea-command tests on `windows-latest` with Node 22.
 
 ### Changed
+- `council vet` scores an idea on criteria C0–C7. `decideGoCriteria` sets go, conditional, or no-go from those scores. UNKNOWN is not a fail. A go needs cited demand. Exact-same competitors (same job, buyer, form, and model, cited on their own page) with no cited differentiator are conditional, and the conditional says what would make it a go. A cited differentiator can still be a go. C0, C1, C2, C4, C6, and a documented tarpit stay no-go. The idea-approval harness uses the same function in `lib/score.cjs` and `lib/run-model.cjs`. Gold files are unchanged. The three seats stay Claude `opus`, Gemini `gemini-4-neon-high`, and Grok `grok-4.7`.
 - Dependabot ignores chalk major updates and pdfkit 0.21 and later. chalk 5+ is ESM-only, and pdfkit 0.21 pulls fontkit 3, which Node 18 cannot `require()`. pdfkit 0.16 through 0.20 still use fontkit 2. Patches on chalk 4 and pdfkit 0.15 can still open.
 
 ## [0.6.0] — unreleased

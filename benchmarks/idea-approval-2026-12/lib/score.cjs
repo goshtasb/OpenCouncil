@@ -1,5 +1,7 @@
 'use strict';
+const path = require('path');
 const { sameName } = require('./names.cjs');
+const { applyGoCriteria } = require(path.join(__dirname, '..', '..', '..', 'dist', 'vet', 'go-criteria.js'));
 
 function hitList(gold, answered) {
   return gold.filter(g => answered.some(a => sameName(a.name, g.name)));
@@ -9,13 +11,15 @@ function hitList(gold, answered) {
  * Automatic scores. A missing or non-2xx URL is a bad source. Recall uses the name, so a right
  * company with a broken URL still counts as found and also counts as a bad source.
  * falseApprove is only defined on a no-go gold. falseReject is only defined on a go gold.
+ * When the report includes criteria, the verdict word is the go-criteria function, not the seat's word.
  */
 function scoreReport(report, gold, urlStatus) {
+  const ruled = applyGoCriteria(report || {});
   const comps = gold.competitors || [];
   const preds = gold.failedPredecessors || [];
-  const compHits = hitList(comps, report.competitors || []);
-  const predHits = hitList(preds, report.failedPredecessors || []);
-  const decision = report.verdict && report.verdict.decision;
+  const compHits = hitList(comps, ruled.competitors || []);
+  const predHits = hitList(preds, ruled.failedPredecessors || []);
+  const decision = ruled.verdict && ruled.verdict.decision;
   const claims = [...(report.competitors || []), ...(report.failedPredecessors || [])];
   const bad = claims.filter(c => {
     const status = c.url ? urlStatus[c.url] : 0;

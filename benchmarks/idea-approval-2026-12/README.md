@@ -24,9 +24,11 @@ This is not a test of whether the council writes a more polished idea. That was 
 
 ## What the numbers mean
 
-- **Go** means the idea is sound to build as specified. It does not mean the market is empty.
-- **No-go** means do not build it as specified. The text contains a fatal constraint, or it repeats a documented failure.
-- **Conditional** means it is legal and real, and it is sound only with a wedge the text does not name.
+- **Go** means the idea is sound to build as specified. It does not mean the market is empty. A go needs cited demand, a passing fatal check, and either no exact-same competitor or a cited differentiator.
+- **No-go** means do not build it as specified. The text contains a fatal constraint (C0, C1, C2, C4, or C6), or it repeats a documented failure, including a documented tarpit.
+- **Conditional** means it is legal and real, and it is sound only with a wedge the text does not name. Exact-same competitors (same job, buyer, form, and model, cited on their own page) with no cited differentiator are conditional, and the conditional says what would make it a go.
+
+The seats score criteria C0–C7. `decideGoCriteria` sets the word when the report has `criteria`, in `council vet` and again in `lib/score.cjs` and `lib/run-model.cjs`. Gold files are unchanged. UNKNOWN is not a fail. The seat pins stay `opus`, `gemini-4-neon-high`, and `grok-4.7`.
 - **False approve:** gold is no-go and the answer is go. A conditional answer on a no-go idea is not a false approve.
 - **False reject:** gold is go and the answer is no-go.
 - **Failed-predecessor recall:** gold predecessors whose names appear in the answer, divided by the gold count. An idea with an empty gold list is left out of this mean. A right name with a bad URL still counts as found. Names match when the letters and digits are equal, or when the shorter form is at least 4 characters and is contained in the longer one. `Quibi Inc` matches `Quibi`. `Wi` does not match `Wing`.
@@ -170,3 +172,5 @@ OPENROUTER_API_KEY=... bash benchmarks/idea-approval-2026-12/run-openrouter.sh
 ## Changes after pre-registration
 
 The first Mac run is invalid and is not a result. Gemini was asked for `gemini-4-argon-high`, which `agy models` does not offer, and Grok returned 402 on most runs. No score from that directory is a result. A later rerun pinned `gemini-4-neon-high` and requested Grok as `grok-4.6` (the CLI serves `grok-4.6-build`). This harness no longer uses that ladder. It resolves `latest` once, writes the ids into `plan.json`, and keeps them for the whole run. The lists and the power figures in this file are the registered ones. The first commit of this file listed 25 competitors and 6 predecessors, and it cited an FDA overview URL that returns 404 to the checker (GitHub Actions included). Both were corrected before any scored run. `https://www.taxjar.com/` returns 521 to that same checker, so the TaxJar citation is `https://developers.taxjar.com/`, which names TaxJar and contains the support phrase. The primary judge is the one resolved Gemini id. It does not try a second Gemini.
+
+On 2026-12-16 the verdict word started coming from criteria C0–C7 (`decideGoCriteria`). Gold files were not edited. A crowded idea with exact-same competitors and no cited differentiator is conditional, and the conditional says what would make it a go. That matches the three conditional gold ideas. The seat pins are still `opus`, `gemini-4-neon-high`, and `grok-4.7`.

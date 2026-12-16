@@ -3,6 +3,9 @@
 // The markdown, each research brief, and the merge prompt use the same sections, in this order.
 // The idea-approval scorer reads `competitors`, `failedPredecessors`, and `verdict.decision`.
 // A reply that only has those old keys still parses; the newer sections default to empty.
+// `criteria`, when present, is the input to `applyGoCriteria`. Parsing does not change the decision word.
+
+import { GoCriteria, parseGoCriteria } from './go-criteria.js';
 
 export type VetDecision = 'go' | 'no-go' | 'conditional';
 
@@ -43,6 +46,8 @@ export interface VetVerdict {
   conditions: string[];
   why: VetWhyFact[];
   whatWouldChange: string;
+  /** Which go-criteria rule set the word. Empty when the seat's word was kept. */
+  appliedRule: string;
 }
 
 export interface VetReport {
@@ -52,6 +57,8 @@ export interface VetReport {
   competitors: VetCompetitor[];
   failedPredecessors: VetPredecessor[];
   whyStayingAway: string;
+  /** Null on a reply that has no criteria object. Older reports stay null and keep the seat's word. */
+  criteria: GoCriteria | null;
   verdict: VetVerdict;
 }
 
@@ -227,7 +234,8 @@ export function extractJsonObject(text: string): unknown {
  * Missing idea breakdown, strong parts, weak parts, why-staying-away, conditions, why, and
  * what-would-change become empty, so a reply that only has the original competitors / failed
  * predecessors / verdict keys still parses. A why sentence with no source URL is left out.
- * These fields explain the decision. They do not change it.
+ * Why and what-would-change explain the decision. They do not change it.
+ * `criteria` is kept for `applyGoCriteria`, which is what replaces the decision word.
  */
 export function parseVetReport(text: string): VetReport | null {
   const raw = extractJsonObject(text);
@@ -261,8 +269,10 @@ export function parseVetReport(text: string): VetReport | null {
       reasons: reasonsOf(verdictRaw.reasons ?? verdictRaw.top_reasons ?? verdictRaw['top reasons'] ?? obj.reasons),
       conditions: reasonsOf(verdictRaw.conditions ?? obj.conditions),
       why: whyOf(verdictRaw.why ?? obj.why),
-      whatWouldChange: str(verdictRaw.what_would_change ?? verdictRaw.whatWouldChange ?? obj.what_would_change ?? obj.whatWouldChange)
-    }
+      whatWouldChange: str(verdictRaw.what_would_change ?? verdictRaw.whatWouldChange ?? obj.what_would_change ?? obj.whatWouldChange),
+      appliedRule: str(verdictRaw.applied_rule ?? verdictRaw.appliedRule ?? obj.applied_rule ?? obj.appliedRule)
+    },
+    criteria: parseGoCriteria(obj.criteria)
   };
 }
 
@@ -319,6 +329,18 @@ export function renderVetMarkdown(report: VetReport): string {
   }
   if (report.verdict.decision === 'no-go' || report.verdict.decision === 'conditional') {
     lines.push('', '### What would change this verdict', '', report.verdict.whatWouldChange || 'Not stated.');
+  }
+  if (report.criteria) {
+    lines.push('', '### Criteria', '');
+    for (const id of ['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'] as const) {
+      const score = report.criteria.scores[id];
+      const evidence = score.evidence.filter(item => item.url).map(item => `${item.claim} (${item.url})`).join('; ');
+      lines.push(`- **${id}:** ${score.result}${evidence ? ` — ${evidence}` : ''}`);
+    }
+    if (report.criteria.exactCompetitors.length) {
+      lines.push(`- **Exact-same:** ${report.criteria.exactCompetitors.map(item => `${item.name} (${item.url})`).join('; ')}`);
+    }
+    if (report.verdict.appliedRule) lines.push(`- **Rule:** ${report.verdict.appliedRule}`);
   }
   lines.push('');
   return lines.join('\n');

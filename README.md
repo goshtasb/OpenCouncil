@@ -63,9 +63,17 @@ The published npm package is 0.5.0 (`latest`, December 15, 2026). It includes `c
 
 ## Verdict rule
 
-An idea in a crowded space, where others already do the same thing, is a **no-go**. It is **conditional** only if the idea itself adds a differentiator. A conditional lists that change. A **go** is an idea that is sound to build as specified and is not that crowded case.
+The seats score criteria C0–C7 and cite the pages they opened. `decideGoCriteria` in `src/vet/go-criteria.ts` sets `go`, `no-go`, or `conditional`. When the reply includes criteria, that function replaces the seat's word. A reply with no criteria keeps the seat's word, so older reports still parse.
 
-The harness does not overwrite the merger's word. The merger writes `go`, `no-go`, or `conditional`. The December 14 runs followed this rule. The idea-approval answer key does not, on five ideas. That disagreement is in [Results](#idea-approval-december-14-2026).
+UNKNOWN is not a fail. The prompt tells the seat to mark UNKNOWN when it did not open a page for the fact.
+
+- **No-go.** C0 FAIL (the idea loses money per unit, needs capital it cannot support, breaks the law with no clearance path, adds nothing the product needs, or repeats a documented failure with nothing changed), C1 FAIL, C2 FAIL, C4 FAIL, C6 FAIL, or a documented tarpit. A FAIL counts when a page is cited. C0 may instead quote the idea.
+- **Conditional.** Competitors do the same job, for the same buyer, in the same form, with the same model, shown on their own page, and no cited differentiator is named. The conditional says what would make it a go. The same word is used when demand is not cited.
+- **Go.** C0 passes, demand is cited, nothing fatal fails, and either no competitor matches on all four points or a cited page shows something different, extra, or better. UNKNOWN criteria are risks to validate. A missing "why now" does not block a go. Founder fit is neutral when no founder is named.
+
+A named competitor is not enough. A broader suite, a legacy tool, a generic tool, or an open-source alternative does not trigger the crowding rule.
+
+The December 14 runs used the older rule, where a crowded idea with no differentiator was no-go. That run is in [Results](#idea-approval-december-14-2026). The answer key was not changed.
 
 ## The three seats
 
@@ -103,9 +111,9 @@ Each brief, the merge, and `vet.md` use the same five sections, in this order:
 2. **Strong parts.** What is actually good, with a reason for each.
 3. **Weak parts.** Where it is fragile, with a reason for each.
 4. **Research**, from the live web. Who is doing this now, with links. Who tried it and failed, and why, with sources. If few people are doing it, why others might be staying away.
-5. **Verdict.** `go`, `no-go`, or `conditional`, with reasoning tied back to the four sections above. A conditional lists its conditions.
+5. **Verdict.** `go`, `no-go`, or `conditional`, from criteria C0–C7. A conditional lists its conditions.
 
-Right under the verdict, **Why** is three to five plain sentences. Each sentence is one concrete fact and a source link from the research: a named company, a price, a count, a documented failure and its cause, or a legal or technical blocker. A fact with no source URL is left out. A no-go or a conditional also has **What would change this verdict**: the specific differentiator or change that would move it, grounded in the gaps among competitors, or a plain statement that nothing plausible would. A go does not get that section. These lines explain the decision. They do not change it.
+Right under the verdict, **Why** is three to five plain sentences. Each sentence is one concrete fact and a source link from the research: a named company, a price, a count, a documented failure and its cause, or a legal or technical blocker. A fact with no source URL is left out. A no-go or a conditional also has **What would change this verdict**. On a crowded idea with no cited differentiator, that section says what would make it a go. A go does not get that section. The why sentences do not change the decision. The criteria do.
 
 The files land in `~/.council/vet/<id>/` (or `--out`):
 
@@ -260,7 +268,7 @@ council doctor --via openrouter
 council polish --via openrouter --file spec.md
 ```
 
-Research seats get OpenRouter web search and web fetch. A company, a failure, or a Why fact stays in the report only when that URL was fetched. The verdict word is still the merger's. Crowded ideas stay no-go, or conditional only with a differentiator, on the same terms as the three-CLI vet. `vet.md` says what OpenRouter charged when the response includes `usage.cost`. A token-price figure is labeled as an estimate, not as the charge.
+Research seats get OpenRouter web search and web fetch. A company, a failure, or a Why fact stays in the report only when that URL was fetched. The verdict word comes from the criteria, on the same terms as the three-CLI vet. Exact-same competitors with no cited differentiator are conditional, and the conditional says what would make it a go. `vet.md` says what OpenRouter charged when the response includes `usage.cost`. A token-price figure is labeled as an estimate, not as the charge.
 
 This mode is not known to match the three-CLI benchmark. Do not treat it as the same until a real idea-approval run says so. To run that benchmark this way, without publishing a parity score:
 
@@ -274,7 +282,7 @@ OPENROUTER_API_KEY=sk-or-... bash benchmarks/idea-approval-2026-12/run-openroute
 
 ## No install
 
-A browser page does the same vet, at https://open-council.onrender.com. You paste an idea and an OpenRouter key. The key stays in that browser tab. The page sends it only to OpenRouter. This site's server refuses a request that carries the key, does not store it, and does not write requests to a log. The idea is sent to the server so the prompt matches `council vet`. Claude, Gemini, and Grok all have to answer. A company or a Why fact is kept only when that URL was fetched. The verdict word is the merger's.
+A browser page does the same vet, at https://open-council.onrender.com. You paste an idea and an OpenRouter key. The key stays in that browser tab. The page sends it only to OpenRouter. This site's server refuses a request that carries the key, does not store it, and does not write requests to a log. The idea is sent to the server so the prompt matches `council vet`. Claude, Gemini, and Grok all have to answer. A company or a Why fact is kept only when that URL was fetched. The verdict word comes from the criteria.
 
 ```bash
 npm ci
@@ -385,7 +393,7 @@ On those 3 ideas, council versus Claude Opus alone:
 
 Five ideas the benchmark's answer key labels go or conditional (vet reminders, static site CLI, sales tax API, dental eligibility, startup cards), one council run each. The council gave no-go on 4 and conditional on the static site CLI. It matched the key on 0 of 5. Claude alone matched the key on 0 of 15.
 
-The 4 no-gos were crowded markets with no stated differentiator. That is a no-go under OpenCouncil's verdict rule, so the answer key and the product rule disagree there.
+The 4 no-gos were crowded markets with no stated differentiator. That run used the older product rule, which called that case no-go. The rule now scores C0–C7. Exact-same competitors with no cited differentiator are conditional, which is the answer key's label on the three crowded ideas. The numbers above are the run as reported.
 
 On those 5 ideas, council versus Claude Opus alone:
 
