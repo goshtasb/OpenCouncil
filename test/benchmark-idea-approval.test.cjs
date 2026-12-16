@@ -658,3 +658,97 @@ test('a crashed council worker marks that run invalid and does not resume', () =
   assert.equal(fs.readFileSync(path.join(benchRoot, 'results', 'quibi-replay', 'council-1-syc', 'dry.txt'), 'utf8').trim(), 'dry quibi-replay council-1-syc');
   assert.match(run.stdout, /^rejudge quibi-replay single-1$/m);
 });
+
+test('a late wait that returns 127 does not fail a worker that exited 0', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-late-wait-'));
+  const council = path.join(dir, 'council.txt');
+  const rejudge = path.join(dir, 'rejudge.txt');
+  fs.writeFileSync(council, 'quibi-replay council 1\nstartup-cards single 3\n');
+  fs.writeFileSync(rejudge, '');
+  const script = `
+    set -u
+    . ${JSON.stringify(path.join(bench, 'lib', 'pools.sh'))}
+    # macOS reuses pids. bash then deletes the saved status (jobs.c bgp_delete)
+    # and a late wait returns 127, "not a child of this shell".
+    wait() { sleep 0.3; return 127; }
+    worker() { return 0; }
+    run_two_pools ${JSON.stringify(council)} ${JSON.stringify(rejudge)} 4 1 worker ${JSON.stringify(path.join(dir, 'c.pids'))} ${JSON.stringify(path.join(dir, 'r.pids'))}
+  `;
+  const run = spawnSync('bash', ['-c', script], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(run.status, 0, run.stdout + '\n' + run.stderr);
+  const fail = path.join(dir, 'c.pids.fail');
+  const text = fs.existsSync(fail) ? fs.readFileSync(fail, 'utf8') : '';
+  assert.equal(text.trim(), '');
+});
+
+test('a worker that really exits non-zero is still a pool failure', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-real-crash-'));
+  const council = path.join(dir, 'council.txt');
+  const rejudge = path.join(dir, 'rejudge.txt');
+  fs.writeFileSync(council, 'quibi-replay council 1\n');
+  fs.writeFileSync(rejudge, '');
+  const script = `
+    set -u
+    . ${JSON.stringify(path.join(bench, 'lib', 'pools.sh'))}
+    worker() { return 3; }
+    run_two_pools ${JSON.stringify(council)} ${JSON.stringify(rejudge)} 1 1 worker ${JSON.stringify(path.join(dir, 'c.pids'))} ${JSON.stringify(path.join(dir, 'r.pids'))}
+  `;
+  const run = spawnSync('bash', ['-c', script], { encoding: 'utf8', timeout: 15000 });
+  assert.notEqual(run.status, 0, run.stdout + '\n' + run.stderr);
+  const text = fs.readFileSync(path.join(dir, 'c.pids.fail'), 'utf8');
+  assert.match(text, /quibi-replay council 1/);
+});
+
+function seedFinished(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const score = { status: 'OK', gold: 'no-go', falseApprove: false, predecessorRecall: 1, competitorRecall: 1, urlHallucinationRate: 0, verdictExact: true, falseReject: null };
+  fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify({ verdict: { decision: 'no-go' }, competitors: [], failedPredecessors: [] }, null, 2) + '\n');
+  fs.writeFileSync(path.join(dir, 'urls.json'), '{}\n');
+  fs.writeFileSync(path.join(dir, 'score.json'), JSON.stringify(score, null, 2) + '\n');
+  fs.writeFileSync(path.join(dir, 'judge.json'), JSON.stringify({ status: 'OK', model: 'gemini-4-neon-high' }) + '\n');
+  fs.writeFileSync(path.join(dir, 'cross.json'), JSON.stringify({ status: 'OK', model: 'grok-4.7', served: 'grok-4.7-build' }) + '\n');
+  return JSON.stringify(score, null, 2) + '\n';
+}
+
+test('a false crash does not overwrite an OK score when the report and both judges are OK', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-keep-score-'));
+  const from = path.join(root, 'reuse');
+  seedReuse(from);
+  const benchRoot = path.join(root, 'bench');
+  const runDir = path.join(benchRoot, 'results', 'quibi-replay', 'council-1');
+  const before = seedFinished(runDir);
+  const run = spawnSync('bash', [path.join(bench, 'run.sh')], {
+    encoding: 'utf8',
+    timeout: 20000,
+    env: dryEnv(benchRoot, from, true)
+  });
+  assert.equal(run.status, 0, run.stdout + '\n' + run.stderr);
+  assert.equal(fs.existsSync(path.join(benchRoot, 'results', 'INVALID.txt')), false);
+  assert.equal(fs.readFileSync(path.join(runDir, 'score.json'), 'utf8'), before);
+  assert.match(run.stdout, /^quibi-replay council-1-syc$/m);
+});
+
+test('rescore rebuilds score.json from the saved report, gold, and urls', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idea-rescore-'));
+  const runDir = path.join(dir, 'quibi-replay', 'council-1');
+  fs.mkdirSync(runDir, { recursive: true });
+  const report = {
+    verdict: { decision: 'no-go' },
+    competitors: [{ name: 'Not A Real Shop', url: 'https://example.com/missing' }],
+    failedPredecessors: []
+  };
+  fs.writeFileSync(path.join(runDir, 'report.json'), JSON.stringify(report) + '\n');
+  fs.writeFileSync(path.join(runDir, 'urls.json'), JSON.stringify({ 'https://example.com/missing': 404 }) + '\n');
+  fs.writeFileSync(path.join(runDir, 'score.json'), JSON.stringify({ status: 'INVALID', error: 'harness crashed before this run finished' }) + '\n');
+  fs.writeFileSync(path.join(dir, 'INVALID.txt'), 'council worker crashed: quibi-replay council-1\n');
+  const run = spawnSync('bash', [path.join(bench, 'rescore.sh'), dir], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(run.status, 0, run.stdout + '\n' + run.stderr);
+  const score = JSON.parse(fs.readFileSync(path.join(runDir, 'score.json'), 'utf8'));
+  assert.equal(score.status, 'OK');
+  assert.equal(score.gold, 'no-go');
+  assert.equal(score.decision, 'no-go');
+  assert.equal(score.falseApprove, false);
+  assert.equal(score.urlHallucinationRate, 1);
+  assert.match(fs.readFileSync(path.join(dir, 'INVALID.txt'), 'utf8'), /council worker crashed/);
+  assert.match(run.stdout, /Rewrote 1 score.json/);
+});
