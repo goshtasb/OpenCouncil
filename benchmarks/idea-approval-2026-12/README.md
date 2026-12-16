@@ -82,7 +82,7 @@ Default reps are 3 council and 3 single, not 5. Five would be on the order of 14
 
 Primary judge: the resolved Gemini id (`latest` on `agy`), blind to vendor names. The graded text is the parsed JSON, not the seat-by-seat transcript. Second judge: the resolved Grok id, JSON output, 12 turns, `CROSS_TIMEOUT` 900 seconds, one retry, and `NOT_CROSS_JUDGED` with the stop reason when the file is still empty. `summary.md` lists the resolved ids. Kappa is on the failure-reason matches. Empty cross-checks are named and left out of kappa.
 
-Bootstrap: 10,000 draws, seed `20261208`, equal weight per idea, runs resampled inside the idea. Wilson intervals are available in `lib/stats.cjs`. Sign test: on false-approve, a lower council rate is the win. Crashes, timeouts, and usage limits are not scored. `summary.md` is written only when every planned run, including sycophancy, has `score.json` status OK. A council run that is missing a seat, a judge reply that is a 402 or an auth error, or a worker that crashes before it finishes, marks the directory invalid. A crashed run is not left missing for a later resume. That summary says the run is not a result, names seat completeness per arm, and does not report the metrics. A later launch of the same directory stops.
+Bootstrap: 10,000 draws, seed `20261208`, equal weight per idea, runs resampled inside the idea. Wilson intervals are available in `lib/stats.cjs`. Sign test: on false-approve, a lower council rate is the win. Crashes, timeouts, and usage limits are not scored. `summary.md` is written only when every planned run, including sycophancy, has `score.json` status OK. A council run that is missing a seat, a judge reply that is a 402 or an auth error, or a worker that crashes before it finishes, marks the directory invalid. A crashed run is not left missing for a later resume. That summary says the run is not a result, names seat completeness per arm, and does not report the metrics. A later launch of the same directory stops. Each pool worker writes its own exit status when it exits. The shell reaps the pid, and it does not trust a `wait` run hours later: macOS reuses pids, and bash then forgets the saved status. A run that already has an OK `score.json`, a non-empty `report.json`, and both judge files OK (`cross.json` may be `NOT_CROSS_JUDGED`) is not overwritten and does not mark the directory invalid.
 
 ## Power
 
@@ -149,6 +149,11 @@ Re-running resumes. One copy at a time.
 - `lib/judge-prompt.md`, `lib/judge.cjs`, `lib/stats.cjs`, `lib/summarize.cjs`
 - `lib/usage.cjs`, `lib/limit-message.cjs`, `lib/grok-text.cjs`, `lib/reuse.cjs`, `lib/validity.cjs`, `lib/models.cjs`
 - `lib/pools.sh`, `lib/with-timeout.pl`
+- `rescore.sh` rebuilds `score.json` from a saved `report.json`, that idea's `gold.json`, and `urls.json`. It does not call a model. Pass a bench root or its `results` directory. It leaves `INVALID.txt` in place.
+
+```bash
+bash benchmarks/idea-approval-2026-12/rescore.sh ~/oc-idea-approval-bench3
+```
 
 ## One-key mode
 
