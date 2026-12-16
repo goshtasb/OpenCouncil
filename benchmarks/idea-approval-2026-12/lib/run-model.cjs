@@ -8,6 +8,7 @@ const repo = path.join(__dirname, '..', '..', '..');
 const { ClaudeCodeAdapter } = require(path.join(repo, 'dist', 'adapters', 'claude-code.js'));
 const { researchPrompt, synthesisPrompt } = require(path.join(repo, 'dist', 'vet', 'prompts.js'));
 const { parseVetReport } = require(path.join(repo, 'dist', 'vet', 'schema.js'));
+const { applyGoCriteria } = require(path.join(repo, 'dist', 'vet', 'go-criteria.js'));
 
 async function main() {
   const [mode, ideaFile, model, outDir] = process.argv.slice(2);
@@ -28,8 +29,9 @@ async function main() {
     text = await run(researchPrompt(idea), 'single');
   }
   fs.writeFileSync(path.join(outDir, 'answer.md'), text);
-  const report = parseVetReport(text);
-  if (!report) process.exit(2);
+  const parsed = parseVetReport(text);
+  if (!parsed) process.exit(2);
+  const report = applyGoCriteria(parsed);
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
 }
 

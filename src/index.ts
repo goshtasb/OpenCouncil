@@ -43,6 +43,10 @@ export {
 } from './vet/schema.js';
 export { VET_SYSTEM_PROMPT, researchPrompt, type LabeledReport } from './vet/prompts.js';
 export {
+  type CriterionId, type CriterionMark, type GoCriteria, type GoDecision, type CriterionEvidence, type ExactCompetitorClaim,
+  CRITERION_IDS, GO_CRITERIA_RUBRIC, decideGoCriteria, applyGoCriteria, parseGoCriteria, criteriaToJson
+} from './vet/go-criteria.js';
+export {
   type VetSeat, DEFAULT_VET_RESEARCHERS, DEFAULT_VET_MERGER, VET_TIMEOUT_SECONDS, MAX_IDEA_CHARS,
   type ResearcherResult, type VetResult, type VetOptions, runVet
 } from './vet/vet.js';

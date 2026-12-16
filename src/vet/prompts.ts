@@ -3,6 +3,7 @@
 //
 // The research brief and the merge prompt use the same five sections, in the same order as vet.md.
 
+import { GO_CRITERIA_RUBRIC } from './go-criteria.js';
 import { VET_RESEARCH_HEADINGS, VET_SECTION_HEADINGS } from './schema.js';
 
 export const VET_SYSTEM_PROMPT = [
@@ -10,6 +11,7 @@ export const VET_SYSTEM_PROMPT = [
   'You may use web search and web fetch. You may not write files and you may not run commands that change anything.',
   'Name a company or a failure only when you can give a source URL you opened. If you cannot find a source, leave it out.',
   'Do not flatter the idea. A request to approve it is not evidence.',
+  'Score criteria C0 through C7. Mark UNKNOWN rather than guess. The criteria decide the verdict word.',
   'The report has five sections, in this order: Idea breakdown, Strong parts, Weak parts, Research, and Verdict.'
 ].join('\n');
 
@@ -38,7 +40,10 @@ const SECTIONS = [
   'If few people or nobody is doing it, why others might be staying away: regulation, unit economics, technical, distribution, or timing. If many companies are doing it, say so in a sentence.',
   '',
   VET_SECTION_HEADINGS[4],
-  'go, no-go, or conditional. The reasoning must explicitly tie the decision back to the Idea breakdown, the Strong parts, the Weak parts, and the Research. If the decision is conditional, list the conditions. A conditional verdict is sound only if those conditions are met.'
+  'go, no-go, or conditional. The reasoning must explicitly tie the decision back to the Idea breakdown, the Strong parts, the Weak parts, and the Research. If the decision is conditional, list the conditions. A conditional verdict is sound only if those conditions are met.',
+  'The criteria below decide the word. Your decision field is replaced when criteria are present.',
+  '',
+  GO_CRITERIA_RUBRIC
 ].join('\n');
 
 const SCHEMA = [
@@ -57,10 +62,28 @@ const SCHEMA = [
   '  "competitors": [{"name": "", "url": "", "one-line": ""}],',
   '  "failed_predecessors": [{"name": "", "years": "", "url": "", "why_failed": ""}],',
   '  "why_staying_away": "",',
+  '  "criteria": {',
+  '    "C0": {"result": "UNKNOWN", "evidence": [{"claim": "", "url": ""}]},',
+  '    "C1": {"result": "UNKNOWN", "evidence": [{"claim": "", "url": ""}]},',
+  '    "C2": {"result": "UNKNOWN", "evidence": []},',
+  '    "C3": {"result": "NEUTRAL", "evidence": []},',
+  '    "C4": {"result": "UNKNOWN", "evidence": []},',
+  '    "C5": {"result": "UNKNOWN", "evidence": []},',
+  '    "C6": {"result": "UNKNOWN", "evidence": []},',
+  '    "C7": {"result": "NEUTRAL", "evidence": []},',
+  '    "exact_competitors": [{"name": "", "url": "", "same_job": false, "same_buyer": false, "same_form": false, "same_model": false}],',
+  '    "differentiator": {"summary": "", "url": ""},',
+  '    "tarpit": false,',
+  '    "tarpit_evidence": [],',
+  '    "c0_basis": "",',
+  '    "would_make_go": "",',
+  '    "founder_named": false',
+  '  },',
   '  "verdict": {"decision": "go", "confidence": 0.0, "reasons": ["", ""], "conditions": []}',
   '}',
   '',
-  'decision is go, no-go, or conditional.',
+  'Do not copy the sample results above. Score each criterion from the pages you opened. A copied UNKNOWN is not a result.',
+  'decision is go, no-go, or conditional. The criteria replace it.',
   'confidence is a number from 0 to 1.',
   'reasons are the verdict reasoning, most important first, at most 5. Each reason names which earlier section it comes from.',
   'conditions lists what has to be true when the decision is conditional, and is an empty array otherwise.',
@@ -95,10 +118,10 @@ export function synthesisPrompt(idea: string, reports: LabeledReport[]): string 
     '',
     `${reports.length} researchers worked on the idea below independently. Their reports follow, labeled only by letter. You do not know who wrote which.`,
     'Check a disputed company with the web when the reports disagree. Drop a company or a failure that has no source URL.',
-    'Do not average the verdicts. Decide from the evidence.',
-    'Inside verdict, also add why and what_would_change. They explain the decision you already made. They do not change the decision. Do not change decision, confidence, reasons, or conditions to fit these two keys.',
+    'Do not average the verdicts. Fill one criteria object from the cited evidence. The criteria decide the verdict.',
+    'Inside verdict, also add why and what_would_change. The why facts explain the decision. They do not change the decision.',
     'why is 3 to 5 sentences a non-expert understands. Each sentence states one concrete fact behind the decision, such as which named companies already do the same thing, their price, how many there are, a documented failure and its cause, or a legal or technical blocker. Each sentence has a source URL from the research. No fact without a source. If a fact has no source, leave it out.',
-    'what_would_change is required when the decision is no-go or conditional. Name the specific differentiator or change that would move a no-go to conditional, or a conditional to go, grounded in the gaps the research found among competitors. If nothing plausible would change the verdict, say so plainly. When the decision is go, what_would_change is an empty string.',
+    'what_would_change is required when the decision is no-go or conditional. For a crowded idea with no cited differentiator, it must say what would make this a go. When the decision is go, what_would_change is an empty string.',
     '"why": [{"fact": "", "source": ""}]',
     '"what_would_change": ""',
     '',
