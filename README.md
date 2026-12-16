@@ -29,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/goshtasb/OpenCouncil/main/scripts/i
 irm https://raw.githubusercontent.com/goshtasb/OpenCouncil/main/scripts/install.ps1 | iex
 ```
 
-The installer adds Node.js 18 or newer if it is missing, then installs the `council` command. It does not ask for an administrator password. Until `open-council-cli@0.6.0` is on npm, the installer builds the current GitHub source instead. That is expected.
+The installer adds Node.js 18 or newer if it is missing, then installs the published `council` command from npm (`open-council-cli` at the `latest` version). It does not ask for an administrator password. If that install fails, it builds the current GitHub source instead.
 
 Then:
 
@@ -59,7 +59,7 @@ The code council is still in the tool. Three seats with fixed jobs draft a plan,
 
 `council polish` is a third command. The same three models critique a spec with no tools and no verdict, and one model merges a stronger draft.
 
-Version 0.6.0 is the one the installer asks for. It includes `council vet`, `council polish`, and `council setup`. The copy on npm is still 0.4.0, which is the code council only, until 0.6.0 is published there. The git tag `v0.5.0` already exists and is not this version. See [Install](#install) and [Releases and audits](#releases-and-audits).
+The published npm package is 0.5.0 (`latest`, December 15, 2026). It includes `council vet`, `council polish`, and `council setup`. `package.json` in this repository is 0.6.0, and 0.6.0 is not on npm. The installer installs the published latest, and builds from GitHub only when that install fails. See [Install](#install) and [Releases and audits](#releases-and-audits).
 
 ## Verdict rule
 
@@ -224,15 +224,15 @@ You need the three CLIs signed in on your own plans: `claude`, `agy`, and `grok`
 
 To put `council` on your PATH from this checkout: `npm link`. The binaries are `council`, `open-council`, and `open-council-cli`.
 
-The package on npm is still the code council, version 0.4.0, until 0.6.0 is published there:
+The published package on npm is 0.5.0 (`latest`):
 
 ```bash
 npm install -g open-council-cli
-# or the 0.4.0 release tarball, no registry:
-npm install -g https://github.com/goshtasb/OpenCouncil/releases/download/v0.4.0/open-council-cli-0.4.0.tgz
+# or the 0.5.0 release tarball, no registry:
+npm install -g https://github.com/goshtasb/OpenCouncil/releases/download/v0.5.0/open-council-cli-0.5.0.tgz
 ```
 
-That install can `init`, `deliberate`, `review`, and `run`. It cannot `vet` or `polish`. Do not move the `v0.5.0` tag. The 0.6.0 tarball, when the release carries one, is `open-council-cli-0.6.0.tgz` on the same download path.
+That install includes `council vet`. 0.6.0 is not published. Do not move the `v0.5.0` tag.
 
 As a Claude Code plugin, for the code-council loop inside a Claude session:
 
@@ -274,7 +274,7 @@ OPENROUTER_API_KEY=sk-or-... bash benchmarks/idea-approval-2026-12/run-openroute
 
 ## No install
 
-A browser page does the same vet. You paste an idea and an OpenRouter key. The key stays in that browser tab. The page sends it only to OpenRouter. This site's server refuses a request that carries the key, does not store it, and does not write requests to a log. The idea is sent to the server so the prompt matches `council vet`. Claude, Gemini, and Grok all have to answer. A company or a Why fact is kept only when that URL was fetched. The verdict word is the merger's.
+A browser page does the same vet, at https://open-council.onrender.com. You paste an idea and an OpenRouter key. The key stays in that browser tab. The page sends it only to OpenRouter. This site's server refuses a request that carries the key, does not store it, and does not write requests to a log. The idea is sent to the server so the prompt matches `council vet`. Claude, Gemini, and Grok all have to answer. A company or a Why fact is kept only when that URL was fetched. The verdict word is the merger's.
 
 ```bash
 npm ci
@@ -416,7 +416,7 @@ Copied from [`benchmarks/polish-critique-2026-12-r2/OWNER-RESULTS.md`](benchmark
 
 ## Releases and audits
 
-Versions are semantic versions in `package.json`. `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/). It records 0.1.0 onward. 0.2.1 through 0.5.0 are already tagged. 0.6.0 is the next publish. Publishing it to npm needs an npm login this repository does not store: from a clean `main` at 0.6.0, run `npm login` (or set `NPM_TOKEN`), then `npm publish`. `prepublishOnly` builds and tests first. Tag that commit `v0.6.0`. Do not move `v0.5.0`.
+Versions are semantic versions in `package.json`. `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/). It records 0.1.0 onward. 0.2.1 through 0.5.0 are already tagged. npm `latest` is 0.5.0. 0.6.0 is the next publish. Publishing it to npm needs an npm login this repository does not store: from a clean `main` at 0.6.0, run `npm login` (or set `NPM_TOKEN`), then `npm publish`. `prepublishOnly` builds and tests first. Tag that commit `v0.6.0`. Do not move `v0.5.0`.
 
 To cut a release:
 

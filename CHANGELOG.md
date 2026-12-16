@@ -16,7 +16,7 @@ versions follow [SemVer](https://semver.org/). Get notified of new versions with
 ## [0.6.0] — unreleased
 
 ### Added
-- `scripts/install.sh` and `scripts/install.ps1`. One command installs Node.js 18 or newer when it is missing, then installs `open-council-cli@0.6.0` for the current user, without an administrator password. If 0.6.0 is not on npm yet, the installer builds the current GitHub source. `INSTALL_DRY_RUN=1` prints the plan and changes nothing. The PowerShell script is the Windows path.
+- `scripts/install.sh` and `scripts/install.ps1`. One command installs Node.js 18 or newer when it is missing, then installs the published latest of `open-council-cli` for the current user, without an administrator password. It asks npm which version `latest` is and installs that. If npm has no published version, or that install fails, the installer builds the current GitHub source. `INSTALL_DRY_RUN=1` prints the plan and changes nothing. The PowerShell script is the Windows path.
 - `council setup` asks, in plain language, whether to use the three signed-in apps or one OpenRouter key. It names each missing app and the command that installs it. `--yes` prints those commands and does not run them. The OpenRouter key is saved in `~/.council/openrouter.key` (mode 0600) and is not printed. The choice is saved in `~/.council/settings.json` as `{"via":"cli"}` or `{"via":"openrouter"}`. A one-word model check runs unless `--no-test` is set. Setup does not vet an idea.
 - `npm run build` copies the office page with Node, so a Windows source install does not need `mkdir` or `cp`.
 

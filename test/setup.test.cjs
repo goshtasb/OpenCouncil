@@ -98,12 +98,19 @@ test('the Mac and Linux installer dry run changes nothing', () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Nothing was downloaded or installed/);
-  assert.match(result.stdout, /open-council-cli@0\.6\.0/);
+  assert.match(result.stdout, /published latest of open-council-cli/);
+  assert.match(result.stdout, /npm install -g --prefix/);
+  assert.doesNotMatch(result.stdout, /open-council-cli@/);
   assert.match(result.stdout, /council setup/);
   assert.equal(fs.existsSync(prefix), false);
+  const sh = fs.readFileSync(path.join(root, 'scripts', 'install.sh'), 'utf8');
   const ps1 = fs.readFileSync(path.join(root, 'scripts', 'install.ps1'), 'utf8');
+  for (const script of [sh, ps1]) {
+    assert.match(script, /npm view/);
+    assert.match(script, /published latest of/);
+    assert.doesNotMatch(script, /open-council-cli@0\.\d+\.\d+/);
+  }
   assert.match(ps1, /OpenJS\.NodeJS\.LTS/);
-  assert.match(ps1, /open-council-cli@0\.6\.0/);
   assert.match(ps1, /INSTALL_DRY_RUN/);
   assert.match(ps1, /council setup/);
   assert.match(ps1, /https:\/\/nodejs\.org\/dist\/latest-v22\.x\//);

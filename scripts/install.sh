@@ -5,7 +5,7 @@
 set -eu
 
 PREFIX="${PREFIX:-$HOME/.local}"
-PACKAGE="open-council-cli@0.6.0"
+PACKAGE_NAME="open-council-cli"
 REPO="https://github.com/goshtasb/OpenCouncil.git"
 
 say() { printf '%s\n' "$*"; }
@@ -20,6 +20,23 @@ have_node() {
   [ "$major" -ge 18 ]
 }
 
+# A version string npm would accept. Empty or junk means the registry did not answer.
+is_version() {
+  if printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+    return 0
+  fi
+  return 1
+}
+
+install_from_source() {
+  say "Building the current GitHub source instead."
+  command -v git >/dev/null 2>&1 || { say "git is not installed, so the source could not be downloaded. Install git and run this again."; exit 1; }
+  src=$(mktemp -d)
+  git clone --depth 1 "$REPO" "$src" || { say "Could not clone $REPO."; exit 1; }
+  (cd "$src" && npm ci && npm run build && npm install -g --prefix "$PREFIX" .) || { say "The build did not finish. council was not installed."; exit 1; }
+  rm -rf "$src"
+}
+
 if [ "${INSTALL_DRY_RUN:-}" = "1" ]; then
   say "Open Council installer (dry run). Nothing was downloaded or installed."
   if have_node; then
@@ -27,8 +44,8 @@ if [ "${INSTALL_DRY_RUN:-}" = "1" ]; then
   else
     say "Would install Node.js 22 from https://nodejs.org/dist/latest-v22.x/ into $PREFIX."
   fi
-  say "Would install the council command with: npm install -g --prefix $PREFIX $PACKAGE"
-  say "If $PACKAGE is not on npm yet, would clone $REPO, build it, and install that."
+  say "Would install the published latest of $PACKAGE_NAME with: npm install -g --prefix $PREFIX $PACKAGE_NAME"
+  say "If that package cannot be installed from npm, would clone $REPO, build it, and install that."
   say "No administrator password is used. The command goes in $PREFIX/bin."
   say "Next, run: council setup"
   exit 0
@@ -75,13 +92,16 @@ fi
 
 mkdir -p "$PREFIX"
 say "Installing the council command into $PREFIX (no administrator password)."
-if ! npm install -g --prefix "$PREFIX" "$PACKAGE"; then
-  say "open-council-cli@0.6.0 is not on npm yet. Building the current GitHub source instead."
-  command -v git >/dev/null 2>&1 || { say "git is not installed, so the source could not be downloaded. Publish 0.6.0 to npm, or install git and run this again."; exit 1; }
-  src=$(mktemp -d)
-  git clone --depth 1 "$REPO" "$src" || { say "Could not clone $REPO."; exit 1; }
-  (cd "$src" && npm ci && npm run build && npm install -g --prefix "$PREFIX" .) || { say "The build did not finish. council was not installed."; exit 1; }
-  rm -rf "$src"
+published=$( { npm view "$PACKAGE_NAME" version 2>/dev/null || true; } | tr -d '[:space:]')
+if is_version "$published"; then
+  say "npm latest is ${PACKAGE_NAME}@${published}."
+  if ! npm install -g --prefix "$PREFIX" "${PACKAGE_NAME}@${published}"; then
+    say "npm could not install ${PACKAGE_NAME}@${published}."
+    install_from_source
+  fi
+else
+  say "Could not read a published ${PACKAGE_NAME} version from npm."
+  install_from_source
 fi
 
 say ""
