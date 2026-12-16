@@ -1,6 +1,6 @@
 # Architecture
 
-Open Council is a local harness. It does not host a model. Each seat is a CLI the operator already runs: Claude Code, Antigravity (Gemini), and Grok. This note covers the idea verdict. The code-council path (plan, object, sign off, build) is a separate command set and does not use these criteria.
+Open Council is a local harness. It does not host a model. Each seat is a CLI the operator already runs (Claude Code, Antigravity, Grok), or one OpenRouter key. The harness checks the model, sends the prompt, keeps the raw output, and writes a report. This note covers the idea verdict and the idea-approval pool. The code-council path (plan, object, sign off, build) is a separate command set and does not use these criteria. The product commands are in the repository README.
 
 ## Idea verdict
 
@@ -27,3 +27,15 @@ A go also requires C0 PASS and C1 PASS with a cited demand page. No cited demand
 ## Benchmark
 
 `benchmarks/idea-approval-2026-12` sends the same prompt. `lib/run-model.cjs` applies the function before it writes `report.json`. `lib/score.cjs` applies it again before comparing the word to the gold file. The gold files are the answer key and are not derived from this function.
+
+## Idea-approval pool
+
+`benchmarks/idea-approval-2026-12/run.sh` grades the pre-registered ideas. Two pools run at once: council runs, and rejudges of copied reports. `lib/pools.sh` is bash 3.2, with job control left off, because `set -m` on macOS does not put those children in their own process group.
+
+Each worker is a background subshell. When it exits, an `EXIT` trap writes the exit code to a status file named by a counter, not by the pid. The parent reaps finished workers as it goes, and again at the end. `wait` is only how the child is reaped. Its return code is not the worker's result. macOS pids wrap at 99999. Bash deletes a saved exit status when a new child is given that same pid (`bgp_delete` in `jobs.c`), and a late `wait` then returns 127.
+
+A non-zero status file is a crashed worker. The harness marks that run invalid and stops the directory, so a later launch cannot resume over a hole. It does not do that when the run already has an OK `score.json`, a non-empty `report.json`, an OK `judge.json`, and a `cross.json` that is OK or `NOT_CROSS_JUDGED`. Those files are the run. A wrong wait must not replace them.
+
+`rescore.sh` rebuilds `score.json` from the saved `report.json`, the idea's `gold.json`, and `urls.json` by calling `lib/score.cjs`. It does not call a model. It does not delete `INVALID.txt`.
+
+The pool does not change the verdict rule, the gold files, or the pinned models. Scoring still goes through `lib/score.cjs`, which applies `decideGoCriteria` when the saved report has criteria.
