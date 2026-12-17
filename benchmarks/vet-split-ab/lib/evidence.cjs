@@ -45,12 +45,21 @@ function isHttp(url) {
   return /^https?:\/\//i.test(String(url || '').trim());
 }
 
+function hasSpecialistArray(role, value) {
+  const keys = SPECIALIST_KEYS[role];
+  if (!keys || !value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return keys.some(key => Array.isArray(value[key]));
+}
+
 function parseSpecialist(role, text) {
   const keys = SPECIALIST_KEYS[role];
   if (!keys) return { ok: false, error: `not a specialist role: ${role}` };
   const obj = extractJson(text);
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, error: 'no JSON object' };
   const verdictLeak = obj.verdict != null || obj.decision != null;
+  if (!hasSpecialistArray(role, obj)) {
+    return { ok: false, error: `no ${role} array`, verdictLeak };
+  }
   const value = {};
   for (const key of keys) value[key] = Array.isArray(obj[key]) ? obj[key] : [];
   return { ok: true, value, verdictLeak };
@@ -122,6 +131,7 @@ function collectUrls(report, packets) {
 
 module.exports = {
   extractJson,
+  hasSpecialistArray,
   parseSpecialist,
   pricingMatchCalls,
   demandSignalUrls,

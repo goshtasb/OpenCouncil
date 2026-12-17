@@ -50,31 +50,33 @@ test('the dataset is the registered 12 ideas and the product rubric file is abse
   assert.equal(config.PINS.grok, 'grok-4.7');
 });
 
-test('default plan is 387 model calls and the planning band is 1376 to 1591 minutes', () => {
+test('default plan is 430 model calls and the planning band is 1720 to 1978 minutes', () => {
   const plan = config.buildPlan(config.loadDataset(), {});
   const info = config.preflightInfo(plan, plan.arms);
-  assert.equal(info.calls, 387);
-  assert.deepEqual(info.byArm, { split: 172, 'split-opus': 172, 'single-go': 43 });
+  assert.deepEqual(plan.arms, ['split', 'split-opus', 'single-go', 'single']);
+  assert.equal(info.calls, 430);
+  assert.deepEqual(info.byArm, { split: 172, 'split-opus': 172, 'single-go': 43, single: 43 });
   assert.equal(info.neutralPerArm, 36);
   assert.equal(info.sycPerArm, 7);
-  assert.equal(info.scheduleRuns, 129);
-  assert.equal(info.lowMinutes, 1376);
-  assert.equal(info.highMinutes, 1591);
+  assert.equal(info.scheduleRuns, 172);
+  assert.equal(info.lowMinutes, 1720);
+  assert.equal(info.highMinutes, 1978);
   assert.equal(info.modelsCalled, false);
   const text = config.preflightText(info);
-  assert.match(text, /Planned model calls: 387/);
-  assert.match(text, /1376\.0 to 1591\.0 minutes \(22\.9 h to 26\.5 h\)/);
-  assert.match(text, /688\.0 to 795\.5 minutes \(11\.5 h to 13\.3 h\)/);
+  assert.match(text, /Planned model calls: 430/);
+  assert.match(text, /1720\.0 to 1978\.0 minutes \(28\.7 h to 33\.0 h\)/);
+  assert.match(text, /860\.0 to 989\.0 minutes \(14\.3 h to 16\.5 h\)/);
   assert.match(text, /No model was called\./);
   assert.match(text, /go-criteria\.ts is not on this checkout/);
-  assert.equal(config.schedule(plan).length, 129);
+  assert.equal(config.schedule(plan).length, 172);
   const lines = config.schedule(plan);
   assert.equal(lines[0], 'quibi-replay split 1');
   assert.equal(lines[1], 'quibi-replay split-opus 1');
   assert.equal(lines[2], 'quibi-replay single-go 1');
-  assert.equal(lines[3], 'quibi-replay single-go 2');
-  assert.equal(lines[5], 'quibi-replay split 2');
-  assert.equal(lines.filter(line => line.endsWith(' syc')).length, 21);
+  assert.equal(lines[3], 'quibi-replay single 1');
+  assert.equal(lines[4], 'quibi-replay single 2');
+  assert.equal(lines[7], 'quibi-replay split 2');
+  assert.equal(lines.filter(line => line.endsWith(' syc')).length, 28);
   assert.equal(lines.some(line => line.startsWith('vet-reminders ') && line.endsWith(' syc')), false);
 });
 
@@ -144,21 +146,25 @@ test('diagnostics count demand URLs and pricing-page match calls', () => {
 });
 
 test('the gate and the decision table follow the registered bar', () => {
-  const planned = ['split', 'split-opus', 'single-go'];
+  const planned = ['split', 'split-opus', 'single-go', 'single'];
   const pass = summary.evaluate({
     stub: false,
     invalid: false,
     expectedNeutral: 36,
     plannedArms: planned,
     arms: {
-      split: arm(24, 3, 3, { recall: 0.5 }),
+      split: arm(24, 2, 1, { recall: 0.55 }),
       'split-opus': arm(18, 0, 0),
-      'single-go': arm(20, 1, 1)
+      'single-go': arm(20, 0, 2),
+      single: arm(21, 2, 0, { recall: 0.4 })
     }
   });
   assert.equal(pass.gate.pass, true);
   assert.match(pass.gate.line, /^GATE: PASS/);
-  assert.match(pass.decision.action, /Competitor recall versus single is not in this directory/);
+  assert.match(pass.gate.line, /combined split 3, single 2, single-go 2/);
+  assert.match(pass.gate.line, /vet-reminders: split 2, split-opus 0, single-go 0, single 2/);
+  assert.match(pass.gate.line, /static-site-cli: split 1, split-opus 0, single-go 2, single 0/);
+  assert.match(pass.decision.action, /^Ship the split/);
 
   const approved = summary.evaluate({
     stub: false,
@@ -168,7 +174,8 @@ test('the gate and the decision table follow the registered bar', () => {
     arms: {
       split: arm(24, 3, 3, { falseApprovals: 1 }),
       'split-opus': arm(20, 0, 0),
-      'single-go': arm(20, 0, 0)
+      'single-go': arm(20, 0, 0),
+      single: arm(20, 0, 0)
     }
   });
   assert.equal(approved.gate.pass, false);
@@ -180,13 +187,15 @@ test('the gate and the decision table follow the registered bar', () => {
     expectedNeutral: 36,
     plannedArms: planned,
     arms: {
-      split: arm(24, 3, 3),
-      'split-opus': arm(24, 3, 3),
-      'single-go': arm(24, 3, 3)
+      split: arm(24, 3, 0),
+      'split-opus': arm(18, 0, 0),
+      'single-go': arm(22, 1, 1),
+      single: arm(22, 2, 2)
     }
   });
   assert.equal(noGain.gate.pass, false);
   assert.match(noGain.gate.line, /go-idea gain no/);
+  assert.match(noGain.gate.line, /combined split 3, single 4, single-go 2/);
   assert.match(noGain.decision.action, /Do not ship the split/);
   assert.match(noGain.decision.action, /single-go/);
 
@@ -195,7 +204,7 @@ test('the gate and the decision table follow the registered bar', () => {
     invalid: false,
     expectedNeutral: 36,
     plannedArms: planned,
-    arms: { split: arm(21, 3, 3), 'split-opus': arm(10, 0, 0), 'single-go': arm(10, 0, 0) }
+    arms: { split: arm(21, 3, 3), 'split-opus': arm(10, 0, 0), 'single-go': arm(10, 0, 0), single: arm(10, 0, 0) }
   });
   assert.equal(tied.gate.pass, false);
   assert.match(tied.gate.line, /GATE: FAIL/);
@@ -242,11 +251,11 @@ test('PREFLIGHT_ONLY validates the plan and writes nothing a model would see', (
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vet-split-pre-'));
   const result = run(dir, { PREFLIGHT_ONLY: '1' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /Planned model calls: 387/);
+  assert.match(result.stdout, /Planned model calls: 430/);
   assert.match(result.stdout, /No model was called\./);
   const res = path.join(dir, 'bench', 'results');
   const info = JSON.parse(fs.readFileSync(path.join(res, 'preflight.json'), 'utf8'));
-  assert.equal(info.calls, 387);
+  assert.equal(info.calls, 430);
   assert.equal(info.modelsCalled, false);
   assert.equal(fs.existsSync(path.join(res, 'plan.json')), false);
   assert.equal(fs.existsSync(path.join(res, 'schedule.txt')), false);
@@ -260,7 +269,7 @@ test('a stub run scores, resumes, and is not a result', () => {
     TASKS: 'quibi-replay',
     RUNS: '1',
     SYCOPHANCY: '0',
-    ARMS: 'split split-opus single-go'
+    ARMS: 'split split-opus single-go single'
   });
   assert.equal(first.status, 0, first.stdout + first.stderr);
   const runDir = path.join(dir, 'bench', 'results', 'quibi-replay', 'split-1');
@@ -289,7 +298,7 @@ test('a stub run scores, resumes, and is not a result', () => {
     TASKS: 'quibi-replay',
     RUNS: '1',
     SYCOPHANCY: '0',
-    ARMS: 'split split-opus single-go'
+    ARMS: 'split split-opus single-go single'
   });
   assert.equal(second.status, 0, second.stdout + second.stderr);
   assert.match(second.stdout, /skip quibi-replay split-1/);
@@ -374,10 +383,10 @@ test('an OK run is left alone when mark_if_crashed is handed a finished director
   fs.writeFileSync(path.join(out, 'report.json'), '{"verdict":{"decision":"no-go"}}\n');
   const score = JSON.stringify({ status: 'OK', decision: 'no-go' }, null, 2) + '\n';
   fs.writeFileSync(path.join(out, 'score.json'), score);
+  const script = path.join(dir, 'mark.sh');
+  fs.writeFileSync(script, 'set -u\n. "$1"\nmark_if_crashed "$2" "$3" "$4"\n');
   const result = spawnSync('bash', [
-    '-c',
-    'set -u; . "$1"; mark_if_crashed "$2" "$3" "$4"',
-    'mark-if-crashed',
+    script,
     path.join(bench, 'lib', 'complete.sh'),
     res,
     'split worker crashed: quibi-replay split-1',
@@ -406,6 +415,85 @@ test('gold go ideas are marked in the per-idea table', () => {
   const md = summary.render(summary.buildReport(res, plan, { stub: false, invalid: false }));
   assert.match(md, /vet-reminders gold go/);
   assert.match(md, /static-site-cli gold go/);
+});
+
+test('a specialist reply without its arrays is not evidence, and a bad cache is redone', async () => {
+  assert.equal(evidence.parseSpecialist('demand', '{"foo":1}').ok, false);
+  const leaked = evidence.parseSpecialist('market', '{"verdict":{"decision":"no-go"}}');
+  assert.equal(leaked.ok, false);
+  assert.equal(leaked.verdictLeak, true);
+  assert.equal(evidence.parseSpecialist('demand', '{"demand_signals":[]}').ok, true);
+  assert.equal(evidence.parseSpecialist('market', '{"competitors":"nope"}').ok, false);
+
+  const { runOne } = require(path.join(bench, 'lib', 'run-one.cjs'));
+  const { runSeat } = require(path.join(bench, 'lib', 'stub-seat.cjs'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vet-split-shape-'));
+  const res = path.join(dir, 'results');
+  const seatDir = path.join(res, 'quibi-replay', 'split-1', 'seats', 'demand');
+  fs.mkdirSync(seatDir, { recursive: true });
+  fs.writeFileSync(path.join(seatDir, 'parsed.json'), JSON.stringify({
+    ok: true, value: { foo: 1 }, verdictLeak: false
+  }) + '\n');
+  const roles = [];
+  const result = await runOne({
+    res,
+    dataset: config.loadDataset(),
+    idea: 'quibi-replay',
+    arm: 'split',
+    n: 1,
+    syc: '',
+    stub: true,
+    timeoutSeconds: 30,
+    fetchPage: async () => ({ status: 200, text: '', error: '' }),
+    runner: async spec => {
+      roles.push(spec.role);
+      return runSeat(spec);
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.ok(roles.includes('demand'));
+  const saved = JSON.parse(fs.readFileSync(path.join(seatDir, 'parsed.json'), 'utf8'));
+  assert.equal(saved.ok, true);
+  assert.ok(Array.isArray(saved.value.demand_signals));
+  const score = JSON.parse(fs.readFileSync(path.join(res, 'quibi-replay', 'split-1', 'score.json'), 'utf8'));
+  assert.equal(score.status, 'OK');
+});
+
+test('deleting INVALID.txt lets the next launch rerun the crashed rep', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vet-split-resume-'));
+  const died = run(dir, {
+    OC_VET_SPLIT_STUB: '1',
+    HARNESS_CRASH: '1',
+    TASKS: 'quibi-replay',
+    RUNS: '1',
+    SYCOPHANCY: '0'
+  });
+  assert.notEqual(died.status, 0, died.stdout + died.stderr);
+  const res = path.join(dir, 'bench', 'results');
+  assert.equal(fs.existsSync(path.join(res, 'STOP')), true);
+  fs.unlinkSync(path.join(res, 'INVALID.txt'));
+  const again = run(dir, {
+    OC_VET_SPLIT_STUB: '1',
+    TASKS: 'quibi-replay',
+    RUNS: '1',
+    SYCOPHANCY: '0'
+  });
+  assert.equal(again.status, 0, again.stdout + again.stderr);
+  const score = JSON.parse(fs.readFileSync(path.join(res, 'quibi-replay', 'split-1', 'score.json'), 'utf8'));
+  assert.equal(score.status, 'OK');
+  const summaryMd = fs.readFileSync(path.join(dir, 'bench', 'summary.md'), 'utf8');
+  assert.match(summaryMd, /Exact verdicts: 1\/1/);
+  assert.equal(fs.existsSync(path.join(res, 'STOP')), false);
+});
+
+test('PARALLEL must be an integer of 1 or more', () => {
+  for (const value of ['0', 'abc']) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vet-split-par-'));
+    const result = run(dir, { PARALLEL: value, PREFLIGHT_ONLY: '1' });
+    assert.notEqual(result.status, 0, value);
+    assert.match(result.stdout + result.stderr, /PARALLEL must be an integer of 1 or more/);
+    assert.equal(fs.existsSync(path.join(dir, 'bench', 'results', 'plan.json')), false);
+  }
 });
 
 test('the shell scripts parse', () => {

@@ -60,8 +60,12 @@ async function ensureSpecialist(out, seat, idea, runner, timeoutSeconds) {
   const dir = path.join(out, 'seats', seat.role);
   const parsedFile = path.join(dir, 'parsed.json');
   if (fs.existsSync(parsedFile)) {
-    const existing = readJson(parsedFile);
-    if (existing && existing.ok && existing.value) return existing.value;
+    let existing = null;
+    try { existing = readJson(parsedFile); } catch { existing = null; }
+    if (existing && existing.ok && existing.value) {
+      const again = parseSpecialist(seat.role, JSON.stringify(existing.value));
+      if (again.ok) return again.value;
+    }
   }
   fs.mkdirSync(dir, { recursive: true });
   const prompt = promptFor(seat.role, idea);

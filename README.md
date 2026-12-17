@@ -318,7 +318,7 @@ Each folder under [`benchmarks/`](benchmarks/) fixes the question, the tasks, an
 | Folder | What it compares |
 | :--- | :--- |
 | [`benchmarks/idea-approval-2026-12`](benchmarks/idea-approval-2026-12/README.md) | `council vet` against one Claude Opus 5.5 call, on twelve ideas, scored on false approvals and on naming companies that tried the idea and failed. The December 14 run covered 8 of the 12. |
-| [`benchmarks/vet-split-ab`](benchmarks/vet-split-ab/README.md) | The same twelve ideas. Three evidence-only seats (market, demand, fatal flaw) and a judge, against the same prompts on Claude only, and against one Claude call that includes the C0–C7 rubric. No score is in that folder. |
+| [`benchmarks/vet-split-ab`](benchmarks/vet-split-ab/README.md) | The same twelve ideas. Three evidence-only seats (market, demand, fatal flaw) and a judge, against the same prompts on Claude only, against one Claude call that includes the C0–C7 rubric, and against the existing single Claude call. No score is in that folder. |
 | [`benchmarks/mixed-council-2026-11`](benchmarks/mixed-council-2026-11/README.md) | Code review on 10 real pull requests with known issues. November 2026. |
 | [`benchmarks/full-loop-2026-11`](benchmarks/full-loop-2026-11/README.md) | Plan, approve, build, and verify on 5 small repos with hidden tests. November 2026. |
 | [`benchmarks/risk-tests-2026-11`](benchmarks/risk-tests-2026-11/README.md) | `council build` against one Claude Code agent. Pre-registered. No score is cited here. |

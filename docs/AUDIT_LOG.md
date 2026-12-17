@@ -2,6 +2,15 @@
 
 Append-only. Each entry records a change to this repository's harness or docs that an operator asked for.
 
+## 2026-12-17 — Vet split harness fixes from QA
+
+- What changed: `benchmarks/vet-split-ab/run.sh` removes `results/STOP` after prepare and before the pools, and it rejects `PARALLEL` unless it is an integer of 1 or more. A specialist packet is accepted only when at least one of that seat's arrays is present, and a cached packet is checked again on resume. The default plan now includes the existing `single` arm (430 model calls). The go-idea gate is the combined correct count on `vet-reminders` and `static-site-cli`, strictly above both `single` and `single-go`, with each idea's count listed for every planned arm.
+- Why: QA blocked PR #98 at `6112d8d`. A crashed launch left `STOP`, so deleting `INVALID.txt` and rerunning exited 0 without rerunning the unfinished rep. A specialist object with no evidence arrays was stored as a success and reused. The gate was stricter than the registered combined-count rule, and competitor recall versus `single` was not in the default plan.
+- Requested by: Ashkan via Inventor Wiz (QA on PR #98).
+- PR: https://github.com/goshtasb/OpenCouncil/pull/98
+- How verified: `node --test test/benchmark-vet-split.test.cjs` and `npm test`. The new tests cover the STOP resume, wrong-shape specialist JSON, a bad cache that is redone, and `PARALLEL=0` / `PARALLEL=abc`. No live model was called.
+- Secrets / infra touched: none.
+
 ## 2026-12-16 — Specialized-role vet A/B harness
 
 - What changed: Added `benchmarks/vet-split-ab` for a specialized-role A/B of `council vet` on `idea-approval-2026-12` (12 ideas, 3 reps). Arms: `split` (Gemini market, Grok demand, Claude fatal-flaw, Claude judge), `split-opus` (the same prompts on Claude), and `single-go` (one Claude call with the C0–C7 rubric). The existing scorer and the idea-approval worker pool are reused. Results are written under `~/oc-vet-split-ab`. `rescore.sh` rebuilds scores and the summary from saved reports. Default `council vet` is unchanged.

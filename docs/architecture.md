@@ -16,6 +16,6 @@ Scores and judge grades are unchanged by this control path. The verdict rule, th
 
 ## Vet split arms
 
-`benchmarks/vet-split-ab/run.sh` grades the same twelve ideas with three extra arms: `split`, `split-opus`, and `single-go`. It uses the same pool. A finished run is an OK `score.json` and a non-empty `report.json`. There is no separate cross-judge file, so a missing `judge.json` is not unfinished. An OK score is still not replaced when the worker's recorded exit status is non-zero.
+`benchmarks/vet-split-ab/run.sh` grades the same twelve ideas with `split`, `split-opus`, `single-go`, and the existing `single` arm. It uses the same pool. A finished run is an OK `score.json` and a non-empty `report.json`. There is no separate cross-judge file, so a missing `judge.json` is not unfinished. An OK score is still not replaced when the worker's recorded exit status is non-zero. A crash writes `results/STOP` for that launch. The next launch removes that file after prepare, so deleting `INVALID.txt` is enough to rerun the unfinished rep.
 
 The specialist prompts and the C0–C7 rubric live in that benchmark. `council vet` still gives every seat the same research brief and still merges three verdicts. The split arms do not change that command.

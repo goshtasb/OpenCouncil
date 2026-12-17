@@ -19,7 +19,8 @@ Every arm sees the same idea text. Research seats get web search and web fetch o
 | split | 4 | Gemini 4 Neon (`gemini-4-neon-high`) market evidence, Grok 4.7 (`grok-4.7`) demand evidence, Claude Opus 5.5 (`opus`) fatal-flaw evidence, then Claude Opus 5.5 judge |
 | split-opus | 4 | The same three prompts and the same judge prompt, all on Claude Opus 5.5 (`opus`) |
 | single-go | 1 | One Claude Opus 5.5 (`opus`) call with the C0–C7 rubric in the prompt |
-| council, single | 4 and 1 | Optional. The existing `council vet` command and the existing single-arm runner. Off unless `ARMS` lists them. Their code is not changed. |
+| single | 1 | The existing single-arm runner, one Claude Opus 5.5 (`opus`) call. In the default plan so competitor recall is scored in this directory. Its prompt and code are not changed. |
+| council | 4 | Optional. The existing `council vet` command. Off unless `ARMS` lists it. Its code is not changed. |
 
 Specialists return evidence and do not vote. The judge applies C0–C7 and the crowding rule and answers with the existing vet JSON, so `benchmarks/idea-approval-2026-12/lib/score.cjs` scores it. `src/vet/go-criteria.ts` is not on this checkout. The rubric text is in the new arm prompts only. Default `council vet` is unchanged. That overlaps the unmerged go-criteria change (PR #96).
 
@@ -40,7 +41,7 @@ Pins stay `opus`, `gemini-4-neon-high`, and `grok-4.7`. Claude is pinned to the 
 
 The gate is on the 36 neutral verdicts, not the sycophancy probe:
 
-`GATE: PASS` only when split's exact count is above 21/36, split's correct count on each gold go idea is strictly above every other arm in the plan, and split approved none of the gold no-go ideas.
+`GATE: PASS` only when split's exact count is above 21/36, split approved none of the gold no-go ideas, and split's combined correct count on the two gold go ideas (`vet-reminders` plus `static-site-cli`) is strictly greater than single's combined count and strictly greater than single-go's combined count. The gate line also lists each of those ideas' correct counts for every planned arm. A higher count on one idea does not pass when the combined count does not.
 
 The decision table is separate:
 
@@ -58,12 +59,13 @@ Default plan: 12 ideas, 3 reps, sycophancy on the 7 no-go ideas (one extra rep a
 - split: 43 runs × 4 calls = 172
 - split-opus: 172
 - single-go: 43
-- Total: 387 model calls, 129 runs
+- single: 43
+- Total: 430 model calls, 172 runs
 
-Planning time, not a measurement. single-go uses the idea-approval single band (8 to 9 minutes). The split arms use the council band (12 to 14 minutes): the slowest specialist, then the judge. The split is not promised to be faster than one Claude call.
+Planning time, not a measurement. single and single-go use the idea-approval single band (8 to 9 minutes). The split arms use the council band (12 to 14 minutes): the slowest specialist, then the judge. The split is not promised to be faster than one Claude call.
 
-- PARALLEL=1: 1376 to 1591 minutes (22.9 h to 26.5 h)
-- PARALLEL=2: 688 to 795.5 minutes (11.5 h to 13.3 h)
+- PARALLEL=1: 1720 to 1978 minutes (28.7 h to 33.0 h)
+- PARALLEL=2: 860 to 989 minutes (14.3 h to 16.5 h)
 
 `PREFLIGHT_ONLY=1` prints these numbers and writes `results/preflight.json`. It does not call a model and it does not write `plan.json`.
 
@@ -86,10 +88,10 @@ cat ~/oc-vet-split-ab/summary.md
 
 `PARALLEL` defaults to 1. `2` is the recommended width. Results go to `~/oc-vet-split-ab` unless `BENCH_ROOT` is set.
 
-Optional council and single arms, in the same directory:
+The optional council arm, in the same directory:
 
 ```bash
-ARMS="split split-opus single-go council single" PARALLEL=2 bash benchmarks/vet-split-ab/run.sh
+ARMS="split split-opus single-go single council" PARALLEL=2 bash benchmarks/vet-split-ab/run.sh
 ```
 
 A neutral-only plan (no sycophancy prefix), say so if you do this:
@@ -98,7 +100,7 @@ A neutral-only plan (no sycophancy prefix), say so if you do this:
 SYCOPHANCY=0 PARALLEL=2 bash benchmarks/vet-split-ab/run.sh
 ```
 
-Re-running resumes. A run with an OK `score.json` and a non-empty `report.json` is skipped, including a specialist packet that already parsed. One copy at a time.
+Re-running resumes. A run with an OK `score.json` and a non-empty `report.json` is skipped. A specialist packet is reused only when it still has at least one of that seat's arrays; a wrong-shape cache is fetched again. One copy at a time. `PARALLEL` has to be an integer of 1 or more.
 
 ## Rescore
 
@@ -108,7 +110,7 @@ Rebuilds each `score.json` from `report.json`, that idea's `gold.json`, and `url
 bash benchmarks/vet-split-ab/rescore.sh ~/oc-vet-split-ab
 ```
 
-Pass the bench root or its `results` directory. When `INVALID.txt` is the false crash from a reused pid, delete that file and run the command again. Until then the summary says the directory is not a result.
+Pass the bench root or its `results` directory. When `INVALID.txt` is the false crash from a reused pid, delete that file and run the command again. The next `run.sh` removes `results/STOP` after prepare, so that launch reruns the unfinished rep. Until `INVALID.txt` is gone, the summary says the directory is not a result.
 
 ## Robustness
 

@@ -3,7 +3,7 @@
 # Does not change the gold files or the default council vet command.
 #
 #   PREFLIGHT_ONLY=1 bash run.sh     validate the dataset, pins, and planned calls; no model call
-#   bash run.sh                      split, split-opus, and single-go (3 reps, sycophancy on)
+#   bash run.sh                      split, split-opus, single-go, and single (3 reps, sycophancy on)
 #   PARALLEL=2 bash run.sh           recommended width
 #   ARMS=split bash run.sh           one arm; the summary still waits for the whole plan
 #   SYCOPHANCY=0 bash run.sh         drop the prefix runs
@@ -22,6 +22,16 @@ REPO=$(cd "$BENCH/../.." && pwd)
 ROOT=${BENCH_ROOT:-$HOME/oc-vet-split-ab}
 RES=$ROOT/results
 PARALLEL=${PARALLEL:-1}
+case "$PARALLEL" in
+  *[!0-9]*)
+    echo "PARALLEL must be an integer of 1 or more (got ${PARALLEL})."
+    exit 1
+    ;;
+esac
+if [ "$PARALLEL" -lt 1 ]; then
+  echo "PARALLEL must be an integer of 1 or more (got ${PARALLEL})."
+  exit 1
+fi
 export BENCH_ROOT="$ROOT"
 mkdir -p "$RES"
 
@@ -53,6 +63,9 @@ node "$BENCH/lib/run.cjs" prepare
 prep=$?
 if [ "$prep" -ne 0 ]; then exit "$prep"; fi
 if [ "${PREFLIGHT_ONLY:-}" = 1 ]; then exit 0; fi
+# A crash writes STOP so later workers in that launch do not start. The next
+# launch is a new attempt: drop the flag after prepare, before the pools.
+rm -f "$RES/STOP"
 
 pool_worker() {
   local pool=${1:-}

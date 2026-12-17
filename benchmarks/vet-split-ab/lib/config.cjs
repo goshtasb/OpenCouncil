@@ -24,8 +24,8 @@ const PINS = {
 
 const TOOLS = 'web search and web fetch only';
 
-const DEFAULT_ARMS = ['split', 'split-opus', 'single-go'];
-const OPTIONAL_ARMS = ['council', 'single'];
+const DEFAULT_ARMS = ['split', 'split-opus', 'single-go', 'single'];
+const OPTIONAL_ARMS = ['council'];
 const KNOWN_ARMS = DEFAULT_ARMS.concat(OPTIONAL_ARMS);
 
 /** Model calls inside one run of an arm. Council and single match the existing harness. */
@@ -216,8 +216,8 @@ function freezePlan(plan) {
 }
 
 /**
- * The first launch freezes the three default arms, plus council or single when this
- * command lists them. A later launch has to match that plan.
+ * The first launch freezes split, split-opus, single-go, and single, plus council
+ * when this command lists it. A later launch has to match that plan.
  */
 function buildPlan(dataset, options = {}) {
   const armsNow = options.armsNow && options.armsNow.length ? options.armsNow : DEFAULT_ARMS.slice();

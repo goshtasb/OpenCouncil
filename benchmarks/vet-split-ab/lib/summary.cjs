@@ -176,20 +176,32 @@ function num(value) {
   return (Math.round(value * 10) / 10).toFixed(1);
 }
 
-function goGains(statsByArm, arms) {
-  const others = arms.filter(arm => arm !== 'split' && statsByArm[arm]);
-  const detail = {};
-  let ok = others.length > 0;
+function combinedGo(stats) {
+  if (!stats || !stats.perIdea) return null;
+  let sum = 0;
   for (const idea of GO_IDEAS) {
-    const mine = statsByArm.split && statsByArm.split.perIdea[idea] ? statsByArm.split.perIdea[idea].correct : 0;
-    const rest = {};
-    for (const arm of others) rest[arm] = statsByArm[arm].perIdea[idea] ? statsByArm[arm].perIdea[idea].correct : 0;
-    const best = others.length ? Math.max(...others.map(arm => rest[arm])) : null;
-    const gain = best != null && mine > best;
-    if (!gain) ok = false;
-    detail[idea] = { split: mine, others: rest, gain };
+    const row = stats.perIdea[idea];
+    if (!row || row.correct == null) return null;
+    sum += row.correct;
   }
-  return { ok, detail, compared: others.length > 0 };
+  return sum;
+}
+
+function goGains(statsByArm, arms) {
+  const detail = {};
+  for (const idea of GO_IDEAS) {
+    const perArm = {};
+    for (const arm of arms) {
+      const row = statsByArm[arm] && statsByArm[arm].perIdea[idea];
+      perArm[arm] = row && row.correct != null ? row.correct : 0;
+    }
+    detail[idea] = perArm;
+  }
+  const split = combinedGo(statsByArm.split);
+  const single = combinedGo(statsByArm.single);
+  const singleGo = combinedGo(statsByArm['single-go']);
+  const ok = split != null && single != null && singleGo != null && split > single && split > singleGo;
+  return { ok, detail, split, single, singleGo };
 }
 
 function evaluate(input) {
@@ -231,11 +243,15 @@ function evaluate(input) {
   const exactOk = split.exact > REFERENCE_EXACT && split.n === REFERENCE_OF;
   const falseOk = split.falseApprovals === 0;
   const pass = exactOk && gains.ok && falseOk && !input.invalid;
-  const gainText = GO_IDEAS.map(idea => {
+  const combined = gains.split == null || gains.single == null || gains.singleGo == null
+    ? 'single or single-go combined count is missing'
+    : `combined split ${gains.split}, single ${gains.single}, single-go ${gains.singleGo}`;
+  const perIdea = GO_IDEAS.map(idea => {
     const row = gains.detail[idea];
-    const others = Object.entries(row.others).map(([arm, count]) => `${arm} ${count}`).join(', ');
-    return `${idea} ${row.split} correct (${others || 'no comparison'})`;
+    const cells = planned.map(arm => `${arm} ${row[arm]}`).join(', ');
+    return `${idea}: ${cells}`;
   }).join('; ');
+  const gainText = `${combined}; ${perIdea}`;
   const line = pass
     ? `GATE: PASS. split ${split.exact}/${split.n} exact is above ${REFERENCE_EXACT}/${REFERENCE_OF}; go-idea gain (${gainText}); false approvals ${split.falseApprovals}.`
     : `GATE: FAIL. split ${split.exact}/${split.n} exact (need > ${REFERENCE_EXACT}/${REFERENCE_OF}); go-idea gain ${gains.ok ? 'yes' : 'no'} (${gainText}); false approvals ${split.falseApprovals} (need 0).`;
