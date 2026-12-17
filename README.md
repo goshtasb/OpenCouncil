@@ -1,5 +1,7 @@
 # Open Council
 
+**Status:** Active development stopped in December 2026. OpenCouncil stays open source (MIT) and alive for anyone who wants to use or fork it.
+
 Claude, Gemini and Grok research an idea on the live web and return one verdict: go, no-go, or conditional.
 
 A side project. Give it an idea with `council vet "your idea"`. The three models research it separately, and one merges their reports into a verdict with sourced reasons. No published test shows it picking ideas better than one good model; every benchmark and run file is in [Results](#results).
@@ -51,7 +53,7 @@ Open Council is a command-line harness. It does not host a model. Each seat is a
 
 Two uses are current.
 
-`council vet` is the one the owner uses. You give it an idea. Three seats search the live web separately. One seat merges the three reports into a verdict. There is no vote.
+`council vet` is the one the owner used. You give it an idea. Three seats search the live web separately. One seat merges the three reports into a verdict. There is no vote.
 
 The code council is still in the tool. Three seats with fixed jobs draft a plan, object, and sign off. You approve the document. One seat then implements it in an isolated clone, and the harness runs your tests before anything is pushed. That path lost the November 2026 benchmarks. It remains installed so those runs can be repeated.
 

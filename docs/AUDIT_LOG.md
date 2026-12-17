@@ -21,3 +21,14 @@ Append-only. Each entry records a change to this repository's harness or docs th
 - How verified: `npm ci` (0 vulnerabilities). `npm run build` succeeded. `npm test`: 339 tests, 338 passed, 0 failed, 1 skipped (`native Windows runs idea commands and refuses the code council`, this machine is not Windows). The same counts came back after the plugin and marketplace text change. Both JSON files parse. `npm pack --dry-run` for `open-council-cli@0.6.0`: 172 files, 243.3 kB packed, 863.1 kB unpacked. The tarball has `package.json`, `README.md`, `LICENSE`, `bin/`, `dist/`, and `templates/`. It does not include `skills/` or `docs/`. GIF: 12 frames, 20.0 s, 1000×700, 283398 bytes. Frames were extracted with ffmpeg and read, including at 390 px width. No live model run.
 - Secrets / infra touched: none.
 - Release approved by Ashkan 2026-12-16 8:29 PM PT: merge, tag v0.6.0, npm publish.
+
+## 2026-12-17 (PT) — Active development stopped
+
+- What changed: `README.md` states that active development stopped in December 2026 and that OpenCouncil stays open source (MIT) and alive for anyone who wants to use or fork it. The `council vet` sentence now says the owner used it. `ROADMAP.md` replaces the opening "being worked on" text with the same wind-down: the list below is the last plan and is no longer being worked on. `CHANGELOG.md` notes this under `[Unreleased]`.
+- Why: Ashkan decided to stop active work on OpenCouncil while keeping it open source and alive.
+- Requested by: Ashkan via Grok Bot.
+- Branch: `cursor/mark-development-stopped-70df`
+- Commit: fd76aa6d9a223be5a1a60f70d77b29ace6d404eb
+- PR: https://github.com/goshtasb/OpenCouncil/pull/102
+- How verified: `npm ci` (0 vulnerabilities). `npm run build` succeeded. `npm test`: 339 tests, 338 passed, 0 failed, 1 skipped (`native Windows runs idea commands and refuses the code council`, this machine is not Windows). No live model run.
+- Secrets / permissions / infra touched: none.

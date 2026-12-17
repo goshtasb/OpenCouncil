@@ -5,6 +5,9 @@ versions follow [SemVer](https://semver.org/). Get notified of new versions with
 
 ## [Unreleased]
 
+### Changed
+- `README.md` and `ROADMAP.md` state that active development stopped in December 2026. OpenCouncil stays open source (MIT) and alive for anyone who wants to use or fork it. The roadmap list is the last plan and is no longer being worked on.
+
 ## [0.6.0] — 2026-12-16
 
 Released 2026-12-16.

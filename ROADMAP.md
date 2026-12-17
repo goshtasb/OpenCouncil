@@ -1,6 +1,6 @@
 # Roadmap
 
-Open Council is young and built in public. This is what is being worked on, roughly in order.
+**Status:** Active development stopped in December 2026. OpenCouncil stays open source (MIT) for anyone who wants to use or fork it. The list below is the last plan and is no longer being worked on.
 
 Want a say? Vote or comment in [Discussions → Ideas](https://github.com/goshtasb/OpenCouncil/discussions/categories/ideas).
 Want to hear when something ships? **Watch → Custom → Releases** at the top of the repo.
