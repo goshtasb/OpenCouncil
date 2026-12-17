@@ -25,6 +25,6 @@ Append-only. Each entry records a change to this repository's harness or docs th
 - What changed: Added setup (d). Opus, Gemini, and Grok each answer the existing direct prompt. The lists are unioned in code and judged, and each solo list is judged. Opus is reused when the saved setup (c) inputs are byte-identical. Setups (a), (b), and (c) are not called again.
 - Why: The Mac run of the Week 1 gate failed. Setup (a) asked for implementation plans, not the direct ambiguity list, so it was not a fair comparison with (c). Ashkan reported (a) recall 6.7% noise 12.2% (2/49), (b) recall 8.3% noise 11.6% (3/49), (c) recall 31.9% noise 5.1% (14/49).
 - Requested by: Ashkan via Grok Bot.
-- PR: pending the pull request URL; this line is updated when the PR is opened.
+- PR: https://github.com/goshtasb/OpenCouncil/pull/100
 - How verified: `node --test test/benchmark-spec-ambiguity-council-direct.test.cjs` with scripted CLIs. The mock run reuses a byte-identical opus call, does not rewrite setup (c), scores the union, and a second launch adds no calls. No model was called.
 - Secrets / infra touched: none. The Mac runner reads `~/oc-spec-ambiguity` and does not copy those scores into the tree.
