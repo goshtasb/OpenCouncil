@@ -1,14 +1,14 @@
 {
   "name": "open-council",
-  "description": "Open Council: a council of AI seats deliberates your PRD to unanimous sign-off, you approve it, and it ships as a verified pull request.",
+  "description": "Open Council is a side project. Claude, Gemini and Grok research an idea on the live web and return one verdict: go, no-go, or conditional.",
   "owner": { "name": "Ashkan Goshtasb", "url": "https://github.com/goshtasb" },
   "plugins": [
     {
       "name": "open-council",
       "source": ".",
-      "description": "Three AI seats argue over your spec until they agree. You approve it. Then it ships, tested and gated, as a PR. Adds /open-council:council.",
+      "description": "A side project. /open-council:council runs council vet: Claude, Gemini and Grok research an idea and return one go, no-go, or conditional verdict. No published test shows it picking ideas better than one model.",
       "category": "development",
-      "tags": ["prd", "multi-model", "code-review", "pull-request", "claude-code", "grok", "gemini"]
+      "tags": ["idea-validation", "claude", "gemini", "grok", "multi-model", "claude-code"]
     }
   ]
 }
