@@ -374,12 +374,15 @@ test('an OK run is left alone when mark_if_crashed is handed a finished director
   fs.writeFileSync(path.join(out, 'report.json'), '{"verdict":{"decision":"no-go"}}\n');
   const score = JSON.stringify({ status: 'OK', decision: 'no-go' }, null, 2) + '\n';
   fs.writeFileSync(path.join(out, 'score.json'), score);
-  const script = `
-    set -u
-    . ${JSON.stringify(path.join(bench, 'lib', 'complete.sh'))}
-    mark_if_crashed ${JSON.stringify(res)} 'split worker crashed: quibi-replay split-1' ${JSON.stringify(out)}
-  `;
-  const result = spawnSync('bash', ['-c', script], { encoding: 'utf8', timeout: 15000 });
+  const result = spawnSync('bash', [
+    '-c',
+    'set -u; . "$1"; mark_if_crashed "$2" "$3" "$4"',
+    'mark-if-crashed',
+    path.join(bench, 'lib', 'complete.sh'),
+    res,
+    'split worker crashed: quibi-replay split-1',
+    out
+  ], { encoding: 'utf8', timeout: 15000 });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(fs.readFileSync(path.join(out, 'score.json'), 'utf8'), score);
   assert.equal(fs.existsSync(path.join(res, 'INVALID.txt')), false);
