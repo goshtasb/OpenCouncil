@@ -5,9 +5,9 @@ versions follow [SemVer](https://semver.org/). Get notified of new versions with
 
 ## [Unreleased]
 
-## [0.6.0] — unreleased
+## [0.6.0] — 2026-12-16
 
-Prepared on `main` and not published. npm `latest` remains 0.5.0 until `npm publish`.
+Released 2026-12-16.
 
 ### Added
 - `scripts/install.sh` and `scripts/install.ps1`. One command installs Node.js 18 or newer when it is missing, then installs the published latest of `open-council-cli` for the current user, without an administrator password. It asks npm which version `latest` is and installs that. If npm has no published version, or that install fails, the installer builds the current GitHub source. `INSTALL_DRY_RUN=1` prints the plan and changes nothing. The PowerShell script is the Windows path.

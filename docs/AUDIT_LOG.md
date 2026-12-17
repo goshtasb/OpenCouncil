@@ -20,3 +20,4 @@ Append-only. Each entry records a change to this repository's harness or docs th
 - Commit: 8e7dfc87ba3aa3d71e949b5d0d272b86dd1b99bc
 - How verified: `npm ci` (0 vulnerabilities). `npm run build` succeeded. `npm test`: 339 tests, 338 passed, 0 failed, 1 skipped (`native Windows runs idea commands and refuses the code council`, this machine is not Windows). The same counts came back after the plugin and marketplace text change. Both JSON files parse. `npm pack --dry-run` for `open-council-cli@0.6.0`: 172 files, 243.3 kB packed, 863.1 kB unpacked. The tarball has `package.json`, `README.md`, `LICENSE`, `bin/`, `dist/`, and `templates/`. It does not include `skills/` or `docs/`. GIF: 12 frames, 20.0 s, 1000×700, 283398 bytes. Frames were extracted with ffmpeg and read, including at 390 px width. No live model run.
 - Secrets / infra touched: none.
+- Release approved by Ashkan 2026-12-16 8:29 PM PT: merge, tag v0.6.0, npm publish.
