@@ -30,7 +30,9 @@
 # Results stay in $BENCH_ROOT (default ~/oc-idea-approval).
 # A pilot writes under $BENCH_ROOT/pilot so it does not take the full plan.
 # summary.md is written only when every planned run has status OK.
-# A worker that crashes marks that run invalid and stops. It is not skipped.
+# A worker that crashes before its report and judges are saved marks that run
+# invalid and stops. It is not skipped. A run that already has an OK score,
+# a report, and both judge files is left as it is.
 # DRY_RUN=1 drives the scheduler without calling a CLI. HARNESS_CRASH=1, only
 # together with DRY_RUN, makes the non-syc council worker exit before it grades.
 set -u
@@ -583,6 +585,11 @@ mark_crashed() { # pool idea arm n [syc]
     local suffix=""
     [ "$syc" = syc ] && suffix="-syc"
     local out=$RES/$idea/$arm-$n$suffix
+    # The pool's wait status can be wrong after a pid is reused. A finished
+    # run (OK score, report, and both judges) is not a crash.
+    if run_is_complete "$out"; then
+      return 0
+    fi
     mkdir -p "$out"
     mark "$out/score.json" INVALID "harness crashed before this run finished"
   fi
@@ -609,7 +616,10 @@ run_two_pools "$RES/schedule.txt" "$RES/rejudge.txt" "$PARALLEL" "$REJUDGE_PARAL
 if [ "$pool_rc" -ne 0 ]; then
   mark_pool_failures council "$COUNCIL_PIDS.fail"
   mark_pool_failures rejudge "$REJUDGE_PIDS.fail"
-  if [ ! -s "$RES/INVALID.txt" ]; then
+  # A non-zero pool status with no fail line is a crash we could not name.
+  # A fail line that belonged to an already finished run is not one: mark_crashed
+  # leaves INVALID.txt untouched in that case.
+  if [ ! -s "$RES/INVALID.txt" ] && [ ! -s "$COUNCIL_PIDS.fail" ] && [ ! -s "$REJUDGE_PIDS.fail" ]; then
     invalid_run "a worker crashed and its run line was not recorded (exit $pool_rc)"
   fi
 fi
