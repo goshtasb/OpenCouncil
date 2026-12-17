@@ -1,17 +1,15 @@
-<div align="center">
-
 # Open Council
 
 Claude, Gemini and Grok research an idea on the live web and return one verdict: go, no-go, or conditional.
 
-It was built to write and review code. On its own November 2026 benchmarks it lost both of those jobs to one Claude agent. The owner now uses it to vet ideas. Those code results, and the December 14, 2026 idea-approval run, are in [Results](#results).
+A side project. Give it an idea with `council vet "your idea"`. The three models research it separately, and one merges their reports into a verdict with sourced reasons. No published test shows it picking ideas better than one good model; every benchmark and run file is in [Results](#results).
+
+![A real council vet of a Quibi-style idea. The run took 355 seconds. Verdict: no-go. The wait is sped up.](docs/demo-vet.gif)
 
 [![CI](https://github.com/goshtasb/OpenCouncil/actions/workflows/ci.yml/badge.svg)](https://github.com/goshtasb/OpenCouncil/actions)
 [![npm](https://img.shields.io/npm/v/open-council-cli.svg)](https://www.npmjs.com/package/open-council-cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Node Version](https://img.shields.io/badge/node-%3E%3D18.0.0-blue.svg)](https://nodejs.org/)
-
-</div>
 
 ## Start here
 

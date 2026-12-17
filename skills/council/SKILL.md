@@ -1,58 +1,67 @@
 ---
 name: council
-description: 'Run an Open Council on a task. Three AI seats (Lead PM, Chief Engineer, Chief Architect) deliberate a PRD until all three sign off the same document, the human approves it, then the Chief Engineer implements it in an isolated clone and the harness opens a verified pull request. Use when the user asks to convene the council, run a council on something, deliberate a spec, or wants a spec argued out and shipped as a PR.'
-argument-hint: '[task description] [--quick]'
-allowed-tools: 'Bash(council:*) Bash(npx open-council-cli:*) Bash(git:*) Bash(gh:*) Read'
+description: 'Research an idea with Claude, Gemini and Grok on the live web and return one verdict: go, no-go, or conditional. Use when the user asks to vet, check, sanity-check or research an idea before building it.'
+argument-hint: '[idea in a sentence or two]'
+allowed-tools: 'Bash(council:*) Bash(npx open-council-cli:*) Read'
 ---
 
-# Open Council
+# OpenCouncil vet
 
-You drive the `council` CLI for the user. The council has four seats and only one of them is the user:
-the **Lead PM** writes and revises the Product Brief + PRD, the **Chief Engineer** verifies every claim
-against the code and objects with `file:line`, the **Chief Architect** rules on deadlocks and audits the
-agreed document against named standards, and the **human Operator** approves the final PRD. Nothing is
-written to the repository before that approval, and the harness never reports "done" unless the
-verification gates passed and the pull request exists.
+Run `council vet` for the user. Claude, Gemini and Grok each research the idea on the live web. One seat merges those reports into a single verdict: `go`, `no-go`, or `conditional`. There is no vote. The harness does not change the merger's word.
 
-## Rules you must keep
+The verdict is one input, not a decision. No published test shows this picking ideas better than one good model. Do not say that it does.
 
-1. **Never run `council approve` yourself.** The approval token is the Operator's decision. Show the PRD
-   path and the exact approve command and stop; continue only after the user tells you they approved.
-2. Never bypass a stall or a BLOCKED result. Report it with the reason and the partial-result file.
-3. Do not edit the repository during deliberation. The Chief Engineer seat implements after approval, in
-   its own clone.
+This skill does not run the code council. Do not run `council approve`, `council run`, or open a pull request from here.
 
-## Task
+## Find the CLI
+
+Run `council --version`. If `council` is not on `PATH`, use `npx -y open-council-cli@latest` in place of `council` for every command below. That is the published package. It can be older than this repository. Do not tell the user a version is on npm unless `council --version` or `npm view open-council-cli version` printed it.
+
+## Check the seats first when a login is in doubt
+
+`council vet --preflight` confirms each seat's CLI version and model, prints the table, and stops. It does not research the idea. Use it when a seat may not be signed in, or when the user asks to check the models first.
+
+`council doctor` prints the same kind of table and stops. `council setup` asks whether to use the three signed-in apps or one OpenRouter key, then can send one word to each model. It does not vet an idea. `--yes` prints install commands and does not run them. `--no-test` skips the one-word check.
+
+## Vet the idea
 
 The user asked for: $ARGUMENTS
 
-If the arguments are empty, ask the user for one sentence describing what to build or fix, then continue.
-If the arguments contain `--quick`, use the quick profile (at most 4 rounds, six-point review) and strip the flag from the task text.
+If that is empty, ask for the idea in a sentence or two, then continue.
 
-## Steps
+```bash
+council vet "<idea>"
+```
 
-Run each command with Bash, show the user the relevant output, and stop at the approval step.
+The idea can also be `council vet --file idea.md`, or piped on stdin. It can be up to 20,000 characters.
 
-1. **Find the CLI.** Run `council --version`. If it is not installed, use `npx -y open-council-cli@latest` in
-   place of `council` for every command below, or install it with `npm install -g open-council-cli`.
-2. **Initialize once.** If the repository has no `.council/` directory, run `council init` (add `--quick` if
-   requested). It detects which provider CLIs are installed; with only Claude Code present every seat runs on
-   Claude Code. Then run `council doctor` and show the user any seat that failed together with the fix command it printed. Do not continue until every seat answers.
-3. **Queue the task.** Run `council backlog add "<task>" --priority 1` and note the item id it prints (for example `001`).
-4. **Open and deliberate.** Choose a lowercase-dash slug from the task and run
-   `SESSION=$(council open <slug> --item <id>)` (append `--quick` for the quick profile), then
-   `council deliberate "$SESSION"`. A review's measured median is 17.0 minutes, from the November code-review benchmark. A full council's measured median is 67.8 minutes, from the Nov 15-16, 2026 full-loop benchmark ([History: the first version](../../README.md#-history-the-first-version-code-mode-nov-2026)). Those medians are the first version, code mode, and they say nothing about `council vet`. Do not interrupt it. Summarize what the
-   seats did from its output: how many rounds, what the Chief Engineer objected to, what the Architect ruled.
-5. **Hand over for approval.** On success the output names the PRD (Markdown and PDF) and the approve
-   command `council approve <session> "APPROVE <sha8>"`. Show the user the PRD path, a short summary of what
-   it commits to, and that exact command. **Stop here.** Do not run it.
-   If the result is `STALLED`, show the reason and the `stalled-draft-and-objections.md` path and stop.
-6. **After the user confirms they ran the approve command**, run `council handoff "$SESSION"` then
-   `council run "$SESSION"`. Report the outcome exactly as printed: `DONE` with the pull request URL, or
-   `BLOCKED` with the reason (failed gate, no commits, push failure). Never describe a BLOCKED run as done.
+A default run is four model calls: three research seats in parallel, then one merge. Each call waits up to 900 seconds. Research seats may search the web. They may not read local files or write.
 
-## Useful extras
+Flags that exist:
 
-- `council status "$SESSION"` shows the session state and round count.
-- `council prd "$SESSION"` prints the signed-off PRD; `council gates` previews the verification gates.
-- `council office` opens the pixel-art dashboard at http://localhost:4321 while a session runs.
+| Flag | What it does |
+| :--- | :--- |
+| `--preflight` | Confirm each seat's CLI version and model, print the table, and stop. |
+| `--file <path>` | Read the idea from this file. `-f` is the short form. |
+| `--out <dir>` | Write the report here. The default is `~/.council/vet/<id>/`. |
+| `--timeout <seconds>` | Seconds for each seat call. The default is 900. |
+| `--researchers <list>` | Comma-separated `provider[=model]`. The default providers are `claude-code`, `antigravity`, and `grok-cli`, each on `latest`. |
+| `--merger <seat>` | Who merges, as `provider[=model]`. The default is `claude-code` on `latest`. |
+| `--via cli` or `--via openrouter` | Three CLIs, or one `OPENROUTER_API_KEY`. The flag wins, then `COUNCIL_VIA`, then `~/.council/settings.json` (`{"via":"cli"}` or `{"via":"openrouter"}`), then the three CLIs. |
+| `--allow-missing-seats` | Merge without a seat that gave no usable report. Off by default. `vet.md` says so. Do not pass it unless the user asks. The merger still has to pass the model check. A seat that runs still has to pass it. |
+
+Provider ids are `claude-code`, `antigravity`, and `grok-cli`, optionally `=model`. `latest` is resolved to one concrete id before the calls. The seat table then shows `latest -> <id>` in the configured column.
+
+## When it finishes
+
+The command prints the seat table, then who researched and who merged, then the report, then a line `Full write-up: <path>/vet.md`.
+
+Show the user the verdict word, the Why sentences with their source links, and that path. The report file is `vet.md`. `vet.json` is written beside it. Each research seat that returned a report is saved as `brief-A.md`, `brief-B.md`, or `brief-C.md`. Each call also leaves `seat-<name>.raw.txt` and `seat-<name>.meta.json`, including a failed call.
+
+A no-go or a conditional has **What would change this verdict**. A go does not. These lines explain the verdict. They do not change it.
+
+Say again that the verdict is one input, not a decision.
+
+## If a seat fails
+
+The run stops and names the seat. Report that seat and the error it printed. Stop. Do not rerun with `--allow-missing-seats` unless the user asks.

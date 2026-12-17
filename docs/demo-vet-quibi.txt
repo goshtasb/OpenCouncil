@@ -1,0 +1,107 @@
+| Seat | CLI version | Configured model | Served model | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Claude (opus) | 2.1.337 (Claude Code) | opus | claude-opus-5-5 | confirmed |
+| Gemini (gemini-4-neon-high) | agy 1.5.31 | gemini-4-neon-high | — | confirmed |
+| Grok (grok-4.7) | grok 1.0.60 (01a8e1c591c0) [stable] | grok-4.7 | grok-4.7-build | confirmed |
+| Claude (opus) | 2.1.337 (Claude Code) | opus | claude-opus-5-5 | confirmed |
+ℹ Researchers: Claude (opus), Gemini (gemini-4-neon-high), Grok (grok-4.7). Merger: Claude (opus). 4 model calls, with web search and no local file reads.
+ℹ Research: Claude (opus), Gemini (gemini-4-neon-high), Grok (grok-4.7) look up competitors and failures separately (3 calls).
+ℹ Verdict: Claude (opus) merges 3 anonymous reports (1 call).
+
+Done in 355 s, 4 calls. Verdict: no-go.
+
+## Seat check
+
+| Seat | CLI version | Configured model | Served model | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Claude (opus) | 2.1.337 (Claude Code) | opus | claude-opus-5-5 | confirmed |
+| Gemini (gemini-4-neon-high) | agy 1.5.31 | gemini-4-neon-high | — | confirmed |
+| Grok (grok-4.7) | grok 1.0.60 (01a8e1c591c0) [stable] | grok-4.7 | grok-4.7-build | confirmed |
+| Claude (opus) | 2.1.337 (Claude Code) | opus | claude-opus-5-5 | confirmed |
+
+# Idea verdict
+
+## Idea breakdown
+
+- **Problem:** People have short stretches of time on their commute. The idea assumes they will pay to fill that time with original 10-minute episodes made for a phone held upright, rather than watch the free short video they already have.
+- **Target customer:** US adults who commute and can look at a phone during the trip. In practice that means public transit riders and car passengers, because a driver cannot watch.
+- **How it makes money:** One subscription at $7.99 a month. The idea mentions no ads, no coins, no free tier, and no TV or licensing income. Apple and Google take a cut of in-app subscriptions, so the company keeps less than $7.99.
+- **Key assumptions:**
+  - Enough US commuters can watch a phone during the trip, often enough to keep paying each month.
+  - People will pay $7.99 a month for 10-minute original episodes when free short video and full streaming services already compete for their phone time.
+  - Blocking clips, screenshots, landscape viewing and TV viewing protects the shows more than it slows growth.
+  - A new company can pay for a steady flow of original episodes out of $7.99 subscriptions and still pay to find subscribers.
+- **What has to be true:**
+  - The group of commuters who can watch has to be large. The 2025 Census figures say most US workers drive alone and few take transit.
+  - Paid advertising has to bring in subscribers for less than they pay over their lifetime, because viewers cannot share clips that would spread the shows for free.
+  - The shows have to be good enough that people keep paying without a TV option and without the ability to share them.
+  - It has to avoid the failure of Quibi, the closest past match: a paid, phone-only service of short episodes for viewing on the go that blocked screenshots and TV viewing at launch.
+
+## Strong parts
+
+- A 10-minute episode fits inside an average commute. — The Census Bureau's 2025 ACS 1-year estimate puts the average one-way trip to work at 27.4 minutes, so a rider who can watch can finish an episode in one trip.
+- People already pay for scripted vertical shows made for the phone. — TechCrunch, citing Appfigures, reports that consumers spent about $1.2 billion on ReelShort in 2025, up 119%, and $276 million on DramaBox.
+- A flat monthly price is simpler than what the market leaders charge. — ReelShort's US App Store listing shows weekly subscriptions at $19.99 plus coin packs. TechCrunch notes that a month of a $20-a-week pass costs more than HBO Max, Netflix, Hulu, Disney+ and Paramount+ combined. A flat $7.99 a month is easy to understand.
+
+## Weak parts
+
+- The commute is a narrow reason to buy this. — Census 2025 ACS 1-year estimates: 69.8% of US workers drove alone, 3.8% took public transportation, and 12.9% worked from home. Most commuters cannot watch a phone during the trip, which leaves the main selling point applying to a small group.
+- Blocking screenshots and clip sharing removes free word-of-mouth. — NBC News reports that Quibi users could not take screenshots, which made shows hard to share and slowed buzz. Quibi fixed this, but too late.
+- Phone-only viewing with no TV repeats a restriction that Quibi reversed. — NBC News reports that Quibi launched with no way to watch on a TV, then added AirPlay, Chromecast and TV apps shortly before it announced it was shutting down.
+- The screenshot ban cannot be fully enforced. — Software can block normal screen capture, but nothing stops a second phone from filming the screen. The rule hurts sharing without making the shows secure.
+- The format and price differ from what works in the market today. — The vertical-drama apps that earn money charge for weekly passes and coins. ReelShort's App Store listing shows $19.99 weekly subscriptions. A $7.99 monthly fee brings in far less per user and still has to pay for original 10-minute episodes and all marketing.
+- The category is crowded and may be cooling. — Apptopia reports that DramaBox's in-app revenue fell about 40% in the first half of 2026 and that ReelShort's share of daily users fell from about 34% to 21%. TechCrunch reports new entrants: TikTok's PineDrama, GammaTime ($14M raised) and My Drama ($22M raised).
+
+## Research
+
+### Who is doing this now
+
+- ReelShort (https://apps.apple.com/us/app/id1636235979?l=en-us): Vertical short-drama app paid for with coin packs and $19.99 weekly subscriptions (US App Store listing).
+- DramaBox (https://techcrunch.com/2026/01/23/tiktok-like-microdramas-are-going-to-make-billions-this-year-even-though-they-kind-of-suck/): Vertical short-drama app. TechCrunch, citing Appfigures, reports $276M in consumer spending in 2025.
+- ShortTV (https://appfigures.com/resources/insights/short-drama-apps-trend): Short-drama app that Appfigures ranked third by revenue in Q1 2024, with $17M in consumer spending.
+- DramaReels (https://apptopia.com/en/insights/microdrama-apps-scaling-not-hurting-netflix/): Microdrama app that Apptopia says led its category in monthly downloads in June 2026, with close to 3M installs.
+- PineDrama (TikTok), GammaTime, My Drama (Holywater) (https://techcrunch.com/2026/01/23/tiktok-like-microdramas-are-going-to-make-billions-this-year-even-though-they-kind-of-suck/): Microdrama apps: TikTok's standalone app, a Hollywood-founded app that raised $14M, and Holywater's app, funded with $22M.
+- Disney+ Verts (https://techcrunch.com/2026/03/12/disney-is-rolling-out-its-tiktok-like-verts-short-form-video-feed/): Vertical clip feed inside the Disney+ mobile app, rolled out to US users in March 2026. It starts with clips from the Disney+ catalog.
+
+### Who tried it before and failed
+
+- Quibi (2020) (https://www.nbcnews.com/business/business-news/look-why-quibi-failed-so-soon-after-launching-n1244312)
+  A paid, phone-first service of short episodes made for viewers on the go. It projected more than 7M subscribers in its first year and reportedly had about 500K a few weeks before shutting down. NBC News cites no screenshots, so shows were hard to share; no TV viewing at launch; and pandemic stay-at-home orders that removed the on-the-go audience. PBS (https://www.pbs.org/newshour/arts/short-video-app-quibi-shutting-down-just-months-after-launch) reports it raised $1.75B and charged $5 a month at launch. Its founders said the idea may not have been strong enough to be its own service, or the timing was wrong.
+- Studio+ (Vivendi) (2016-2018) (https://www.mobileworldlive.com/europe/vivendi-to-shutter-studio-app/)
+  A mobile subscription app selling series in a 10x10 format: 10 episodes of 10 minutes each. It launched at €4.99 a month and later cut the price to €2.99. It closed after failing to attract its millennial target audience. An industry source cited by Variety said Vivendi did not recoup its €30M investment, and the app's creator had left Vivendi.
+- go90 (Verizon) (2015-2018) (https://www.engadget.com/2018/06/28/goodbye-go90-verizon-shuts-down-streaming-service)
+  Verizon's free mobile video app, including original short shows, launched in October 2015 and was shut down in 2018. Engadget reports it struggled to find an audience despite Verizon's efforts to expand its reach.
+- Vessel (2015-2016) (https://techcrunch.com/2016/10/26/verizon-acquires-vessel/)
+  Charged $2.99 a month for early access to videos from creators and raised more than $130M. Verizon acquired it for its technology and team, and the service shut down on October 31, 2016. The source does not give a direct reason for the shutdown.
+
+### Why others might be staying away
+
+Many companies already sell vertical short video on phones: ReelShort, DramaBox, ShortTV, DramaReels, PineDrama, GammaTime, My Drama and Disney+ Verts. None of the sources found sells this exact package: 10-minute originals at $7.99 a month, built around the commute, with no sharing and no TV. Likely reasons: Quibi tried a very similar design in 2020 and closed within the year after raising $1.75B. Studio+ tried paid 10-minute mobile episodes and closed in 2018. The apps that earn money today charge more per user through $19.99 weekly passes and coins. Banning sharing removes the free spread that NBC News says Quibi missed. And only 3.8% of US workers took public transit in 2025, while 69.8% drove alone.
+
+## Verdict
+
+**no-go**
+
+### Why
+
+1. Quibi sold short episodes for phones, built for people on the go. It projected more than 7 million subscribers but reportedly had about 500,000 a few weeks before it shut down in 2020. (https://www.nbcnews.com/business/business-news/look-why-quibi-failed-so-soon-after-launching-n1244312)
+2. Quibi blocked screenshots, which made its shows hard to share, and launched without a way to watch on a TV. It changed both only shortly before closing. (https://www.nbcnews.com/business/business-news/look-why-quibi-failed-so-soon-after-launching-n1244312)
+3. In 2025, 69.8% of US workers drove alone to work and only 3.8% took public transportation, so few commuters can watch a phone during the trip. (https://www.census.gov/topics/employment/commuting/guidance/acs-1yr.html)
+4. Vivendi's Studio+ sold 10-minute mobile episodes for €4.99 a month, cut the price to €2.99, and closed in 2018 without attracting its target audience. (https://www.mobileworldlive.com/europe/vivendi-to-shutter-studio-app/)
+5. The vertical-drama app that earns the most, ReelShort, charges $19.99 a week for subscriptions, far more per user than $7.99 a month. (https://apps.apple.com/us/app/id1636235979?l=en-us)
+
+Confidence: 0.87
+
+The reasoning below ties the decision back to the idea breakdown, the strong parts, the weak parts, and the research.
+
+1. Research (Who tried it before and failed): Quibi shipped nearly the same design in 2020: paid, phone-first, short episodes for on-the-go viewing, no screenshots, no TV at launch. It raised $1.75B, reportedly had about 500K subscribers against a projection of more than 7M, and shut down. Studio+ also failed with paid 10-minute mobile episodes.
+2. Weak parts: The bans on screenshots, sharing and TV are the restrictions NBC News lists among Quibi's problems, and Quibi reversed them before closing. They remove free word-of-mouth, and a second camera still gets around the screenshot ban.
+3. Idea breakdown (what has to be true): The main selling point is the commute, but Census 2025 data show 69.8% of US workers drove alone and only 3.8% took public transit. The people who can watch during a commute are a small group.
+4. Research (Who is doing this now) plus Weak parts: The vertical-drama apps that earn money charge $19.99 a week plus coins. They face new well-funded competitors and a slowdown in 2026, according to Apptopia. A $7.99 monthly fee for costlier 10-minute originals brings in less per user in a tougher market.
+5. Strong parts weighed against the rest: The 10-minute length fits the average commute, a flat price is simpler, and people do pay for vertical drama. These are real advantages, but they do not offset design choices that repeat documented failures.
+
+### What would change this verdict
+
+To move to conditional, the idea would have to drop the choices that copy Quibi. That means letting viewers share clips, since NBC News says the screenshot ban hurt Quibi; adding TV and at-home viewing, which Quibi added only before it closed; and dropping the commute as the main reason to subscribe, since only 3.8% of US workers took transit in 2025. It would also need a cheap way to make shows and a pricing model that brings in money closer to the weekly passes the working vertical-drama apps charge. A small test would have to show that paid ads bring in subscribers for less than they pay. Even then, it would be entering a crowded market that may be slowing (Apptopia, first half of 2026).
+
+Full write-up: /Users/aflatoongoshtasb/oc-selfvet/benchmark/bench/results/quibi-replay/council-1/vet.md
