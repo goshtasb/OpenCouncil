@@ -1,6 +1,6 @@
 # Spec ambiguity, Week 1 (pre-registration)
 
-This folder fixes the question, the labeled issues, the three setups, the scoring, and the gate **before any model call counts**. No model was called to build it. Scores are not in this folder. `summary.md` is written only by `lib/summarize.cjs` on a machine whose `claude`, `agy`, and `grok` CLIs are signed in.
+This folder fixes the question, the labeled issues, the four setups, the scoring, and the gate **before any model call counts**. No model was called to build it. Scores are not in this folder. `summary.md` is written only by `lib/summarize.cjs` on a machine whose `claude`, `agy`, and `grok` CLIs are signed in.
 
 **Results are pending a Mac run.** PASS or FAIL is not in this folder.
 
@@ -74,9 +74,9 @@ Opus is not called again when `results/<id>/direct/ask/prompt.md` is byte-identi
 
 The (d) gate passes only when merged recall is at least 10 percentage points above (c) and merged noise is not higher than (c). The summary also prints that comparison with the noise condition left out. Neither result is in this folder. Both are pending a Mac run.
 
-A from-scratch (d) launch, with every setup (c) opus call reusable and no list empty, makes **at most 153 model calls**: 3 preflight probes, 60 lists (Gemini and Grok on 30 issues), and 90 judges (Gemini, Grok, and the merged list). Empty lists skip their judge, so the number can be lower. `PREFLIGHT_ONLY=1` prints the ceiling for the files in `~/oc-spec-ambiguity`. The separate preflight command also spends 3 probes. Running it and then the full command spends those 3 probes twice.
+A from-scratch (d) launch makes **at most 213 model calls** when no Opus list is reused: 3 preflight probes, 90 lists, and 120 judges. When every setup (c) Opus list and its judge are reused, and no other list is empty, the ceiling is **153**: 3 probes, 60 lists, and 90 judges. Empty lists skip their judge, so the number can be lower. `PREFLIGHT_ONLY=1` prints the ceiling for the files in `~/oc-spec-ambiguity`. The separate preflight command also spends 3 probes. Running it and then the full command spends those 3 probes twice.
 
-Wall time for that ceiling is about **2 hours 26 minutes** if a call takes the 73 seconds implied by the Week 1 run (360 calls in 7 hours 18 minutes) and the Gemini and Grok lists on one issue overlap. Serial lists would be about 3 hours. When `meta.json` files are present, the preflight prints an estimate from those durations instead.
+Wall time is printed only from recorded `meta.json` durations under that results directory. The line names how many files were read and the mean seconds per call. Gemini and Grok list calls on one issue overlap. Opus list calls that are not reused, and every judge call, are serial. If no durations are found, preflight says the wall time is unknown and prints the call count only.
 
 ## Results
 
@@ -87,6 +87,7 @@ Pending a Mac run. No `summary.md` is checked in.
 | (a) council | pending | pending | pending | 0 |
 | (b) one model × 3 | pending | pending | pending | 0 |
 | (c) one model, list ambiguities | pending | pending | pending | 0 |
+| (d) council direct | pending | pending | pending | 0 |
 
 Gate: pending. PASS or FAIL is not in this folder.
 

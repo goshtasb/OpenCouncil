@@ -28,3 +28,12 @@ Append-only. Each entry records a change to this repository's harness or docs th
 - PR: https://github.com/goshtasb/OpenCouncil/pull/100
 - How verified: `node --test test/benchmark-spec-ambiguity-council-direct.test.cjs` with scripted CLIs. The mock run reuses a byte-identical opus call, does not rewrite setup (c), scores the union, and a second launch adds no calls. No model was called.
 - Secrets / infra touched: none. The Mac runner reads `~/oc-spec-ambiguity` and does not copy those scores into the tree.
+
+## 2026-12-17 — Council-direct wall time and call ceiling
+
+- What changed: Removed the invented Week 1 duration from the council-direct preflight. Wall time is estimated only from recorded `meta.json` durations, and the output names the file count and the mean seconds per call. With no durations, it says the wall time is unknown and prints the call count only. The ceiling includes Opus list calls that are not reused. The summary says exact-string dedupe keeps differently worded duplicates, and it counts Opus list reuse and Opus judge reuse separately.
+- Why: QA blocked pull request 100. 7:18 PM was when the Week 1 run finished, not how long it took, and the wall-time math left out unreused Opus lists.
+- Requested by: Ashkan via Grok Bot.
+- PR: https://github.com/goshtasb/OpenCouncil/pull/100
+- How verified: `node --test test/benchmark-spec-ambiguity-council-direct.test.cjs` with scripted CLIs. No model was called.
+- Secrets / infra touched: none.

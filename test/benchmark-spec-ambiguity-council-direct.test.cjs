@@ -16,8 +16,7 @@ const {
   councilDirectGate,
   writeCouncilDirectSummary,
   estimateWallMs,
-  formatDuration,
-  REPORTED_WEEK1
+  formatDuration
 } = require(path.join(BENCH, 'lib', 'council-direct.cjs'));
 
 function tmp(prefix) {
@@ -140,15 +139,18 @@ test('a byte-identical setup (c) call is reused, and a changed byte is called', 
   assert.equal(reused.listCalls, 2);
   assert.equal(reused.conditionalJudges, 3);
   assert.equal(reused.maxWithProbes, 8);
+  assert.equal(reused.opusListCalls, 0);
   const text = planText(reused, { n: 0, sum: 0, by: {} });
   assert.match(text, /Model calls this launch: at most 8/);
-  assert.match(text, /7h 18m/);
+  assert.match(text, /Wall time is unknown/);
+  assert.doesNotMatch(text, /\d+h /);
 
   const askPrompt = fs.readFileSync(path.join(results, '01', 'direct', 'ask', 'prompt.md'));
   fs.writeFileSync(path.join(results, '01', 'direct', 'ask', 'prompt.md'), Buffer.concat([askPrompt, Buffer.from(' ')]));
   const called = planCalls([issue], results, { probes: false });
   assert.equal(called.reuseAsks, 0);
   assert.equal(called.listCalls, 3);
+  assert.equal(called.opusListCalls, 1);
   assert.equal(called.maxWithProbes, 7);
 });
 
@@ -168,19 +170,45 @@ test('thirty issues with a reusable opus list are at most 153 calls', () => {
   assert.equal(plan.listCalls, 60);
   assert.equal(plan.conditionalJudges, 90);
   assert.equal(plan.maxIssueCalls, 150);
+  assert.equal(plan.opusListCalls, 0);
   assert.equal(plan.maxWithProbes, 153);
 });
 
-test('the wall-time estimate uses recorded durations when they exist', () => {
-  const fromReport = estimateWallMs(
-    { listSlots: 30, judgeCalls: 0, conditionalJudges: 90, geminiListCalls: 30, grokListCalls: 30 },
+test('thirty issues with no reused opus list are at most 213 calls', () => {
+  const sample = issueFixture();
+  const issues = [];
+  for (let i = 1; i <= 30; i++) issues.push({ ...sample, id: String(i).padStart(2, '0') });
+  const plan = planCalls(issues, tmp('spec-none-'), { probes: true });
+  assert.equal(plan.reuseAsks, 0);
+  assert.equal(plan.opusListCalls, 30);
+  assert.equal(plan.listCalls, 90);
+  assert.equal(plan.conditionalJudges, 120);
+  assert.equal(plan.maxIssueCalls, 210);
+  assert.equal(plan.maxWithProbes, 213);
+});
+
+test('the wall-time estimate uses recorded durations and is unknown without them', () => {
+  const missing = estimateWallMs(
+    { opusListCalls: 30, judgeCalls: 0, conditionalJudges: 90, geminiListCalls: 30, grokListCalls: 30 },
     { n: 0, sum: 0, by: {} }
   );
-  assert.equal(fromReport.source, 'reported-week1');
-  assert.equal(fromReport.per_call_ms, REPORTED_WEEK1.wall_ms / 360);
-  assert.equal(formatDuration(fromReport.ms), '2h 26m');
+  assert.equal(missing, null);
+  const text = planText({
+    issues: 30,
+    reuseAsks: 0,
+    reuseJudges: 0,
+    listCalls: 90,
+    opusListCalls: 30,
+    judgeCalls: 0,
+    conditionalJudges: 120,
+    probes: 3,
+    maxWithProbes: 213
+  }, { n: 0, sum: 0, by: {} });
+  assert.match(text, /Model calls this launch: at most 213/);
+  assert.match(text, /Wall time is unknown/);
+  assert.doesNotMatch(text, /\d+h |\d+m from/);
   const measured = estimateWallMs(
-    { listSlots: 30, judgeCalls: 0, conditionalJudges: 90, geminiListCalls: 30, grokListCalls: 30 },
+    { opusListCalls: 10, judgeCalls: 0, conditionalJudges: 90, geminiListCalls: 30, grokListCalls: 30 },
     {
       n: 4,
       sum: 40000,
@@ -192,7 +220,38 @@ test('the wall-time estimate uses recorded durations when they exist', () => {
     }
   );
   assert.equal(measured.source, 'meta.json');
-  assert.equal(measured.ms, 30 * 30000 + 90 * 10000);
+  assert.equal(measured.calls, 4);
+  assert.equal(measured.per_call_ms, 10000);
+  assert.equal(measured.ms, 10 * 10000 + 30 * 30000 + 90 * 10000);
+  const shown = planText({
+    issues: 30,
+    reuseAsks: 0,
+    reuseJudges: 0,
+    listCalls: 70,
+    opusListCalls: 10,
+    judgeCalls: 0,
+    conditionalJudges: 90,
+    geminiListCalls: 30,
+    grokListCalls: 30,
+    probes: 3,
+    maxWithProbes: 163
+  }, {
+    n: 4,
+    sum: 40000,
+    by: {
+      'claude-code': { n: 2, sum: 20000 },
+      antigravity: { n: 1, sum: 30000 },
+      'grok-cli': { n: 1, sum: 10000 }
+    }
+  });
+  assert.match(shown, /from 4 meta.json files \(mean 10\.0s per call\)/);
+});
+
+test('formatDuration rounds to minutes before splitting hours', () => {
+  assert.equal(formatDuration(90 * 1000), '2m');
+  assert.equal(formatDuration(59.6 * 60 * 1000), '1h 00m');
+  assert.equal(formatDuration((60 + 59.6) * 60 * 1000), '2h 00m');
+  assert.doesNotMatch(formatDuration((60 + 59.6) * 60 * 1000), /60m/);
 });
 
 function writeMocks(bin) {
@@ -361,7 +420,8 @@ test('a mock council-direct run reuses opus, scores the union, and a second laun
   assert.match(summary, /Council-direct gate without the noise condition: \*\*PASS\*\*/);
   assert.match(summary, /Gold items Gemini matches that Opus does not: 1/);
   assert.match(summary, /Gold items Grok matches that Opus does not: 0/);
-  assert.match(summary, /was not called again/);
+  assert.match(summary, /keeps duplicates that are worded differently/);
+  assert.match(summary, /Opus lists reused from setup \(c\): 1 of 1\. Opus judges reused from setup \(c\): 1 of 1\./);
   const second = runDirectBench(root, dir);
   assert.equal(second.status, 0, `${second.stdout}\n${second.stderr}`);
   const after = fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').split('\n').filter(Boolean);

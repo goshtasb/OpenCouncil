@@ -19,10 +19,6 @@ const READERS = [
   { source: 'grok', provider: 'grok-cli', model: 'grok-4.7' }
 ];
 
-// Ashkan reported the Week 1 run as 360 calls finishing in 7 hours 18 minutes.
-// Used only when this checkout has no meta.json durations to average.
-const REPORTED_WEEK1 = { calls: 360, wall_ms: (7 * 60 * 60 + 18 * 60) * 1000 };
-
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
@@ -143,27 +139,25 @@ function planCalls(issues, resultsDir, { probes = true } = {}) {
     listCalls: 0,
     judgeCalls: 0,
     conditionalJudges: 0,
-    listSlots: 0,
+    opusListCalls: 0,
     geminiListCalls: 0,
     grokListCalls: 0
   };
   for (const issue of issues) {
     const classified = classifyIssue(issue, resultsDir);
-    let geminiCall = false;
-    let grokCall = false;
     for (const reader of READERS) {
       const ask = classified.asks[reader.source];
       if (ask.action === 'call') {
         plan.listCalls += 1;
-        if (reader.source === 'gemini') { plan.geminiListCalls += 1; geminiCall = true; }
-        if (reader.source === 'grok') { plan.grokListCalls += 1; grokCall = true; }
+        if (reader.source === 'opus') plan.opusListCalls += 1;
+        if (reader.source === 'gemini') plan.geminiListCalls += 1;
+        if (reader.source === 'grok') plan.grokListCalls += 1;
       } else if (ask.action === 'reuse') plan.reuseAsks += 1;
       const judge = classified.judges[reader.source];
       if (judge.action === 'call') plan.judgeCalls += 1;
       else if (judge.action === 'conditional') plan.conditionalJudges += 1;
       else if (judge.action === 'reuse') plan.reuseJudges += 1;
     }
-    if (geminiCall || grokCall) plan.listSlots += 1;
     if (classified.merged.action === 'call') plan.judgeCalls += 1;
     else if (classified.merged.action === 'conditional') plan.conditionalJudges += 1;
     else if (classified.merged.action === 'reuse') plan.reuseJudges += 1;
@@ -209,37 +203,32 @@ function meanOf(row, fallback) {
 }
 
 function estimateWallMs(plan, durations) {
+  if (!durations || !durations.n) return null;
   const judges = plan.judgeCalls + plan.conditionalJudges;
-  const slots = plan.listSlots;
-  if (durations && durations.n > 0) {
-    const overall = durations.sum / durations.n;
-    const opus = meanOf(durations.by['claude-code'], overall);
-    const gemini = meanOf(durations.by.antigravity, overall);
-    const grok = meanOf(durations.by['grok-cli'], overall);
-    const both = Math.min(plan.geminiListCalls, plan.grokListCalls);
-    const geminiOnly = plan.geminiListCalls - both;
-    const grokOnly = plan.grokListCalls - both;
-    const listMs = both * Math.max(gemini, grok) + geminiOnly * gemini + grokOnly * grok;
-    return {
-      ms: listMs + judges * opus,
-      source: 'meta.json',
-      calls: durations.n,
-      per_call_ms: overall
-    };
-  }
-  const per = REPORTED_WEEK1.wall_ms / REPORTED_WEEK1.calls;
+  const overall = durations.sum / durations.n;
+  const opus = meanOf(durations.by['claude-code'], overall);
+  const gemini = meanOf(durations.by.antigravity, overall);
+  const grok = meanOf(durations.by['grok-cli'], overall);
+  const both = Math.min(plan.geminiListCalls || 0, plan.grokListCalls || 0);
+  const geminiOnly = (plan.geminiListCalls || 0) - both;
+  const grokOnly = (plan.grokListCalls || 0) - both;
+  const opusLists = plan.opusListCalls || 0;
+  // Opus lists run before the other two, so they do not overlap with them.
+  // Gemini and Grok on the same issue overlap. Judges are serial Opus calls.
+  const listMs = both * Math.max(gemini, grok) + geminiOnly * gemini + grokOnly * grok + opusLists * opus;
   return {
-    ms: (slots + judges) * per,
-    source: 'reported-week1',
-    calls: REPORTED_WEEK1.calls,
-    per_call_ms: per
+    ms: listMs + judges * opus,
+    source: 'meta.json',
+    calls: durations.n,
+    per_call_ms: overall
   };
 }
 
 function formatDuration(ms) {
-  const total = Math.round(Number(ms) / 1000);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.round((total % 3600) / 60);
+  const totalMinutes = Math.round(Number(ms) / 60000);
+  if (!Number.isFinite(totalMinutes) || totalMinutes < 0) return null;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   if (hours <= 0) return `${minutes}m`;
   return `${hours}h ${String(minutes).padStart(2, '0')}m`;
 }
@@ -251,15 +240,17 @@ function planText(plan, durations) {
     `Issues: ${plan.issues}`,
     `Reused without calling: ${plan.reuseAsks + plan.reuseJudges} (opus lists ${plan.reuseAsks}, opus judges ${plan.reuseJudges})`,
     `Lists to call: ${plan.listCalls}`,
+    `Opus lists to call: ${plan.opusListCalls}`,
     `Judges to call: ${plan.judgeCalls}`,
     `Judges only if that list is non-empty: ${plan.conditionalJudges}`,
     `Preflight probes: ${plan.probes}`,
     `Model calls this launch: at most ${plan.maxWithProbes}`
   ];
-  if (wall.source === 'meta.json') {
-    lines.push(`Wall-time estimate: ${formatDuration(wall.ms)} from ${wall.calls} recorded call durations (mean ${(wall.per_call_ms / 1000).toFixed(1)}s). List calls for Gemini and Grok on the same issue overlap. Judges are serial.`);
+  if (wall) {
+    const shown = formatDuration(wall.ms);
+    lines.push(`Wall-time estimate: ${shown} from ${wall.calls} meta.json files (mean ${(wall.per_call_ms / 1000).toFixed(1)}s per call). Gemini and Grok list calls on the same issue overlap. Opus list calls that are not reused, and every judge call, are serial.`);
   } else {
-    lines.push(`Wall-time estimate: ${formatDuration(wall.ms)}. No meta.json timings in this checkout. The Week 1 run was reported as ${REPORTED_WEEK1.calls} calls in 7h 18m (${(wall.per_call_ms / 1000).toFixed(1)}s each). List calls for Gemini and Grok on the same issue overlap. Judges are serial.`);
+    lines.push('Wall time is unknown. No meta.json durations were found. The call count above is the only figure for this launch.');
   }
   return lines.join('\n');
 }
@@ -459,6 +450,7 @@ function writeCouncilDirectSummary({ resultsDir, issues }) {
     '# Council-direct results',
     '',
     'Setups (a), (b), and (c) are read from the finished Week 1 files. This command does not call them again. A missing file is shown as missing.',
+    'The exact, whitespace-collapsed dedupe keeps duplicates that are worded differently, which raises (d) questions per issue and noise.',
     ''
   ];
   lines.push('| Setup | Recall | Noise rate | Avg questions/issue | n |');
@@ -503,14 +495,9 @@ function writeCouncilDirectSummary({ resultsDir, issues }) {
   lines.push(`| gemini-4-neon-high ${cell(solos.gemini)}`);
   lines.push(`| grok-4.7 ${cell(solos.grok)}`);
   lines.push('');
-  const opusReuse = issues.filter(issue => fs.existsSync(path.join(seatDir(resultsDir, issue, 'opus'), 'ask', 'reused.json'))).length;
-  if (opusReuse === issues.length && issues.length) {
-    lines.push('Opus solo in (d) was not called again: each saved setup (c) prompt.md is byte-identical to the direct prompt, and the provider and model match.');
-  } else if (opusReuse) {
-    lines.push(`Opus solo was reused for ${opusReuse} of ${issues.length} issues, where the saved setup (c) inputs were byte-identical. The other issues were called.`);
-  } else {
-    lines.push('Opus solo was called in (d). No issue had a byte-identical setup (c) call to reuse.');
-  }
+  const opusListReuse = issues.filter(issue => fs.existsSync(path.join(seatDir(resultsDir, issue, 'opus'), 'ask', 'reused.json'))).length;
+  const opusJudgeReuse = issues.filter(issue => fs.existsSync(path.join(seatDir(resultsDir, issue, 'opus'), 'judge', 'reused.json'))).length;
+  lines.push(`Opus lists reused from setup (c): ${opusListReuse} of ${issues.length}. Opus judges reused from setup (c): ${opusJudgeReuse} of ${issues.length}.`);
   lines.push('');
   const opusScores = scoresFor(resultsDir, issues, 'opus');
   const geminiScores = scoresFor(resultsDir, issues, 'gemini');
@@ -544,7 +531,6 @@ function writeCouncilDirectSummary({ resultsDir, issues }) {
 module.exports = {
   SETUP,
   READERS,
-  REPORTED_WEEK1,
   classifyIssue,
   planCalls,
   planText,

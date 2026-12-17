@@ -13,6 +13,7 @@ versions follow [SemVer](https://semver.org/). Get notified of new versions with
 - `council vet`, `council polish`, and `council doctor` run on Windows without WSL. `council setup` is allowed through the same gate. `npm run build` copies the office page with Node, so the build does not need `mkdir` or `cp`. The package lists `win32`. Code-council commands (`review`, `build`, `run`, and the rest of the project council) still need a POSIX shell and say so on Windows. CI runs the idea-command tests on `windows-latest` with Node 22.
 
 ### Changed
+- The spec-ambiguity council-direct preflight estimates wall time only from recorded `meta.json` durations. It says the wall time is unknown when none are found, and it does not print a duration for the Week 1 run. The call ceiling includes Opus list calls that are not reused.
 - Dependabot ignores chalk major updates and pdfkit 0.21 and later. chalk 5+ is ESM-only, and pdfkit 0.21 pulls fontkit 3, which Node 18 cannot `require()`. pdfkit 0.16 through 0.20 still use fontkit 2. Patches on chalk 4 and pdfkit 0.15 can still open.
 
 ## [0.6.0] — unreleased
