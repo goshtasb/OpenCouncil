@@ -21,6 +21,7 @@ Prepared on `main` and not published. npm `latest` remains 0.5.0 until `npm publ
 ### Changed
 - `package.json` description is the idea verdict. Version 0.5.0 described the code council.
 - The README hero describes `council vet` as a side project. It does not say the tool picks ideas better than one model. The November code history and the result tables below it are unchanged.
+- The Claude Code plugin and marketplace descriptions describe `council vet`. The plugin manifest version is 0.6.0, the same as `package.json`. `package.json` keywords already said idea validation, so they are unchanged. `action.yml` still runs `council review` on a pull request, so its description still says that.
 - Dependabot ignores chalk major updates and pdfkit 0.21 and later. chalk 5+ is ESM-only, and pdfkit 0.21 pulls fontkit 3, which Node 18 cannot `require()`. pdfkit 0.16 through 0.20 still use fontkit 2. Patches on chalk 4 and pdfkit 0.15 can still open.
 - pdfkit 0.15.2 to 0.20.2. Those releases still use fontkit 2.
 - The build compiles with TypeScript 7.0.2, a devDependency. The published package is still CommonJS.

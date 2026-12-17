@@ -1,11 +1,11 @@
 {
   "name": "open-council",
   "displayName": "Open Council",
-  "version": "0.4.0",
-  "description": "Three AI seats argue over your spec until they agree, you approve the PRD, then it ships as a tested, gated pull request. /open-council:council drives the whole loop.",
+  "version": "0.6.0",
+  "description": "A side project. Claude, Gemini and Grok research an idea on the live web and return one verdict: go, no-go, or conditional. /open-council:council runs council vet. No published test shows it picking ideas better than one model.",
   "author": { "name": "Ashkan Goshtasb", "url": "https://github.com/goshtasb" },
   "homepage": "https://github.com/goshtasb/OpenCouncil",
   "repository": "https://github.com/goshtasb/OpenCouncil",
   "license": "MIT",
-  "keywords": ["council", "prd", "multi-model", "code-review", "deliberation", "pull-request", "verification"]
+  "keywords": ["idea-validation", "council", "claude", "gemini", "grok", "multi-model"]
 }

@@ -232,7 +232,7 @@ npm install -g https://github.com/goshtasb/OpenCouncil/releases/download/v0.5.0/
 
 That install includes `council vet`. 0.6.0 is not published. Do not move the `v0.5.0` tag.
 
-As a Claude Code plugin, for the code-council loop inside a Claude session:
+As a Claude Code plugin, the same vet inside a Claude session. `/open-council:council` runs `council vet`:
 
 ```text
 /plugin marketplace add goshtasb/OpenCouncil
