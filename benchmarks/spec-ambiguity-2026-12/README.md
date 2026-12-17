@@ -46,6 +46,7 @@ Each setup sees only `issue_text`. No setup is given the URL. Tools are off: Cla
 | (a) council | `opus`, `gemini-4-neon-high`, and `grok-4.7` each state an implementation plan. Disagreements in those plans are turned into questions by one extractor call. |
 | (b) one model × 3 | `opus` states a plan three times, from the same prompt. The same extractor turns disagreements into questions. |
 | (c) one model, list ambiguities | `opus` is asked once to list clarifying questions. No extractor. |
+| (d) council direct | `opus`, `gemini-4-neon-high`, and `grok-4.7` each answer the same prompt as (c). The three lists are unioned. |
 
 The extractor is `opus`, the same pin as (b) and (c), so the questions from (a) and (b) are rewritten in one voice. Plan letters are shuffled with a fixed seed per issue. The prompt does not name a vendor.
 
@@ -64,6 +65,18 @@ Recall and noise are macro-averages: each issue counts once.
 PASS only when council recall is at least 10 percentage points above **both** (b) and (c), and council noise is not higher than either. Otherwise FAIL. The summary says which comparison failed.
 
 The printed gate is a machine grade. `spotcheck/sheet.md` holds 20 judge decisions, sampled with seed `20261216`. Fill `spotcheck/human.json` and run `lib/summarize.cjs` again. Until that sheet is filled, the gate is not a finding to cite.
+
+## Setup (d)
+
+(d) gives every pin the direct prompt from (c), with the same pins, the same no-tool calls, and the same judge. The three lists are one list: whitespace is collapsed, comparison is case-sensitive, and the first copy is kept, in the order opus, Gemini, Grok. An opus call is not used to dedupe, because that call could drop another vendor's wording before the judge sees it. The judge still requires an exact copied string, so a paraphrase that is not the same string stays in the list.
+
+Opus is not called again when `results/<id>/direct/ask/prompt.md` is byte-identical to the prompt (d) would send and the saved provider and model are `claude-code` / `opus`. The opus judge is reused on the same test of the judge prompt. A different byte is a new call. Gemini and Grok are new calls. (a), (b), and (c) are not run again. Their scores are read from the finished files. A missing file is reported as missing.
+
+The (d) gate passes only when merged recall is at least 10 percentage points above (c) and merged noise is not higher than (c). The summary also prints that comparison with the noise condition left out. Neither result is in this folder. Both are pending a Mac run.
+
+A from-scratch (d) launch, with every setup (c) opus call reusable and no list empty, makes **at most 153 model calls**: 3 preflight probes, 60 lists (Gemini and Grok on 30 issues), and 90 judges (Gemini, Grok, and the merged list). Empty lists skip their judge, so the number can be lower. `PREFLIGHT_ONLY=1` prints the ceiling for the files in `~/oc-spec-ambiguity`. The separate preflight command also spends 3 probes. Running it and then the full command spends those 3 probes twice.
+
+Wall time for that ceiling is about **2 hours 26 minutes** if a call takes the 73 seconds implied by the Week 1 run (360 calls in 7 hours 18 minutes) and the Gemini and Grok lists on one issue overlap. Serial lists would be about 3 hours. When `meta.json` files are present, the preflight prints an estimate from those durations instead.
 
 ## Results
 
@@ -108,11 +121,31 @@ After the run, the hand audit:
 node ~/oc-selfvet/repo/benchmarks/spec-ambiguity-2026-12/lib/summarize.cjs "$HOME/oc-spec-ambiguity/results"
 ```
 
+Setup (d), after (a), (b), and (c) are already in `~/oc-spec-ambiguity`:
+
+```bash
+cd ~/oc-selfvet/repo
+git fetch origin cursor/spec-ambiguity-council-direct-4a0a
+git checkout cursor/spec-ambiguity-council-direct-4a0a
+npm ci
+npm run build
+PREFLIGHT_ONLY=1 bash benchmarks/spec-ambiguity-2026-12/run-council-direct.sh
+bash benchmarks/spec-ambiguity-2026-12/run-council-direct.sh
+cat "$HOME/oc-spec-ambiguity/council-direct-summary.md"
+```
+
+A count with no probes and no issue calls:
+
+```bash
+bash benchmarks/spec-ambiguity-2026-12/run-council-direct.sh --dry-run
+```
+
 ## Files
 
 - `selection/protocol.md`, `selection/collect.cjs`, `selection/gold.cjs` — how the 30 issues were chosen
 - `dataset/issues.json` — the issues, `issue_text`, and gold
 - `run.sh`, `lib/run.cjs` — preflight, the three setups, resume
+- `run-council-direct.sh`, `lib/run-council-direct.cjs`, `lib/council-direct.cjs`, `lib/union.cjs` — setup (d)
 - `lib/run-call.cjs` — Claude, Grok, and Antigravity ACP, reusing `dist/`
 - `lib/prompts.cjs`, `lib/parse.cjs`, `lib/score.cjs`, `lib/summarize.cjs`
 
