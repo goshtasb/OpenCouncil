@@ -13,3 +13,11 @@ A non-zero status file is a crashed worker. The harness marks that run invalid a
 `rescore.sh` rebuilds `score.json` from the saved `report.json`, the idea's `gold.json`, and `urls.json` by calling `lib/score.cjs`. It does not call a model. It does not delete `INVALID.txt`.
 
 Scores and judge grades are unchanged by this control path. The verdict rule, the gold files, and the pinned models stay where the benchmark registered them.
+
+## Spec-ambiguity council direct
+
+`benchmarks/spec-ambiguity-2026-12/run.sh` is the Week 1 comparison of plan disagreement, one model sampled three times, and one direct ambiguity list. `run-council-direct.sh` adds setup (d) without calling those three again. It reads their `score.json` files from `~/oc-spec-ambiguity/results`. A missing file stays missing.
+
+Each of `opus`, `gemini-4-neon-high`, and `grok-4.7` is sent the direct prompt already used by setup (c), through the same no-tool adapter path. The three lists are unioned in code: whitespace is collapsed, the comparison is case-sensitive, and the first copy wins, in the order opus, Gemini, Grok. The merged list and each solo list are judged with the same judge prompt and the same gold. Opus is skipped when the saved setup (c) `prompt.md` bytes, provider, and model match the call (d) would make.
+
+The (d) gate compares the merged list with setup (c) only. It does not replace the Week 1 gate, and it does not rewrite gold or the judge prompt.
