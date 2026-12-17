@@ -28,7 +28,7 @@ Append-only. Each entry records a change to this repository's harness or docs th
 - Why: Ashkan decided to stop active work on OpenCouncil while keeping it open source and alive.
 - Requested by: Ashkan via Grok Bot.
 - Branch: `cursor/mark-development-stopped-70df`
-- Commit: filled in after this change is committed.
-- PR: filled in after the pull request is opened.
+- Commit: fd76aa6d9a223be5a1a60f70d77b29ace6d404eb
+- PR: https://github.com/goshtasb/OpenCouncil/pull/102
 - How verified: `npm ci` (0 vulnerabilities). `npm run build` succeeded. `npm test`: 339 tests, 338 passed, 0 failed, 1 skipped (`native Windows runs idea commands and refuses the code council`, this machine is not Windows). No live model run.
 - Secrets / permissions / infra touched: none.
