@@ -1,0 +1,13 @@
+{
+  "count": 30,
+  "per_repo": {
+    "freeCodeCamp/freeCodeCamp": 4,
+    "affaan-m/ECC": 2,
+    "react/react": 5,
+    "yt-dlp/yt-dlp": 6,
+    "DietrichGebert/ponytail": 1,
+    "n8n-io/n8n": 5,
+    "microsoft/vscode": 4,
+    "ollama/ollama": 3
+  }
+}

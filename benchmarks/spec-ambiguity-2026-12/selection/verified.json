@@ -1,0 +1,493 @@
+{
+  "checked_at": "2026-12-17T00:02:00.581Z",
+  "method": "REST re-fetch of each issue and each gold comment via gh api",
+  "count": 30,
+  "ok": true,
+  "items": [
+    {
+      "id": "01",
+      "url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/52532",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1854643466",
+          "http": 200,
+          "html_url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/52532#issuecomment-1854643466"
+        },
+        {
+          "comment_id": "1953111829",
+          "http": 200,
+          "html_url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/52532#issuecomment-1953111829"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/53073",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1883490354",
+          "http": 200,
+          "html_url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/53073#issuecomment-1883490354"
+        },
+        {
+          "comment_id": "1883536826",
+          "http": 200,
+          "html_url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/53073#issuecomment-1883536826"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/57107",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2465517727",
+          "http": 200,
+          "html_url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/57107#issuecomment-2465517727"
+        },
+        {
+          "comment_id": "2465517727",
+          "http": 200,
+          "html_url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/57107#issuecomment-2465517727"
+        },
+        {
+          "comment_id": "2881537121",
+          "http": 200,
+          "html_url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/57107#issuecomment-2881537121"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/59246",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2742935063",
+          "http": 200,
+          "html_url": "https://github.com/freeCodeCamp/freeCodeCamp/issues/59246#issuecomment-2742935063"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "url": "https://github.com/affaan-m/ECC/issues/148",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "3853816367",
+          "http": 200,
+          "html_url": "https://github.com/affaan-m/ECC/issues/148#issuecomment-3853816367"
+        },
+        {
+          "comment_id": "3858474323",
+          "http": 200,
+          "html_url": "https://github.com/affaan-m/ECC/issues/148#issuecomment-3858474323"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "url": "https://github.com/affaan-m/ECC/issues/979",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "4148584710",
+          "http": 200,
+          "html_url": "https://github.com/affaan-m/ECC/issues/979#issuecomment-4148584710"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "url": "https://github.com/react/react/issues/32552",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "3404333059",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/32552#issuecomment-3404333059"
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "url": "https://github.com/react/react/issues/33423",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2970750588",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/33423#issuecomment-2970750588"
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "url": "https://github.com/react/react/issues/33630",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "3557224970",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/33630#issuecomment-3557224970"
+        },
+        {
+          "comment_id": "3557224970",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/33630#issuecomment-3557224970"
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "url": "https://github.com/react/react/issues/34098",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "3150019213",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/34098#issuecomment-3150019213"
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "url": "https://github.com/react/react/issues/34693",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "3362558761",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/34693#issuecomment-3362558761"
+        },
+        {
+          "comment_id": "3362558761",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/34693#issuecomment-3362558761"
+        },
+        {
+          "comment_id": "3368286482",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/34693#issuecomment-3368286482"
+        },
+        {
+          "comment_id": "3368286482",
+          "http": 200,
+          "html_url": "https://github.com/react/react/issues/34693#issuecomment-3368286482"
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "url": "https://github.com/yt-dlp/yt-dlp/issues/348",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "849673622",
+          "http": 200,
+          "html_url": "https://github.com/yt-dlp/yt-dlp/issues/348#issuecomment-849673622"
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "url": "https://github.com/yt-dlp/yt-dlp/issues/3705",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1123196265",
+          "http": 200,
+          "html_url": "https://github.com/yt-dlp/yt-dlp/issues/3705#issuecomment-1123196265"
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "url": "https://github.com/yt-dlp/yt-dlp/issues/3893",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1140245426",
+          "http": 200,
+          "html_url": "https://github.com/yt-dlp/yt-dlp/issues/3893#issuecomment-1140245426"
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "url": "https://github.com/yt-dlp/yt-dlp/issues/4828",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1243179819",
+          "http": 200,
+          "html_url": "https://github.com/yt-dlp/yt-dlp/issues/4828#issuecomment-1243179819"
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "url": "https://github.com/yt-dlp/yt-dlp/issues/4897",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1298201839",
+          "http": 200,
+          "html_url": "https://github.com/yt-dlp/yt-dlp/issues/4897#issuecomment-1298201839"
+        }
+      ]
+    },
+    {
+      "id": "17",
+      "url": "https://github.com/yt-dlp/yt-dlp/issues/5249",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1279725938",
+          "http": 200,
+          "html_url": "https://github.com/yt-dlp/yt-dlp/issues/5249#issuecomment-1279725938"
+        }
+      ]
+    },
+    {
+      "id": "18",
+      "url": "https://github.com/DietrichGebert/ponytail/issues/217",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "4760222742",
+          "http": 200,
+          "html_url": "https://github.com/DietrichGebert/ponytail/issues/217#issuecomment-4760222742"
+        }
+      ]
+    },
+    {
+      "id": "19",
+      "url": "https://github.com/n8n-io/n8n/issues/10972",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2375777125",
+          "http": 200,
+          "html_url": "https://github.com/n8n-io/n8n/issues/10972#issuecomment-2375777125"
+        },
+        {
+          "comment_id": "2385661191",
+          "http": 200,
+          "html_url": "https://github.com/n8n-io/n8n/issues/10972#issuecomment-2385661191"
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "url": "https://github.com/n8n-io/n8n/issues/12465",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2787866520",
+          "http": 200,
+          "html_url": "https://github.com/n8n-io/n8n/issues/12465#issuecomment-2787866520"
+        }
+      ]
+    },
+    {
+      "id": "21",
+      "url": "https://github.com/n8n-io/n8n/issues/14497",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2792354861",
+          "http": 200,
+          "html_url": "https://github.com/n8n-io/n8n/issues/14497#issuecomment-2792354861"
+        }
+      ]
+    },
+    {
+      "id": "22",
+      "url": "https://github.com/n8n-io/n8n/issues/15012",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2841251461",
+          "http": 200,
+          "html_url": "https://github.com/n8n-io/n8n/issues/15012#issuecomment-2841251461"
+        },
+        {
+          "comment_id": "2841469007",
+          "http": 200,
+          "html_url": "https://github.com/n8n-io/n8n/issues/15012#issuecomment-2841469007"
+        }
+      ]
+    },
+    {
+      "id": "23",
+      "url": "https://github.com/n8n-io/n8n/issues/15071",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2847922007",
+          "http": 200,
+          "html_url": "https://github.com/n8n-io/n8n/issues/15071#issuecomment-2847922007"
+        }
+      ]
+    },
+    {
+      "id": "24",
+      "url": "https://github.com/microsoft/vscode/issues/43928",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "539755620",
+          "http": 200,
+          "html_url": "https://github.com/microsoft/vscode/issues/43928#issuecomment-539755620"
+        },
+        {
+          "comment_id": "554914099",
+          "http": 200,
+          "html_url": "https://github.com/microsoft/vscode/issues/43928#issuecomment-554914099"
+        }
+      ]
+    },
+    {
+      "id": "25",
+      "url": "https://github.com/microsoft/vscode/issues/125369",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1360665206",
+          "http": 200,
+          "html_url": "https://github.com/microsoft/vscode/issues/125369#issuecomment-1360665206"
+        }
+      ]
+    },
+    {
+      "id": "26",
+      "url": "https://github.com/microsoft/vscode/issues/131987",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "909388631",
+          "http": 200,
+          "html_url": "https://github.com/microsoft/vscode/issues/131987#issuecomment-909388631"
+        }
+      ]
+    },
+    {
+      "id": "27",
+      "url": "https://github.com/microsoft/vscode/issues/143805",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "1050967963",
+          "http": 200,
+          "html_url": "https://github.com/microsoft/vscode/issues/143805#issuecomment-1050967963"
+        },
+        {
+          "comment_id": "1054302277",
+          "http": 200,
+          "html_url": "https://github.com/microsoft/vscode/issues/143805#issuecomment-1054302277"
+        }
+      ]
+    },
+    {
+      "id": "28",
+      "url": "https://github.com/ollama/ollama/issues/7547",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2462195860",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/7547#issuecomment-2462195860"
+        },
+        {
+          "comment_id": "2474916677",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/7547#issuecomment-2474916677"
+        },
+        {
+          "comment_id": "2481390911",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/7547#issuecomment-2481390911"
+        }
+      ]
+    },
+    {
+      "id": "29",
+      "url": "https://github.com/ollama/ollama/issues/8967",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "2646146366",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/8967#issuecomment-2646146366"
+        },
+        {
+          "comment_id": "2646818408",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/8967#issuecomment-2646818408"
+        }
+      ]
+    },
+    {
+      "id": "30",
+      "url": "https://github.com/ollama/ollama/issues/12521",
+      "http": 200,
+      "title_match": true,
+      "comments": [
+        {
+          "comment_id": "3378376761",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/12521#issuecomment-3378376761"
+        },
+        {
+          "comment_id": "3378376761",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/12521#issuecomment-3378376761"
+        },
+        {
+          "comment_id": "3378376761",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/12521#issuecomment-3378376761"
+        },
+        {
+          "comment_id": "3378376761",
+          "http": 200,
+          "html_url": "https://github.com/ollama/ollama/issues/12521#issuecomment-3378376761"
+        }
+      ]
+    }
+  ]
+}
