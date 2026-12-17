@@ -13,3 +13,9 @@ A non-zero status file is a crashed worker. The harness marks that run invalid a
 `rescore.sh` rebuilds `score.json` from the saved `report.json`, the idea's `gold.json`, and `urls.json` by calling `lib/score.cjs`. It does not call a model. It does not delete `INVALID.txt`.
 
 Scores and judge grades are unchanged by this control path. The verdict rule, the gold files, and the pinned models stay where the benchmark registered them.
+
+## Vet split arms
+
+`benchmarks/vet-split-ab/run.sh` grades the same twelve ideas with three extra arms: `split`, `split-opus`, and `single-go`. It uses the same pool. A finished run is an OK `score.json` and a non-empty `report.json`. There is no separate cross-judge file, so a missing `judge.json` is not unfinished. An OK score is still not replaced when the worker's recorded exit status is non-zero.
+
+The specialist prompts and the C0–C7 rubric live in that benchmark. `council vet` still gives every seat the same research brief and still merges three verdicts. The split arms do not change that command.
